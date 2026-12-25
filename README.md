@@ -2,7 +2,7 @@
 
 The Java SDK for Guardian. It runs inside your backend services and makes sure that requests follow the flows you defined, such as *create booking → pay → confirm*. It also carries values, such as a booking ID, from one request to the next.
 
-> **Status, 24 December 2026:** nothing is built yet. This page describes what the SDK has to do and what it can rely on. The open choices are in [docs/decisions.md](docs/decisions.md).
+> **Status, 24 December 2026:** nothing is built yet. This page describes what the SDK has to do and what it can rely on. [docs/decisions.md](docs/decisions.md) explains the choices behind it.
 
 ## How Guardian fits together
 
