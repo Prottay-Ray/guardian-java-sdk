@@ -699,7 +699,7 @@ A payment page often sends the user back with a `POST` from its own site. Browse
 | 24 | Reject a TTL above 24 hours on a stage with `CLIENT` | Done |
 | 27 | Warn when a `CLIENT` stage leads to several stages and at least one of them uses `SERVER`: an old cookie can take the other branch too | Requested |
 | | Rename `contextStoragePolicy` to `storagePolicy` | Done |
-| 28 | Reject a pattern of `matches()` that is not a text in the expression itself, so that the console shows the problem and not only the log of the application | Requested |
+| 28 | Reject a pattern of `matches()` that is not a text in the expression itself, so that the console shows the problem and not only the log of the application | Done |
 
 ### Publication times
 

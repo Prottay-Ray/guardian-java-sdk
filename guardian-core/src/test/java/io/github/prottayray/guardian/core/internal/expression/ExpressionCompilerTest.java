@@ -3,6 +3,11 @@ package io.github.prottayray.guardian.core.internal.expression;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import io.github.prottayray.guardian.core.internal.json.JsonException;
+import io.github.prottayray.guardian.core.internal.json.JsonObject;
+import io.github.prottayray.guardian.core.internal.json.JsonType;
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigInteger;
 import java.util.Collections;
 import java.util.HashMap;
@@ -33,6 +38,30 @@ class ExpressionCompilerTest {
         Object result = compiler.compile(ExpressionKind.REQUEST_MATCHER, source).evaluate(Map.of("request", request));
 
         assertThat(result).isEqualTo(true);
+    }
+
+    /** The file is a copy of the one in guardian-server, which tests against it too. */
+    @ParameterizedTest
+    @ValueSource(strings = {"valid", "refusedOnlyByServer", "refused"})
+    void whenServerDecidesAboutExpression_thenSdkAgrees(String list) throws IOException, JsonException {
+        JsonObject examples;
+        try (InputStream file = getClass().getResourceAsStream("/expression-examples.json")) {
+            examples = JsonObject.read(file.readAllBytes());
+        }
+
+        assertThat(examples.required(list, JsonType.listOf(JsonType.OBJECT)))
+                .isNotEmpty()
+                .allSatisfy(example -> {
+                    ExpressionKind kind = example.required("kind", JsonType.constantOf(ExpressionKind.class));
+                    String source = example.required("expression", JsonType.TEXT);
+                    if ("refused".equals(list)) {
+                        assertThatExceptionOfType(ExpressionException.class)
+                                .as(source)
+                                .isThrownBy(() -> compiler.compile(kind, source));
+                    } else {
+                        assertThat(compiler.compile(kind, source)).isNotNull();
+                    }
+                });
     }
 
     @Test
