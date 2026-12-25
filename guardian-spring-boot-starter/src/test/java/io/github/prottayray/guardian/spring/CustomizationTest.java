@@ -62,6 +62,22 @@ class CustomizationTest {
     }
 
     @Test
+    void whenCookiesHaveDomain_thenPrefixAllowsItAndRemovalNamesItToo() {
+        try (TestApplication application = TestApplication.start(FLOWS, "guardian.cookie.domain=example.com")) {
+            Browser browser = application.newBrowser();
+
+            HttpResponse<String> booking = browser.post("/bookings");
+            HttpResponse<String> payment = browser.post("/payments", "{\"id\": 1}");
+
+            assertThat(booking.headers().firstValue("Set-Cookie").orElseThrow())
+                    .startsWith("__Secure-guardian-1=")
+                    .contains("; Domain=example.com", "; Secure");
+            assertThat(payment.headers().firstValue("Set-Cookie").orElseThrow())
+                    .contains("Max-Age=0", "; Domain=example.com");
+        }
+    }
+
+    @Test
     void whenServerIsDown_thenSavedConfigurationStillProtects(CapturedOutput output, @TempDir Path directory) {
         String key = "guardian.keys.k1=" + TestApplication.randomKey();
         String file = "guardian.configuration.file=" + directory.resolve("guardian.json");

@@ -5,15 +5,19 @@ import io.github.prottayray.guardian.core.internal.cookie.CookieSettings;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.spring.internal.BodyLimits;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.util.StringUtils;
 import org.springframework.util.unit.DataSize;
 
 /** The properties after all of them were checked. */
 record GuardianSettings(ServerConnection connection, KeyRing keyRing, CookieSettings cookies, BodyLimits bodyLimits) {
 
     private static final Logger LOG = LoggerFactory.getLogger(GuardianSettings.class);
+    // A single word such as "com" would not be accepted by any browser.
+    private static final Pattern DOMAIN = Pattern.compile("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+");
     private static final DataSize SMALLEST_SIZE = DataSize.ofKilobytes(1);
     private static final DataSize LARGEST_COOKIES = DataSize.ofKilobytes(64);
     private static final DataSize LARGEST_BODY = DataSize.ofMegabytes(16);
@@ -49,6 +53,7 @@ record GuardianSettings(ServerConnection connection, KeyRing keyRing, CookieSett
 
     private static CookieSettings cookies(GuardianProperties.Cookie cookie, PropertyChecker checker) {
         return new CookieSettings(
+                domain(cookie.domain(), checker),
                 cookie.secure(),
                 size(checker, "guardian.cookie.max-total-size", cookie.maxTotalSize(), LARGEST_COOKIES),
                 size(
@@ -56,6 +61,18 @@ record GuardianSettings(ServerConnection connection, KeyRing keyRing, CookieSett
                         "guardian.cookie.max-request-headers-size",
                         cookie.maxRequestHeadersSize(),
                         LARGEST_COOKIES));
+    }
+
+    private static @Nullable String domain(@Nullable String domain, PropertyChecker checker) {
+        if (!StringUtils.hasText(domain)) {
+            return null;
+        }
+        if (!DOMAIN.matcher(domain).matches()) {
+            checker.report(
+                    "guardian.cookie.domain",
+                    "is not a domain. Write it without a port and a protocol, such as example.com");
+        }
+        return domain;
     }
 
     private static int size(PropertyChecker checker, String name, DataSize size, DataSize largest) {

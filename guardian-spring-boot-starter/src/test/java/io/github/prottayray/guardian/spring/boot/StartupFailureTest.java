@@ -29,8 +29,9 @@ class StartupFailureTest {
                 .contains("- guardian.server-url is missing. Set it to the address of guardian-server")
                 .contains("- guardian.service-name is missing. Set it, or spring.application.name,")
                 .contains("- guardian.credential-id is missing.")
-                .contains("- guardian.credential-secret is missing.")
-                .contains("- guardian.keys is missing. Set guardian.keys.k1 to 32 random bytes")
+                .contains(
+                        "- guardian.credential-secret is missing. Set the environment variable GUARDIAN_CREDENTIAL_SECRET")
+                .contains("- guardian.keys is missing. Set the environment variable GUARDIAN_KEYS_K1")
                 .contains("set guardian.enabled=false");
     }
 
@@ -67,6 +68,7 @@ class StartupFailureTest {
                 "guardian.keys.fourth=my-short-key",
                 "guardian.active-key-id=fifth",
                 "guardian.cookie.max-total-size=1MB",
+                "guardian.cookie.domain=https://example.com",
                 "guardian.body.max-request-size=0");
 
         assertThat(output)
@@ -75,6 +77,7 @@ class StartupFailureTest {
                 .contains("- guardian.keys.fourth ")
                 .contains("- guardian.active-key-id is \"fifth\", but there is no guardian.keys.fifth")
                 .contains("- guardian.cookie.max-total-size must be between 1KB and 64KB")
+                .contains("- guardian.cookie.domain is not a domain.")
                 .contains("- guardian.body.max-request-size must be between 1KB and 16384KB")
                 .doesNotContain(key)
                 .doesNotContain(WRONG_SECRET)

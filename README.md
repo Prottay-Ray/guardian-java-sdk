@@ -26,13 +26,16 @@ In the console, create a service with the name of your application and a credent
 spring.application.name=booking-service
 guardian.server-url=https://guardian.example.com
 guardian.credential-id=42
-guardian.credential-secret=${GUARDIAN_CREDENTIAL_SECRET}
-guardian.keys.k1=${GUARDIAN_KEY}
 ```
 
-The key protects the cookies. Create it with `openssl rand -base64 32`. **All services of a flow need the same key, and every environment needs its own.** The log shows a fingerprint of it at startup, so you can compare services.
+Two secrets belong in environment variables. Spring reads them without a line in a file:
 
-The application starts when it has loaded its flows. If something is missing or wrong, it does not start, and the message says what to change.
+| Variable | Value |
+|---|---|
+| `GUARDIAN_CREDENTIAL_SECRET` | The secret of the credential, as the console showed it |
+| `GUARDIAN_KEYS_K1` | A key that protects the cookies. Create it with `openssl rand -base64 32` |
+
+**All services of a flow need the same key, and every environment needs its own.** The log shows a fingerprint of it at startup, so you can compare services.
 
 Nothing else is needed: Guardian now checks every request that is a stage of a flow. Start a new flow in the mode `MONITOR`. It blocks nothing, and the log says what it would block.
 
@@ -86,6 +89,22 @@ BlockedRequestHandler blockedRequestHandler() {
 
 The reason in detail is only in the log. The log names flows and stages, and never contains values of a request.
 
+### Several services in one flow
+
+A cookie belongs to one host name. So the browser must reach **all services of a flow under the same host name**, for example `www.example.com/bookings` and `www.example.com/payments` behind one gateway. Different ports of a host count as the same.
+
+If your services have names such as `bookings.example.com` and `payments.example.com`, set this in all of them:
+
+```properties
+guardian.cookie.domain=example.com
+```
+
+The cookies then go to every host below `example.com`. **This has a cost:** each of these hosts can also set such a cookie. If somebody controls one of them, they can give a user a run of their own, although they cannot read or change one. So use it only when you trust all hosts of the domain, and prefer one host name.
+
+**Other clients,** such as mobile apps and scripts, have to keep the cookies and send them back, as a browser does.
+
+**On your own computer,** Chrome and Firefox accept the cookies on `http://localhost`. Safari does not. Set `guardian.cookie.secure=false` there, only for development and in all services of the flow.
+
 ### Properties
 
 | Property | Default | Purpose |
@@ -99,6 +118,7 @@ The reason in detail is only in the log. The log names flows and stages, and nev
 | `guardian.audience-id` | none | Separates teams that share an environment. Production ignores it |
 | `guardian.instance-id` | host name and a random suffix | Name of this instance in the logs of guardian-server |
 | `guardian.enabled` | `true` | `false` switches Guardian off. The other properties are then not needed |
+| `guardian.cookie.domain` | none | Shares the cookies between the hosts of a domain, see [above](#several-services-in-one-flow) |
 | `guardian.cookie.secure` | `true` | `false` allows cookies over plain HTTP. Use it only for development |
 | `guardian.cookie.max-total-size` | `4KB` | How large all cookies of Guardian can be together |
 | `guardian.cookie.max-request-headers-size` | `7KB` | How large the headers of a request can get through a cookie of Guardian. Keep it below the limit of the web server |
@@ -115,6 +135,7 @@ The reason in detail is only in the log. The log names flows and stages, and nev
 | Situation | What happens |
 |---|---|
 | guardian-server cannot be reached at startup | The application tries again until `startup-timeout`. Then it uses the flows in `guardian.configuration.file`, with a warning that says how old they are. Without this file it does not start |
+| A new version adds a stage while users are in the middle of the flow | Their runs keep the old version, and its stages still work. The new stage is blocked for them with `FLOW_RUN_NOT_FOUND`, because their run cannot contain it |
 | guardian-server rejects the credential at startup | The application does not start, also when there is a saved file |
 | A later refresh fails, for any reason | The last flows stay in use without a time limit. The log has one warning, and a message when it works again |
 | One version of a flow cannot be used | Only this flow is affected. New runs use the version before it, and the log has an error with the reason |
@@ -135,7 +156,6 @@ The reason in detail is only in the log. The log names flows and stages, and nev
 | [guardian-server](https://github.com/Prottay-Ray/guardian-server) | Stores flows, versions, services and credentials, and delivers the configuration to SDKs | Built |
 | [guardian-console](https://github.com/Prottay-Ray/guardian-console) | Where people build and publish flows | Built |
 | **guardian-java-sdk** | Checks real requests against the published flows | In progress |
-| A new version adds a stage while users are in the middle of the flow | Their runs keep the old version, and its stages still work. The new stage is blocked for them with `FLOW_RUN_NOT_FOUND`, because their run cannot contain it |
 
 The SDK loads its configuration in the background. It never calls guardian-server while it handles a request.
 

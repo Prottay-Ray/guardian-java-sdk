@@ -36,7 +36,8 @@ final class KeyRingFactory {
         if (properties.keys().isEmpty()) {
             checker.report(
                     KEYS,
-                    "is missing. Set guardian.keys.k1 to 32 random bytes in Base64, for example from \"openssl rand"
+                    "is missing. Set the environment variable GUARDIAN_KEYS_K1, or the property guardian.keys.k1, to 32"
+                            + " random bytes in Base64, for example from \"openssl rand"
                             + " -base64 32\". All services of a flow need the same key, and each environment its own");
             return Optional.empty();
         }

@@ -29,7 +29,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class RunCookiesTest {
 
     private static final Instant NOW = Instant.parse("2026-12-25T12:00:00Z");
-    private static final CookieSettings SETTINGS = new CookieSettings(true, 4_096, 7_168);
+    private static final CookieSettings SETTINGS = new CookieSettings(null, true, 4_096, 7_168);
     private static final KeyScope SCOPE = new KeyScope(1, null);
     private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.";
 

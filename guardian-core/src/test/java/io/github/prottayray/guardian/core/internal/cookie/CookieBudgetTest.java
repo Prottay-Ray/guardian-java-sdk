@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class CookieBudgetTest {
 
-    private static final CookieSettings SETTINGS = new CookieSettings(false, 1_000, 2_000);
+    private static final CookieSettings SETTINGS = new CookieSettings(null, false, 1_000, 2_000);
 
     @Test
     void whenEverythingFits_thenNothingElseChanges() {

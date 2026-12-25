@@ -23,8 +23,7 @@ public final class GuardianFilter extends OncePerRequestFilter {
 
     private final FlowGuard guard;
     private final BlockedRequestHandler blockedRequestHandler;
-    private final String cookiePrefix;
-    private final boolean secureCookies;
+    private final CookieSettings cookies;
     private final BodyLimits limits;
 
     public GuardianFilter(
@@ -32,8 +31,7 @@ public final class GuardianFilter extends OncePerRequestFilter {
         super();
         this.guard = guard;
         this.blockedRequestHandler = blockedRequestHandler;
-        this.cookiePrefix = cookies.namePrefix();
-        this.secureCookies = cookies.secure();
+        this.cookies = cookies;
         this.limits = limits;
     }
 
@@ -53,7 +51,7 @@ public final class GuardianFilter extends OncePerRequestFilter {
         }
         GuardedServletRequest wrapped = new GuardedServletRequest(request, limits.request());
         GuardedRequest guarded =
-                guard.check(ServletValues.of(wrapped, cookiePrefix)).orElse(null);
+                guard.check(ServletValues.of(wrapped, cookies.namePrefix())).orElse(null);
         // Without a wrapper when nobody needs one, so that nothing changes for other requests.
         HttpServletRequest next = wrapped.isBodyRead() ? wrapped : request;
         if (guarded == null) {
@@ -98,7 +96,8 @@ public final class GuardianFilter extends OncePerRequestFilter {
         return ResponseCookie.from(change.name(), change.value())
                 .maxAge(change.maxAge())
                 .path("/")
-                .secure(secureCookies)
+                .domain(cookies.domain())
+                .secure(cookies.secure())
                 .httpOnly(true)
                 .sameSite("Lax")
                 .build()

@@ -40,6 +40,8 @@ record GuardianProperties(
     /**
      * The cookies that carry the runs of flows.
      *
+     * @param domain Domain whose hosts share the cookies, such as example.com. Without it, only the host that set a
+     *     cookie receives it, and all services of a flow must be reachable under the same host name.
      * @param secure Whether browsers send the cookies only over HTTPS. Set it to false only for development over plain
      *     HTTP.
      * @param maxTotalSize How large all cookies of Guardian can be together.
@@ -47,6 +49,7 @@ record GuardianProperties(
      *     below the limit of the web server, which is 8 KB for Tomcat.
      */
     record Cookie(
+            @Nullable String domain,
             @DefaultValue("true") boolean secure,
             @DefaultValue("4KB") DataSize maxTotalSize,
             @DefaultValue("7KB") DataSize maxRequestHeadersSize) {}

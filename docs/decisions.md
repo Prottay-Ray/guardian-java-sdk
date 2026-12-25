@@ -384,6 +384,8 @@ A user double-clicks, reloads, or opens a second tab. Every start creates a run.
 - The flow ID is also inside the encrypted content. A cookie under the name of another flow is refused.
 - `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no domain.
 
+**Services under different host names** cannot share such a cookie. We recommend one host name for all services of a flow, for example behind a gateway. Where this is not possible, `guardian.cookie.domain` sets a domain, and the name starts with `__Secure-` instead, because browsers accept `__Host-` only without a domain. The cost: every host below this domain can set the cookie too, for example one with a run of its own (login CSRF with a flow). The content stays protected. This is why it is not the default.
+
 **How long the browser keeps it:** a cookie that contains the run, until the run expires. A reference to a run in Redis has no expiry of its own, because a webhook can move the run on and extend it without the browser. Redis decides. The browser keeps the reference for the longest way through the remaining `SERVER` stages, and for 400 days at most, which is the limit of browsers.
 
 **Cost:** with two bookings in two tabs, only the newer one can continue through the cookie.

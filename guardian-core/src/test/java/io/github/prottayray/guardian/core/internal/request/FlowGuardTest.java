@@ -254,7 +254,7 @@ class FlowGuardTest {
 
     private GuardedRequest send(String stage, Map<String, Object> body) {
         FlowGuard guard =
-                new FlowGuard(configuration, keyRing, new CookieSettings(true, 4_096, 7_168), Clock.systemUTC());
+                new FlowGuard(configuration, keyRing, new CookieSettings(null, true, 4_096, 7_168), Clock.systemUTC());
         last = guard.check(new IncomingRequest(
                         Map.of("method", "POST", "path", "/" + stage, "body", body),
                         new RequestCookies(Map.copyOf(browser), 0)))

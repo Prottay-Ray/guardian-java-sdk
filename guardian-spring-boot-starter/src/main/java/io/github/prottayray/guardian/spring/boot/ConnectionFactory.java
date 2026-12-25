@@ -122,7 +122,7 @@ final class ConnectionFactory {
         String text = checker.required(
                 name,
                 properties.credentialSecret(),
-                "The Guardian console shows it once, when an administrator creates a credential");
+                "Set the environment variable GUARDIAN_CREDENTIAL_SECRET, or this property. The Guardian console shows it once, when an administrator creates a credential");
         if (text == null) {
             return null;
         }
