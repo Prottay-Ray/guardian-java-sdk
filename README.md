@@ -28,7 +28,7 @@ It is not published yet, so install it into your local Maven repository first:
 Add the starter. It is the only dependency you need, unless a flow uses [Redis](#use-redis).
 
 ```kotlin
-implementation("io.github.prottayray:guardian-spring-boot-starter:1.0.0-SNAPSHOT")
+implementation("io.github.prottay-ray:guardian-spring-boot-starter:1.0.0-SNAPSHOT")
 ```
 
 In the console, create a service with the name of your application and a credential for the environment. Then set:
@@ -105,7 +105,7 @@ The reason in detail is only in the log and the [metrics](docs/operation.md). Th
 Your tests need no guardian-server, no keys and no Redis. Add one dependency:
 
 ```kotlin
-testImplementation("io.github.prottayray:guardian-spring-boot-test:1.0.0-SNAPSHOT")
+testImplementation("io.github.prottay-ray:guardian-spring-boot-test:1.0.0-SNAPSHOT")
 ```
 
 **Tests that are not about Guardian** need nothing else. The application starts without flows, and every request passes.

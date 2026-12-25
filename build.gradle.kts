@@ -20,7 +20,7 @@ plugins {
 }
 
 allprojects {
-    group = "io.github.prottayray"
+    group = "io.github.prottay-ray"
 
     repositories {
         mavenCentral()

@@ -26,3 +26,7 @@ The first release will be 1.0.0.
 - `guardian-spring-boot-test` tests an application without guardian-server, keys and Redis. A test can begin in the middle of a flow, let time pass, and ask where the run is and what its context has. [The flow file](docs/flow-file.md) says how a flow is written down
 - Every module has a list of its libraries (SBOM, CycloneDX), and a fixed name for Java modules
 - [What stays the same in 1.x](docs/decisions.md#37-what-stays-the-same-in-1x), and [what holds against an attacker](docs/how-it-works.md#what-holds-against-an-attacker)
+
+### Changed
+
+- The group is `io.github.prottay-ray` instead of `io.github.prottayray`, because Maven Central gives this name to the owner. Change it in your dependencies. The names of the modules and of the Java packages stay the same

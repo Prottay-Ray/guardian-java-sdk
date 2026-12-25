@@ -12,7 +12,7 @@ Do this once.
 
 1. Open [central.sonatype.com](https://central.sonatype.com) and sign in **with GitHub** as `Prottay-Ray`.
 2. Look at [Namespaces](https://central.sonatype.com/publishing/namespaces). `io.github.prottay-ray` or a similar name is usually there and verified, because it comes from your GitHub name.
-3. **Compare it with the group of this SDK, `io.github.prottayray`.** The GitHub name has a hyphen, and the group does not. Maven Central accepts only a group that belongs to a verified namespace, so one of them has to change. See [The group](#the-group).
+3. **Compare it with the group of this SDK, `io.github.prottay-ray`.** Maven Central accepts only a group that belongs to a verified namespace. If they differ, change the group first, as [below](#the-group).
 
 ### 2. The signing key
 
@@ -95,9 +95,9 @@ When something is wrong with a version that is already public, release a new one
 
 ## Checking the result
 
-It takes a while until the files are at `https://repo1.maven.org/maven2/io/github/prottayray/`, and longer until the search finds them. Then check:
+It takes a while until the files are at `https://repo1.maven.org/maven2/io/github/prottay-ray/`, and longer until the search finds them. Then check:
 
-- An empty application with `io.github.prottayray:guardian-spring-boot-starter:1.0.0` and only `mavenCentral()` as its repository starts, and stops with the message that `guardian.server-url` is missing.
+- An empty application with `io.github.prottay-ray:guardian-spring-boot-starter:1.0.0` and only `mavenCentral()` as its repository starts, and stops with the message that `guardian.server-url` is missing.
 - The signature is good. Download a jar and its `.asc`, and run `gpg --verify <file>.asc <file>`.
 - The page of each of the three modules shows the licence, the link to this repository, and the right libraries.
 
@@ -121,9 +121,4 @@ The result is `build/central/guardian-java-sdk-1.0.0.zip`. Each of the three mod
 
 ## The group
 
-The group is `io.github.prottayray`, and the GitHub name is `Prottay-Ray`. Maven Central gives you the namespace that belongs to your GitHub name, which has the hyphen. There are two ways:
-
-- **Change the group** in `build.gradle.kts` to the verified namespace, for example `io.github.prottay-ray`. Java does not allow a hyphen in the name of a package, so the packages stay as they are. This is common, and costs nothing before the first release. The README and the documentation of the console have the group in their examples.
-- **Use a domain that you own**, such as `com.example`, and verify it with a record in its DNS.
-
-Decide this before the first release. Afterwards, a new group is a new library for everybody who uses it.
+The group in `build.gradle.kts` is `io.github.prottay-ray`, because Maven Central gives you the namespace of your GitHub name, and it cannot change after the first release, because a new group is a new library for everybody who uses it.
