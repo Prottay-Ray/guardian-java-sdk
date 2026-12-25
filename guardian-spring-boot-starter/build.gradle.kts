@@ -41,6 +41,12 @@ dependencies {
         // Spring Boot 3.5 gets no more free updates, and the versions it chose have known vulnerabilities.
         compileOnly("com.fasterxml.jackson.core:jackson-core:2.21.10")
         testImplementation("com.fasterxml.jackson.core:jackson-databind:2.21.10")
+        for (library in listOf("netty-codec:4.1.137.Final", "netty-handler:4.1.137.Final")) {
+            compileOnly("io.netty:$library")
+            testImplementation("io.netty:$library")
+        }
+        compileOnly("io.projectreactor:reactor-core:3.8.7")
+        testImplementation("io.projectreactor:reactor-core:3.8.7")
         testImplementation("org.apache.logging.log4j:log4j-api:2.26.1")
         testImplementation("org.apache.tomcat.embed:tomcat-embed-core:10.1.63")
     }

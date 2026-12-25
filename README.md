@@ -113,6 +113,8 @@ Only stages with `SERVER` storage need Redis. **All services of a flow need the 
 implementation("io.lettuce:lettuce-core")
 ```
 
+With Spring Boot 3.5, also raise [the versions of two libraries](SECURITY.md#what-to-know-when-using-the-sdk) that Lettuce brings along.
+
 ```properties
 guardian.redis.host=redis.example.com
 guardian.redis.username=guardian
