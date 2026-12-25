@@ -62,6 +62,11 @@ val shadowJar =
         mergeServiceFiles()
     }
 
+tasks.test {
+    providers.gradleProperty("searchFlows").orNull?.let { systemProperty("guardian.searchFlows", it) }
+    providers.gradleProperty("searchSeed").orNull?.let { systemProperty("guardian.searchSeed", it) }
+}
+
 tasks.jar {
     archiveClassifier = "plain"
 }

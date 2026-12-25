@@ -591,6 +591,8 @@ Both are checked before the handler, together with taking the lock. The script t
 
 The same program tried about 6,500 random flows of up to five stages. The marker of the specification failed in about 1,150 of them, and the visit number in none. The search was limited in depth and time, and handlers were slow only in `CLIENT` stages.
 
+**The search is now a test,** `OldCookieSearchTest`. It runs the real scripts and the real code for requests, and adds slow handlers in all stages, instances that hang, clocks that differ by up to two minutes, and answers of Redis that get lost. Each build tries 9,000 orders of requests in 300 flows. A longer run with 600,000 in 20,000 flows found nothing either. When one of the rules is removed from a script, the test finds an attack within seconds. This is strong evidence and not a proof.
+
 A flow needs a marker only when a `CLIENT` stage can lead to a `SERVER` stage.
 
 **What the rule does not say,** and the documentation has to:

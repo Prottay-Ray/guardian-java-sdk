@@ -97,6 +97,7 @@ A lasting problem is logged once, not at every refresh. Log IDs and names only. 
 
 - Test behaviour, including failures. A fixed bug gets a test that fails without the change.
 - The name of a test states a condition and an outcome: `whenSecretIsRejected_thenLoadFailsAtOnce`.
+- `OldCookieSearchTest` searches for an order of requests in which a stage counts twice. After a change to the rules for runs or to a script, let it search for longer: `./gradlew :guardian-core:test --tests '*OldCookieSearchTest' -PsearchFlows=20000 -PsearchSeed=1`. It takes about 6 minutes.
 - `hmac-vectors.json` is a copy of the file in guardian-server. Both sides test against it.
 
 ## Changes
