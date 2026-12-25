@@ -12,6 +12,11 @@ public final class UnreadableValueException extends RuntimeException {
         this.problem = problem;
     }
 
+    public UnreadableValueException(Problem problem, Throwable cause) {
+        super(problem.name(), cause);
+        this.problem = problem;
+    }
+
     Problem problem() {
         return problem;
     }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
+import io.github.prottayray.guardian.spring.TestApplication;
 import java.io.IOException;
 import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.AfterEach;
@@ -91,7 +92,8 @@ class GuardianAutoConfigurationTest {
                         "spring.application.name=" + FakeGuardianServer.SERVICE_NAME,
                         "guardian.server-url=" + server.url(),
                         "guardian.credential-id=" + FakeGuardianServer.CREDENTIAL_ID,
-                        "guardian.credential-secret=" + FakeGuardianServer.SECRET);
+                        "guardian.credential-secret=" + FakeGuardianServer.SECRET,
+                        "guardian.keys.k1=" + TestApplication.randomKey());
     }
 
     private static WebApplicationContextRunner application() {

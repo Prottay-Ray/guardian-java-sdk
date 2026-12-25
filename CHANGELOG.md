@@ -10,3 +10,11 @@ The first release will be 1.0.0.
 
 - A starter for Spring Boot 3.5 and 4 that loads the published flows at startup and keeps them up to date in the background
 - Messages at startup that name every wrong or missing property and say what to change
+- Requests are checked against the published flows. A request that comes in the wrong order, too early, too late or too often, or that fails a check, is blocked in the mode `ENFORCE` and reported in `MONITOR`
+- `FlowContext` passes values such as a booking ID from one request to the next. They travel in an encrypted cookie, and Redis is not needed
+- `BlockedRequestHandler` replaces the response to a blocked request
+- `guardian.configuration.file` lets an application start while guardian-server is down
+
+### Not yet available
+
+- Stages with `SERVER` storage and lookups. A version that uses them is reported in the log, and new runs use the version before it

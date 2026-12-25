@@ -23,20 +23,23 @@ final class ConnectionFactory {
     private static final Duration SHORTEST_REFRESH_INTERVAL = Duration.ofSeconds(1);
 
     private final GuardianProperties properties;
-    private final PropertyChecker checker = new PropertyChecker();
+    private final PropertyChecker checker;
 
-    private ConnectionFactory(GuardianProperties properties) {
+    private ConnectionFactory(GuardianProperties properties, PropertyChecker checker) {
         this.properties = properties;
+        this.checker = checker;
     }
 
     /**
      * Creates the connection.
      *
+     * @param checker knows the problems of all other properties
      * @param applicationName {@code spring.application.name}, the default for the name of the service
      * @throws InvalidPropertiesException with all problems at once
      */
-    static ServerConnection create(GuardianProperties properties, @Nullable String applicationName) {
-        return new ConnectionFactory(properties).create(applicationName);
+    static ServerConnection create(
+            GuardianProperties properties, PropertyChecker checker, @Nullable String applicationName) {
+        return new ConnectionFactory(properties, checker).create(applicationName);
     }
 
     private ServerConnection create(@Nullable String applicationName) {

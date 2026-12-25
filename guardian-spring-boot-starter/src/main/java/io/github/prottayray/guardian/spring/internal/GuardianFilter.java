@@ -1,0 +1,119 @@
+package io.github.prottayray.guardian.spring.internal;
+
+import io.github.prottayray.guardian.core.internal.cookie.CookieChange;
+import io.github.prottayray.guardian.core.internal.cookie.CookieSettings;
+import io.github.prottayray.guardian.core.internal.request.FlowGuard;
+import io.github.prottayray.guardian.core.internal.request.GuardedRequest;
+import io.github.prottayray.guardian.core.internal.run.Verdict;
+import io.github.prottayray.guardian.spring.BlockedReason;
+import io.github.prottayray.guardian.spring.BlockedRequestHandler;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/** Checks requests before the application handles them, and moves their runs on afterwards. */
+public final class GuardianFilter extends OncePerRequestFilter {
+
+    private static final String EXCHANGE = GuardianFilter.class.getName() + ".exchange";
+
+    private final FlowGuard guard;
+    private final BlockedRequestHandler blockedRequestHandler;
+    private final String cookiePrefix;
+    private final boolean secureCookies;
+    private final BodyLimits limits;
+
+    public GuardianFilter(
+            FlowGuard guard, BlockedRequestHandler blockedRequestHandler, CookieSettings cookies, BodyLimits limits) {
+        super();
+        this.guard = guard;
+        this.blockedRequestHandler = blockedRequestHandler;
+        this.cookiePrefix = cookies.namePrefix();
+        this.secureCookies = cookies.secure();
+        this.limits = limits;
+    }
+
+    /** The end of an asynchronous request comes back here. */
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        if (request.getAttribute(EXCHANGE) instanceof Exchange exchange) {
+            // The request and the response are already the wrapped ones.
+            handle(exchange, request, response, chain);
+            return;
+        }
+        GuardedServletRequest wrapped = new GuardedServletRequest(request, limits.request());
+        GuardedRequest guarded =
+                guard.check(ServletValues.of(wrapped, cookiePrefix)).orElse(null);
+        // Without a wrapper when nobody needs one, so that nothing changes for other requests.
+        HttpServletRequest next = wrapped.isBodyRead() ? wrapped : request;
+        if (guarded == null) {
+            chain.doFilter(next, response);
+        } else if (guarded.blockedWith().isPresent()) {
+            BlockedReason reason = reasonFor(guarded.blockedWith().get());
+            response.setStatus(reason.status());
+            blockedRequestHandler.handle(next, response, reason);
+        } else if (guarded.canMoveRuns()) {
+            HeldResponse held = new HeldResponse(
+                    response, limits.response(), (sent, isComplete) -> moveRuns(guarded, sent, isComplete));
+            wrapped.hold(held);
+            Exchange exchange = new Exchange(guarded, held);
+            request.setAttribute(EXCHANGE, exchange);
+            handle(exchange, wrapped, held, chain);
+        } else {
+            chain.doFilter(next, response);
+        }
+    }
+
+    private static void handle(
+            Exchange exchange, HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        CurrentFlowContext.set(exchange.guarded().context());
+        try {
+            // An exception of the application leaves the run where it was, and what was written is dropped.
+            chain.doFilter(request, response);
+        } finally {
+            CurrentFlowContext.clear();
+        }
+        if (!request.isAsyncStarted()) {
+            exchange.response().finish();
+        }
+    }
+
+    private void moveRuns(GuardedRequest guarded, HeldResponse response, boolean isComplete) {
+        guarded.complete(response.getStatus(), ResponseValues.of(response, isComplete))
+                .forEach(change -> response.addHeader(HttpHeaders.SET_COOKIE, toHeader(change)));
+    }
+
+    private String toHeader(CookieChange change) {
+        return ResponseCookie.from(change.name(), change.value())
+                .maxAge(change.maxAge())
+                .path("/")
+                .secure(secureCookies)
+                .httpOnly(true)
+                .sameSite("Lax")
+                .build()
+                .toString();
+    }
+
+    private static BlockedReason reasonFor(Verdict verdict) {
+        return switch (verdict) {
+            case RUN_NOT_FOUND -> BlockedReason.FLOW_RUN_NOT_FOUND;
+            case BODY_TOO_LARGE -> BlockedReason.FLOW_BODY_TOO_LARGE;
+            case UNAVAILABLE -> BlockedReason.FLOW_UNAVAILABLE;
+            case VIOLATION, ALLOWED -> BlockedReason.FLOW_VIOLATION;
+        };
+    }
+
+    /** What an asynchronous request needs when it comes back. */
+    private record Exchange(GuardedRequest guarded, HeldResponse response) {}
+}

@@ -3,6 +3,7 @@ package io.github.prottayray.guardian.spring.boot;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
+import io.github.prottayray.guardian.spring.TestApplication;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -38,6 +39,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @DirtiesContext
 class SecretExposureTest {
 
+    private static final String KEY = TestApplication.randomKey();
     private static final FakeGuardianServer SERVER = startServer();
 
     @LocalServerPort
@@ -52,6 +54,7 @@ class SecretExposureTest {
         registry.add("guardian.service-name", () -> FakeGuardianServer.SERVICE_NAME);
         registry.add("guardian.credential-id", () -> FakeGuardianServer.CREDENTIAL_ID);
         registry.add("guardian.credential-secret", () -> FakeGuardianServer.SECRET);
+        registry.add("guardian.keys.k1", () -> KEY);
     }
 
     @AfterAll
@@ -60,7 +63,15 @@ class SecretExposureTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"env", "env/guardian.credential-secret", "configprops", "configprops/guardian", "beans"})
+    @ValueSource(
+            strings = {
+                "env",
+                "env/guardian.credential-secret",
+                "env/guardian.keys.k1",
+                "configprops",
+                "configprops/guardian",
+                "beans"
+            })
     void whenEndpointShowsAllValues_thenSecretIsHidden(String endpoint) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/" + endpoint))
                 .build();
@@ -68,13 +79,13 @@ class SecretExposureTest {
         HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
 
         assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.body()).isNotEmpty().doesNotContain(FakeGuardianServer.SECRET);
+        assertThat(response.body()).isNotEmpty().doesNotContain(FakeGuardianServer.SECRET, KEY);
     }
 
     @Test
     void whenPropertiesArePrinted_thenSecretIsHidden(CapturedOutput output) {
-        assertThat(properties.toString()).contains(SERVER.url()).doesNotContain(FakeGuardianServer.SECRET);
-        assertThat(output).doesNotContain(FakeGuardianServer.SECRET);
+        assertThat(properties.toString()).contains(SERVER.url()).doesNotContain(FakeGuardianServer.SECRET, KEY);
+        assertThat(output).doesNotContain(FakeGuardianServer.SECRET, KEY);
     }
 
     private static FakeGuardianServer startServer() {

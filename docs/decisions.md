@@ -13,7 +13,7 @@ These are the choices that the specification leaves open, and those that the ser
 | # | Question | Answer | Needed for | Status |
 |---|---|---|---|---|
 | [1](#1-supported-platforms) | Which Java and Spring Boot versions? | Java 17, Spring Boot 3 and 4 | Step 1 | Accepted |
-| [2](#2-libraries-in-the-core) | Which libraries may the core bring along? | Jackson 2 streaming and SLF4J. CEL is inside the jar, under our own package names | Step 1 | Changed |
+| [2](#2-libraries-in-the-core) | Which libraries may the core bring along? | Jackson 2 streaming, SLF4J and Nimbus JOSE JWT. CEL is inside the jar, under our own package names | Step 1 | Changed |
 | [3](#3-startup-without-a-configuration) | What if no configuration can be loaded at startup? | Start from the saved one in Redis or a file, otherwise do not start | Step 1 | Changed |
 | [4](#4-outdated-or-broken-configuration) | What if a later refresh fails, or a version is broken? | Keep the last valid one. A broken version affects only its flow | Step 1 | Changed |
 | [5](#5-new-versions-across-services) | When may new runs use a newly published version? | 60 seconds after it was published, at the same time in every service | Step 1 | Changed |
@@ -71,7 +71,7 @@ An SDK shares the classpath of the application. Every library that it brings alo
 
 - `jackson-core` 2, the streaming parser, to read JSON
 - SLF4J
-- from step 3, Nimbus JOSE JWT for the [encrypted cookie](#26-encryption-of-the-cookie), instead of our own cryptography
+- Nimbus JOSE JWT for the [encrypted cookie](#26-encryption-of-the-cookie), instead of our own cryptography. The version is 9.37.4, the oldest one without a known vulnerability and the one of Spring Security 6.5. An application can use a newer one
 
 It uses the JDK for HTTP and HMAC. Redis access is an interface in the core. The starter implements it with Spring Data Redis, as an optional dependency: an application whose flows only use `CLIENT` needs neither Redis nor its libraries.
 
@@ -321,6 +321,10 @@ long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
 - In `MONITOR` and `DISABLED`, `put` never throws. A value that is not allowed or does not fit is left out, and an error in the log says so.
 - For a request that no flow covers, `put` has no effect and `get` returns nothing, so the same code works without Guardian.
 - It works on the request thread. Other threads do not see it.
+- `put` fails after the response is on its way, because the value could not be kept any more.
+- Numbers keep their value. A decimal number that a double cannot hold exactly is refused, and so are other types such as `UUID` or a date. The message says to store a text.
+- When enforced flows and others apply, only the enforced ones can make `get` or `put` fail, and their value counts.
+- The bean always exists, also with `guardian.enabled=false`.
 
 ### 14. Requests at the same time
 
@@ -358,8 +362,8 @@ When Redis does not answer in time, it may have saved the run all the same. Savi
 
 - Read a request body only when an expression reads `request.body`, and keep up to 256 KiB. In `ENFORCE`, answer 413 for a larger one.
 - Hold back the response of a protected request up to 256 KiB, because the cookie has to be sent before the body. For a larger one, decide at that point. If the response check reads `response.body`, the stage is not done.
-- Support asynchronous handlers. Do not support server-sent events or other endless responses on a stage.
-- Make both limits configurable.
+- Support asynchronous handlers. Do not support endless responses on a stage. **Server-sent events** are an exception, because in `MONITOR` too they would otherwise never arrive: the first event ends the holding, and Guardian decides at that point.
+- Both limits are configurable: `guardian.body.max-request-size` and `guardian.body.max-response-size`.
 
 The limit was 1 MiB at first. It is lower now because the cost of an expression grows with the size of the body ([decision 28](#28-failures-and-load)).
 
@@ -445,7 +449,13 @@ guardian.active-key-id=k1
 
 `guardian.active-key-id` is only needed when there is more than one key.
 
-**Derived keys.** The configured key is never used directly. HKDF-SHA-512 (RFC 5869) derives a key for each purpose: `cookie`, `index` and `configuration`. The purpose, the environment ID and the audience ID go into it, each with its length before it, so that two different combinations never give the same input. No audience is different from an empty one. Java 17 has no HKDF, so it is written with the HMAC of the JDK, in a few lines that are tested with the vectors of the RFC.
+**Derived keys.** The configured key is never used directly. HKDF-SHA-512 (RFC 5869) derives a key for each purpose: `cookie`, `index` and `configuration`. The purpose, the environment ID and the audience ID go into it, so that two different combinations never give the same input. Java 17 has no HKDF, so it is written with the HMAC of the JDK, in a few lines. The RFC has no vectors for SHA-512. The tests use its inputs, with results from a separate implementation in Python.
+
+| Input of HKDF | Value |
+|---|---|
+| Salt | The text `guardian-java-sdk/1` |
+| Info | The purpose and the environment ID as text, each after its length, then a byte that says whether there is an audience, and the audience after its length |
+| Length | 64 bytes for `cookie`, 32 for `configuration`, 6 for `fingerprint` |
 
 **Rotation without interruption:**
 
@@ -495,7 +505,7 @@ The rules are the same for both:
 - A stage with `CLIENT` has a TTL of at most 24 hours.
 - **A run stays in a cookie for 24 hours at most.** The time when it entered the cookie is part of the content, and no stage renews it. [Decision 27](#27-old-cookies) makes this shorter where the flow allows it.
 - For a run in Redis, Redis provides the time. For a run in a cookie, the instance does.
-- The clocks of instances have to be synchronised. A difference of 5 seconds is tolerated in the favour of the user, for the expiry and for `delay_min_ms`. A minimum delay below 5 seconds between two `CLIENT` stages is therefore not exact.
+- The clocks of instances have to be synchronised. A difference of 5 seconds is tolerated in the favour of the user, for the expiry, for `delay_min_ms` and for `delay_max_ms`. A minimum delay below 5 seconds between two `CLIENT` stages is therefore not exact.
 - The answers of guardian-server contain its time. A difference of more than 5 seconds is a warning in the log.
 - An expired run is reported as expired in the log, and as not found to the client.
 

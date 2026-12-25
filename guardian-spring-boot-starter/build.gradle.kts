@@ -18,6 +18,8 @@ dependencies {
     compileOnly(boot3)
     compileOnly("org.springframework.boot:spring-boot-actuator")
     compileOnly("org.springframework.boot:spring-boot-autoconfigure")
+    compileOnly("org.springframework:spring-web")
+    compileOnly("jakarta.servlet:jakarta.servlet-api")
     compileOnly(libs.jspecify)
     annotationProcessor(boot3)
     annotationProcessor("org.springframework.boot:spring-boot-autoconfigure-processor")

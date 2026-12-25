@@ -2,7 +2,7 @@
 
 The Java SDK for Guardian. It runs inside your backend services and makes sure that requests follow the flows you defined, such as *create booking → pay → confirm*. It also carries values, such as a booking ID, from one request to the next.
 
-> **Status, 25 December 2026: the SDK does not check requests yet.** Step 1 of the [order of work](#order-of-work) is built: an application loads its flows, checks them and keeps them up to date. [docs/decisions.md](docs/decisions.md) explains the choices behind the SDK.
+> **Status, 25 December 2026: flows whose stages use `CLIENT` storage work.** Steps 1 to 3 of the [order of work](#order-of-work) are built. A version with a `SERVER` stage or a lookup cannot be used yet, and the log says so. The SDK is not released. [docs/decisions.md](docs/decisions.md) explains the choices behind the SDK.
 
 ## Use it
 
@@ -27,9 +27,64 @@ spring.application.name=booking-service
 guardian.server-url=https://guardian.example.com
 guardian.credential-id=42
 guardian.credential-secret=${GUARDIAN_CREDENTIAL_SECRET}
+guardian.keys.k1=${GUARDIAN_KEY}
 ```
 
+The key protects the cookies. Create it with `openssl rand -base64 32`. **All services of a flow need the same key, and every environment needs its own.** The log shows a fingerprint of it at startup, so you can compare services.
+
 The application starts when it has loaded its flows. If something is missing or wrong, it does not start, and the message says what to change.
+
+Nothing else is needed: Guardian now checks every request that is a stage of a flow. Start a new flow in the mode `MONITOR`. It blocks nothing, and the log says what it would block.
+
+### Pass values on
+
+Inject `FlowContext` to use a value from an earlier request:
+
+```java
+@PostMapping("/bookings")
+Booking book(@RequestBody NewBooking request) {
+    Booking booking = bookings.create(request);
+    flowContext.put("bookingId", booking.id());
+    return booking;
+}
+
+@PostMapping("/payments")
+Payment pay(@RequestBody Card card) {
+    long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
+    return payments.pay(bookingId, card);
+}
+```
+
+- Values can be text, booleans, numbers, and lists and maps of these. The user cannot read or change them.
+- All values together have about 2,500 bytes of room in the cookie. `put` throws an exception when a value does not fit, so call it **before** a step that cannot be undone.
+- The next request sees a value when this one succeeds: with a status below 400, or as the response check of the stage decides.
+- Without a flow, `put` has no effect and `get` returns nothing. The same is true with `guardian.enabled=false`.
+- When a flow is not enforced, `put` and `get` never throw an exception. The log has an error instead.
+- When a request belongs to several flows and their values differ, `get` fails. `runs()` has the value of each flow.
+- Only the thread that handles the request can use it.
+
+### Answer blocked requests
+
+A blocked request never reaches your code. The client receives a problem document (RFC 9457) with one of these codes:
+
+| Code | Status | Meaning |
+|---|---|---|
+| `FLOW_VIOLATION` | 409 | Wrong order, timing or repetition, or a failed check |
+| `FLOW_RUN_NOT_FOUND` | 409 | The user has not started the flow, or it has expired |
+| `FLOW_RUN_BUSY` | 409 | Another request of the same run is being handled. Not used yet |
+| `FLOW_BODY_TOO_LARGE` | 413 | The body is larger than `guardian.body.max-request-size`, and a check needs it |
+| `FLOW_UNAVAILABLE` | 503 | Guardian cannot check the request at the moment |
+
+Declare a bean to answer in another way. The status is already set:
+
+```java
+@Bean
+BlockedRequestHandler blockedRequestHandler() {
+    return (request, response, reason) -> response.sendRedirect("/start-again?reason=" + reason);
+}
+```
+
+The reason in detail is only in the log. The log names flows and stages, and never contains values of a request.
 
 ### Properties
 
@@ -38,10 +93,18 @@ The application starts when it has loaded its flows. If something is missing or 
 | `guardian.server-url` | required | Base URL of guardian-server |
 | `guardian.credential-id` | required | ID of the credential for this service and environment |
 | `guardian.credential-secret` | required | Its secret. Keep it out of files in version control |
+| `guardian.keys.<id>` | required | A key of 32 random bytes in Base64. The ID can have letters, digits, `_` and `-`, such as `k1` |
+| `guardian.active-key-id` | the only key | The key for new cookies, while there is more than one. [Decision 21](docs/decisions.md#21-shared-keys) says how to change keys |
 | `guardian.service-name` | `spring.application.name` | Name of this service in the console |
 | `guardian.audience-id` | none | Separates teams that share an environment. Production ignores it |
 | `guardian.instance-id` | host name and a random suffix | Name of this instance in the logs of guardian-server |
 | `guardian.enabled` | `true` | `false` switches Guardian off. The other properties are then not needed |
+| `guardian.cookie.secure` | `true` | `false` allows cookies over plain HTTP. Use it only for development |
+| `guardian.cookie.max-total-size` | `4KB` | How large all cookies of Guardian can be together |
+| `guardian.cookie.max-request-headers-size` | `7KB` | How large the headers of a request can get through a cookie of Guardian. Keep it below the limit of the web server |
+| `guardian.body.max-request-size` | `256KB` | The largest request body that an expression can read |
+| `guardian.body.max-response-size` | `256KB` | How much of a response is held back until it is clear whether the stage is done |
+| `guardian.configuration.file` | none | Where to save the last flows, so that the application can start while guardian-server is down |
 | `guardian.configuration.required` | `true` | `false` lets the application start without flows. Its requests are **not checked** until they can be loaded, so use it only for development |
 | `guardian.configuration.refresh-interval` | `30s` | How often to ask for changes, from `1s` to `30s` |
 | `guardian.configuration.request-timeout` | `5s` | How long to wait for a complete answer |
@@ -51,10 +114,19 @@ The application starts when it has loaded its flows. If something is missing or 
 
 | Situation | What happens |
 |---|---|
-| guardian-server cannot be reached at startup | The application tries again until `startup-timeout`, and then does not start |
-| guardian-server rejects the credential at startup | The application does not start |
+| guardian-server cannot be reached at startup | The application tries again until `startup-timeout`. Then it uses the flows in `guardian.configuration.file`, with a warning that says how old they are. Without this file it does not start |
+| guardian-server rejects the credential at startup | The application does not start, also when there is a saved file |
 | A later refresh fails, for any reason | The last flows stay in use without a time limit. The log has one warning, and a message when it works again |
 | One version of a flow cannot be used | Only this flow is affected. New runs use the version before it, and the log has an error with the reason |
+| The cookies of a user would get so large that the web server refuses the next request | Guardian removes the cookies of other flows, or does not set the new one. The user has to start these flows again, and the log says why |
+| Guardian itself has a defect | An enforced flow answers 503. All others let the request pass. The log has an error |
+
+### What to know about your application
+
+- **Endless responses.** Guardian holds a response back until it is complete or larger than the limit, because cookies come before the body. Server-sent events are sent at once, and the stage then counts as done when they begin.
+- **What expressions see** is what Spring gives to your handler. If your application reads paths or JSON names without regard to case, or accepts several names for one field, the expressions have to consider this too.
+- **Order of filters.** Guardian runs after Spring Security, at the order -50.
+- **Repeated requests.** With `CLIENT` storage, a browser can send an old cookie again and so repeat a stage. It cannot skip one.
 
 ## How Guardian fits together
 
@@ -177,16 +249,16 @@ The server only *warns* about two stages with the same matcher, about groups it 
 
 | Module | Contains | Still to come |
 |---|---|---|
-| `guardian-core` | Configuration and expressions. No Spring and no Servlet API | Flow rules, the encrypted cookie and storage contracts |
-| `guardian-spring-boot-starter` | Properties and auto-configuration. The only dependency an application adds | The request filter, `FlowContext` and the optional Redis storage |
+| `guardian-core` | Configuration, expressions, flow rules and the encrypted cookie. No Spring and no Servlet API | Runs in Redis |
+| `guardian-spring-boot-starter` | Properties, auto-configuration, the request filter and `FlowContext`. The only dependency an application adds | The connection to Redis |
 
 ## Order of work
 
 Each step ends in something that works and is tested. [docs/decisions.md](docs/decisions.md) says which decisions each step needs.
 
 1. **Configuration (built):** Gradle modules and checks, signed loading, refresh, compiled expressions.
-2. **Flow rules:** stages, order, timing, repetition and modes, in memory and without Spring.
-3. **Requests with the cookie:** the filter, `CLIENT` storage in the encrypted cookie, keys, `FlowContext`, and a saved configuration in a file. All of it without Redis.
+2. **Flow rules (built):** stages, order, timing, repetition and modes, in memory and without Spring.
+3. **Requests with the cookie (built):** the filter, `CLIENT` storage in the encrypted cookie, keys, `FlowContext`, and a saved configuration in a file. All of it without Redis.
 4. **Requests with Redis:** `SERVER` storage, locks, changing between both storages, protection against old cookies, and behaviour when Redis is slow or down.
 5. **Lookups:** indexes in Redis, and the optional owner of a run.
 6. **Operation:** metrics, health, failure tests and user documentation.

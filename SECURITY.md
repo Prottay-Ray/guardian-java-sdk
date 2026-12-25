@@ -21,4 +21,6 @@ The SDK has not been released yet. Until 1.0.0, only the newest commit on `main`
 
 - **Libraries inside the jar:** `guardian-core` contains CEL and the libraries it needs, under other package names. Scanners may not see them. `META-INF/THIRD-PARTY-NOTICES.txt` lists them, we check them every week, and a vulnerability in one of them is handled like one in Guardian itself.
 - **Spring Boot 3.5** no longer gets free updates, and has known vulnerabilities that are only fixed in Spring Boot 4 or with commercial support. The SDK works with 3.5 and does not bring it along, but we recommend Spring Boot 4.
+- **Keep the keys secret.** Whoever has `guardian.keys` can read and forge every run of that environment. Use another key in each environment.
+- **An old cookie can be sent again.** With `CLIENT` storage, a stage can therefore be repeated until the run expires, but never skipped. Payments and codes need protection against repetition in the application.
 - **Use HTTPS** for `guardian.server-url`. Requests are signed, but answers are not, so without encryption someone in the network could change the flows.

@@ -11,9 +11,19 @@ These rules keep the code easy to read and to change. The build enforces most of
 | `client` | Signed requests to guardian-server |
 | `json` | Reading JSON strictly |
 | `expression` | Compiling and running CEL expressions |
-| `configuration` | The compiled configuration, and its refresh in the background |
+| `configuration` | The compiled configuration, its refresh in the background, and the saved copy |
+| `run` | The rules of a flow: which stage a request is, and whether it may happen now |
+| `key` | The keys of the deployment, and those that are derived from them |
+| `cookie` | Runs in encrypted cookies. Only this package knows Nimbus |
+| `request` | Everything about one request: checking it, its context, and moving its runs on |
 
-`guardian-spring-boot-starter` connects the core to an application: properties, auto-configuration, startup and shutdown. Its package is `io.github.prottayray.guardian.spring.boot`.
+`guardian-spring-boot-starter` connects the core to an application: the filter, properties, auto-configuration, startup and shutdown.
+
+| Package in `io.github.prottayray.guardian.spring` | Contains |
+|---|---|
+| itself | What applications use, such as `FlowContext` |
+| `internal` | The filter and its wrappers for requests and responses |
+| `boot` | Properties and auto-configuration |
 
 `guardian-core/src/testFixtures` has what the tests of both modules share, such as `FakeGuardianServer`, which checks signatures like the real one.
 
@@ -74,11 +84,11 @@ Classes log through SLF4J.
 
 | Level | Used for |
 |---|---|
-| `INFO` | A new configuration, and a server that answers again |
+| `INFO` | A new configuration, a server that answers again, and requests that a flow blocks or would block |
 | `WARN` | Guardian works, but not as it should |
 | `ERROR` | A flow that cannot be protected |
 
-A lasting problem is logged once, not at every refresh. Log IDs and names only. Never log secrets, signatures, or values from requests.
+A lasting problem is logged once, not at every refresh. Log IDs and names only. Never log secrets, keys, cookies, signatures, or values from requests.
 
 ## Tests
 

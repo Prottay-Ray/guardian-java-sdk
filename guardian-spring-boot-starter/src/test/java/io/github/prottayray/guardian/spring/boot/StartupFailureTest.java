@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
+import io.github.prottayray.guardian.spring.TestApplication;
 import java.io.IOException;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,7 @@ class StartupFailureTest {
                 .contains("- guardian.service-name is missing. Set it, or spring.application.name,")
                 .contains("- guardian.credential-id is missing.")
                 .contains("- guardian.credential-secret is missing.")
+                .contains("- guardian.keys is missing. Set guardian.keys.k1 to 32 random bytes")
                 .contains("set guardian.enabled=false");
     }
 
@@ -55,13 +57,47 @@ class StartupFailureTest {
     }
 
     @Test
+    void whenKeysAreWrong_thenMessageSaysWhyAndHidesThem(CapturedOutput output) {
+        String key = TestApplication.randomKey();
+        startApplication(
+                "guardian.credential-secret=" + WRONG_SECRET,
+                "guardian.keys.first=" + key,
+                "guardian.keys.second=" + key,
+                "guardian.keys.third=" + WRONG_SECRET,
+                "guardian.keys.fourth=my-short-key",
+                "guardian.active-key-id=fifth",
+                "guardian.cookie.max-total-size=1MB",
+                "guardian.body.max-request-size=0");
+
+        assertThat(output)
+                .contains("- guardian.keys.second is the same as another key.")
+                .contains("- guardian.keys.third is the same as guardian.credential-secret.")
+                .contains("- guardian.keys.fourth ")
+                .contains("- guardian.active-key-id is \"fifth\", but there is no guardian.keys.fifth")
+                .contains("- guardian.cookie.max-total-size must be between 1KB and 64KB")
+                .contains("- guardian.body.max-request-size must be between 1KB and 16384KB")
+                .doesNotContain(key)
+                .doesNotContain(WRONG_SECRET)
+                .doesNotContain("my-short-key");
+    }
+
+    @Test
+    void whenTwoKeysHaveNoActiveOne_thenMessageAsksForIt(CapturedOutput output) {
+        startApplication(
+                "guardian.keys.k1=" + TestApplication.randomKey(), "guardian.keys.k2=" + TestApplication.randomKey());
+
+        assertThat(output).contains("- guardian.active-key-id is missing. With more than one key");
+    }
+
+    @Test
     void whenSecretIsRejected_thenMessageNamesThePropertiesToCheck(CapturedOutput output) throws IOException {
         try (FakeGuardianServer server = FakeGuardianServer.start()) {
             startApplication(
                     "guardian.server-url=" + server.url(),
                     "guardian.service-name=" + FakeGuardianServer.SERVICE_NAME,
                     "guardian.credential-id=" + FakeGuardianServer.CREDENTIAL_ID,
-                    "guardian.credential-secret=" + WRONG_SECRET);
+                    "guardian.credential-secret=" + WRONG_SECRET,
+                    "guardian.keys.k1=" + TestApplication.randomKey());
         }
 
         assertThat(output)
@@ -78,6 +114,7 @@ class StartupFailureTest {
                 "guardian.service-name=booking-service",
                 "guardian.credential-id=42",
                 "guardian.credential-secret=" + WRONG_SECRET,
+                "guardian.keys.k1=" + TestApplication.randomKey(),
                 "guardian.configuration.startup-timeout=0s");
 
         assertThat(output)
@@ -94,6 +131,7 @@ class StartupFailureTest {
                 "guardian.service-name=booking-service",
                 "guardian.credential-id=42",
                 "guardian.credential-secret=" + WRONG_SECRET,
+                "guardian.keys.k1=" + TestApplication.randomKey(),
                 "guardian.configuration.startup-timeout=0s");
 
         assertThat(output)

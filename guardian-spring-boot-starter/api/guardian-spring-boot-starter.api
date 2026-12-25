@@ -1,2 +1,21 @@
+final public io.github.prottayray.guardian.spring.BlockedReason : java.lang.Enum
+    enum final public static <io.github.prottayray.guardian.spring.BlockedReason.FLOW_BODY_TOO_LARGE> : io.github.prottayray.guardian.spring.BlockedReason
+    enum final public static <io.github.prottayray.guardian.spring.BlockedReason.FLOW_RUN_BUSY> : io.github.prottayray.guardian.spring.BlockedReason
+    enum final public static <io.github.prottayray.guardian.spring.BlockedReason.FLOW_RUN_NOT_FOUND> : io.github.prottayray.guardian.spring.BlockedReason
+    enum final public static <io.github.prottayray.guardian.spring.BlockedReason.FLOW_UNAVAILABLE> : io.github.prottayray.guardian.spring.BlockedReason
+    enum final public static <io.github.prottayray.guardian.spring.BlockedReason.FLOW_VIOLATION> : io.github.prottayray.guardian.spring.BlockedReason
+    public <io.github.prottayray.guardian.spring.BlockedReason.status()> : int
+    public static <io.github.prottayray.guardian.spring.BlockedReason.valueOf(java.lang.String)> : io.github.prottayray.guardian.spring.BlockedReason
+    public static <io.github.prottayray.guardian.spring.BlockedReason.values()> : [Lio.github.prottayray.guardian.spring.BlockedReason;
+abstract public io.github.prottayray.guardian.spring.BlockedRequestHandler
+    abstract public <io.github.prottayray.guardian.spring.BlockedRequestHandler.handle(jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse, io.github.prottayray.guardian.spring.BlockedReason)> : void
+abstract public io.github.prottayray.guardian.spring.FlowContext
+    abstract public <io.github.prottayray.guardian.spring.FlowContext.get(java.lang.String, java.lang.Class)> : java.util.Optional<T>
+    abstract public <io.github.prottayray.guardian.spring.FlowContext.put(java.lang.String, java.lang.Object)> : void
+    abstract public <io.github.prottayray.guardian.spring.FlowContext.runs()> : java.util.List<io.github.prottayray.guardian.spring.FlowRun>
+abstract public io.github.prottayray.guardian.spring.FlowRun
+    abstract public <io.github.prottayray.guardian.spring.FlowRun.flowId()> : long
+    abstract public <io.github.prottayray.guardian.spring.FlowRun.flowName()> : java.lang.String
+    abstract public <io.github.prottayray.guardian.spring.FlowRun.get(java.lang.String, java.lang.Class)> : java.util.Optional<T>
 public io.github.prottayray.guardian.spring.boot.GuardianAutoConfiguration
     public <io.github.prottayray.guardian.spring.boot.GuardianAutoConfiguration.<init>()> : void
