@@ -54,7 +54,7 @@ public final class GuardianFilter extends OncePerRequestFilter {
                 new GuardedServletRequest(request, settings.limits().request());
         GuardedRequest guarded = check(wrapped);
         // Without a wrapper when nobody needs one, so that nothing changes for other requests.
-        HttpServletRequest next = wrapped.isBodyRead() ? wrapped : request;
+        HttpServletRequest next = wrapped.isNeeded() ? wrapped : request;
         if (guarded == null) {
             chain.doFilter(next, response);
         } else if (guarded.blockedWith().isPresent()) {

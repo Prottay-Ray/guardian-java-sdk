@@ -208,8 +208,8 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 ### What to know about your application
 
 - **A run ends at the latest 30 days after it started,** whatever its stages say. The same is true for the values in its context. What you need for longer belongs in the database of your application.
-- **Endless responses.** Guardian holds a response back until it is complete or larger than the limit, because cookies come before the body. Server-sent events are sent at once, and the stage then counts as done when they begin.
-- **What expressions see** is what Spring gives to your handler. If your application reads paths or JSON names without regard to case, or accepts several names for one field, the expressions have to consider this too.
+- **Endless responses.** Guardian holds a response back until it is complete or larger than the limit, because cookies come before the body. `text/event-stream` and `application/x-ndjson` are sent at once, and the stage then counts as done when they begin.
+- **What expressions see** is what Spring gives to your handler. A request whose path has `..` is blocked when it could be a stage. If your application reads paths or JSON names without regard to case, or accepts several names for one field, the expressions have to consider this too.
 - **Order of filters.** Guardian runs after Spring Security, at the order -50.
 - **Repeated requests.** With `CLIENT` storage, a browser can send an old cookie again and so repeat a stage. It cannot skip one. [`SERVER` storage](docs/redis.md) prevents this.
 - **Let every request matcher begin with the method and the path,** such as `request.method == 'POST' && request.path.startsWith('/bookings/')`. Guardian then rules out most of them [without running the expression](docs/operation.md#what-it-costs).

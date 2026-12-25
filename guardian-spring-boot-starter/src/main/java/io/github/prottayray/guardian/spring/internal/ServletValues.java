@@ -49,28 +49,46 @@ final class ServletValues {
         return HttpMethod.HEAD.name().equals(method) ? HttpMethod.GET.name() : method;
     }
 
+    /**
+     * Repeated slashes count as one, as they do for a server that looks for a servlet. A path with {@code .} or
+     * {@code ..} has no value: a server follows them and Spring does not, so nobody knows here which handler comes.
+     */
     private static String path(HttpServletRequest request) {
         StringBuilder path = new StringBuilder();
         for (PathContainer.Element element : RequestPath.parse(request.getRequestURI(), request.getContextPath())
                 .pathWithinApplication()
                 .elements()) {
-            path.append(
-                    element instanceof PathContainer.PathSegment segment
-                            // An encoded slash belongs to the segment and does not separate two of them.
-                            ? segment.valueToMatch().replace("/", "%2F")
-                            : element.value());
+            if (element instanceof PathContainer.PathSegment segment) {
+                String name = segment.valueToMatch();
+                if (".".equals(name) || "..".equals(name)) {
+                    throw new UnreadableValueException(Problem.INVALID);
+                }
+                if (!name.isEmpty()) {
+                    // An encoded slash belongs to the segment and does not separate two of them.
+                    path.append('/').append(name.replace("/", "%2F"));
+                }
+            }
         }
-        boolean endsWithSlash = path.length() > 1 && path.charAt(path.length() - 1) == '/';
-        return endsWithSlash ? path.substring(0, path.length() - 1) : path.toString();
+        return path.isEmpty() ? "/" : path.toString();
     }
 
-    private static Map<String, String> parameters(HttpServletRequest request) {
-        if (isMultipart(JsonBody.parse(request.getContentType()))) {
+    private static Map<String, String> parameters(GuardedServletRequest request) {
+        MediaType type = JsonBody.parse(request.getContentType());
+        if (isMultipart(type)) {
             readParts(request);
         }
         Map<String, String> parameters = new LinkedHashMap<>();
-        request.getParameterMap().forEach((name, values) -> parameters.put(name, String.join(",", values)));
+        try {
+            request.readParameters(isForm(type))
+                    .forEach((name, values) -> parameters.put(name, String.join(",", values)));
+        } catch (IllegalStateException exception) {
+            throw new UnreadableValueException(Problem.INVALID, exception);
+        }
         return parameters;
+    }
+
+    private static boolean isForm(@Nullable MediaType type) {
+        return type != null && MediaType.APPLICATION_FORM_URLENCODED.equalsTypeAndSubtype(type);
     }
 
     private static boolean isMultipart(@Nullable MediaType type) {
@@ -88,7 +106,7 @@ final class ServletValues {
 
     private static @Nullable Object body(GuardedServletRequest request) {
         MediaType type = JsonBody.parse(request.getContentType());
-        if (type != null && MediaType.APPLICATION_FORM_URLENCODED.equalsTypeAndSubtype(type)) {
+        if (isForm(type)) {
             return parameters(request);
         }
         if (isMultipart(type)) {

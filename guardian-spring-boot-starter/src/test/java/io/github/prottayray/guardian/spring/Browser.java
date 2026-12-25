@@ -46,6 +46,11 @@ public final class Browser {
         return copy;
     }
 
+    /** Where the application listens. */
+    public String address() {
+        return address;
+    }
+
     public Map<String, String> cookies() {
         return cookies;
     }

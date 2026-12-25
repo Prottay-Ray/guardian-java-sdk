@@ -37,7 +37,13 @@ public final class LazyValues extends AbstractMap<String, Object> implements Bod
         Object value = values.get(key);
         Supplier<?> source = sources.get(key);
         if (value == null && source != null) {
-            value = source.get();
+            try {
+                value = source.get();
+            } catch (UnreadableValueException exception) {
+                // Many matchers can ask, and reading a large body again and again would take long.
+                problems.put((String) key, exception);
+                throw exception;
+            }
             values.put((String) key, value);
         }
         return value;

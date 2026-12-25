@@ -54,7 +54,7 @@ class ServletValuesTest {
         "/pay/7;a=b, /pay/7",
         "/pay/7;a=b/x, /pay/7/x",
         "/pay/gr%C3%BC%C3%9Fe, /pay/grüße",
-        "//payments, //payments",
+        "//payments, /payments",
         "/PAYMENTS, /PAYMENTS",
         "/, /"
     })

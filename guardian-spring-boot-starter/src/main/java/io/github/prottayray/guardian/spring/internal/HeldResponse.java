@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import org.jspecify.annotations.Nullable;
@@ -17,6 +18,10 @@ import org.springframework.http.MediaType;
 // The Servlet API decides how many methods there are.
 @SuppressWarnings("PMD.TooManyMethods")
 final class HeldResponse extends DeferredEndResponse implements HeldOutput.Release {
+
+    // Their parts matter as soon as they are there, and there may be no end.
+    private static final List<String> STREAMS =
+            List.of(MediaType.TEXT_EVENT_STREAM_VALUE, MediaType.APPLICATION_NDJSON_VALUE);
 
     private final HeldOutput output;
     private final BiConsumer<HeldResponse, Boolean> beforeSending;
@@ -71,7 +76,7 @@ final class HeldResponse extends DeferredEndResponse implements HeldOutput.Relea
     @Override
     public boolean isUrgent() {
         String type = getContentType();
-        return !finished.get() && type != null && type.startsWith(MediaType.TEXT_EVENT_STREAM_VALUE);
+        return !finished.get() && type != null && STREAMS.stream().anyMatch(type::startsWith);
     }
 
     private void release(boolean isComplete) throws IOException {

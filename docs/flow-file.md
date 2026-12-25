@@ -68,7 +68,7 @@ A field that is not listed here is an error, so a misspelled name cannot go unno
 | Field of a stage | Needed | Meaning |
 |---|---|---|
 | `stageKey` | Yes | Names the stage in the connectors. In an exported file it is a UUID. By hand, any text works that no other stage has |
-| `name` | Yes | The name of the stage. Tests use it, so no other stage of the flow can have it |
+| `name` | Yes | The name of the stage. Tests use it, so no other stage of the flow can have it. guardian-server refuses to publish such a version too |
 | `service` | Yes | The **name** of the service, as in `guardian.service-name`. At least one stage must belong to your application |
 | `type` | No, `API` | Always `API` |
 | `storagePolicy` | Except on last stages | `CLIENT` or `SERVER` |

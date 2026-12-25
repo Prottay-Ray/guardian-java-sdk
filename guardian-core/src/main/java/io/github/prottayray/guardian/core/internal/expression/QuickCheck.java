@@ -60,10 +60,17 @@ interface QuickCheck {
             return UNKNOWN;
         }
         String expected = Objects.requireNonNull(text.constant().stringValue());
-        return request -> request.get(name) instanceof String value && !comparison.test(value, expected);
+        return request -> {
+            try {
+                return request.get(name) instanceof String value && !comparison.test(value, expected);
+            } catch (UnreadableValueException exception) {
+                // The path of a strange request. The matcher fails then, unless something else makes it false.
+                return false;
+            }
+        };
     }
 
-    /** Only fields that every request has. Reading them never fails and needs no work. */
+    /** Only fields that every request has. Reading them needs no work. */
     private static @Nullable String fieldOfRequest(CelExpr expression) {
         if (expression.getKind() != Kind.SELECT || expression.select().testOnly()) {
             return null;

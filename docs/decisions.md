@@ -208,7 +208,7 @@ The server fixes the names: `request.method`, `path`, `headers`, `query`, `body`
 | Value | Agreed |
 |---|---|
 | `method` | Upper case. **`HEAD` appears as `GET`**, because Spring serves it with the handler for `GET` |
-| `path` | Without the context path and query. Percent-encoding is decoded and path parameters are removed, one segment at a time. A trailing slash is removed. An encoded slash stays `%2F` |
+| `path` | Without the context path and query. Percent-encoding is decoded and path parameters are removed, one segment at a time. Repeated slashes count as one, and a trailing slash is removed. An encoded slash stays `%2F`. **A path with `.` or `..` is an expression error** |
 | `headers` | Names in lower case †. Values are text †. Repeated headers are joined with `, ` |
 | `query` | Text †. **All parameters that `@RequestParam` reads:** the query string, and the fields of a form or multipart body. Repeated ones are joined with a comma, as Spring does for a `String` |
 | `body` | JSON as it is, with objects as maps. A form as a map with the same values as `query`. **No body is an empty map** |
@@ -226,7 +226,9 @@ The empty map for no body matters too: `has(request.body.id)` is `false` for an 
 | `/%70ayments`, `/payments;a=b` | Runs the handler for `/payments` | Decoded path without parameters |
 | `/pay/7;a=b` | The handler receives `7` | The same |
 | `/payments/` | 404, unless an application allows it | Trailing slash removed. If there is no handler, nothing happens |
-| `//payments`, `/x/../payments`, `/PAYMENTS` | 404 | Nothing needed |
+| `//payments` | 404, but a servlet of its own answers, and so does Spring with `ant_path_matcher` | Repeated slashes count as one |
+| `/x/../payments`, `/x/%2e%2e/payments` | The same | An error |
+| `/PAYMENTS` | 404 | Nothing needed |
 | `/pay/a%2Fb` | 400 from Tomcat, but it can be allowed | `%2F` stays visible |
 | `?x=1` with `x=2` in a form | The handler receives `1,2` | `query` holds the same parameters |
 | `?x=1` with `x=3` in a multipart body | The handler receives `3,1` | The same |
@@ -234,6 +236,13 @@ The empty map for no body matters too: `has(request.body.id)` is `false` for an 
 | `{"id":1}{"id":2}` | Boot 3.5 reads the first, Boot 4 answers 400 | An error |
 | JSON in UTF-16 | Read normally | Read normally |
 | `_method` and `X-HTTP-Method-Override` | Ignored, unless an application adds a filter | Guardian runs after such filters and sees the changed method |
+
+**Paths with `..`:** Tomcat follows them when it looks for a servlet, and Spring does not when it looks for a handler. So nobody can say in the filter which handler comes. Browsers never send them. In `ENFORCE`, such a request is blocked when a matcher depends on its path.
+
+**Reading must not change the request.** In `MONITOR` too, the handler gets the same request as without Guardian:
+
+- Guardian reads the fields of a form itself and keeps its bytes. A server would use up the body, and a webhook that checks a signature over it would find nothing. Exceptions are forms that are larger than `guardian.body.max-request-size` or come in chunks, and multipart bodies: when an expression reads one, a handler can still ask for its fields and parts, but not for its bytes.
+- When a body breaks off, the handler gets what arrived and then the same error.
 
 **What stays with the application,** and has to be in the documentation: `"5"` and `5.7` are accepted by Spring for a `Long`, but an expression sees text and a double. This rejects too much and never too little. Applications that make paths or JSON names case-insensitive, or that give a field several JSON names, have to consider this in their expressions.
 
@@ -397,7 +406,7 @@ The script begins with a delete. After that, Redis accepts the rest of it even w
 - Read a request body only when an expression reads `request.body`, and keep up to 256 KiB. In `ENFORCE`, answer 413 for a larger one.
 - What a response check reads of the request body is read before the handler, because the handler uses the body up.
 - Hold back the response of a protected request up to 256 KiB, because the cookie has to be sent before the body. For a larger one, decide at that point. If the response check reads `response.body`, the stage is not done.
-- Support asynchronous handlers. Do not support endless responses on a stage. **Server-sent events** are an exception, because in `MONITOR` too they would otherwise never arrive: the first event ends the holding, and Guardian decides at that point.
+- Support asynchronous handlers. Do not support endless responses on a stage. **Server-sent events** and `application/x-ndjson` are an exception, because in `MONITOR` too they would otherwise never arrive: the first part ends the holding, and Guardian decides at that point.
 - Both limits are configurable: `guardian.body.max-request-size` and `guardian.body.max-response-size`.
 
 The limit was 1 MiB at first. It is lower now because the cost of an expression grows with the size of the body ([decision 28](#28-failures-and-load)).

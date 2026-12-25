@@ -78,7 +78,7 @@ public final class Expression {
         if (cause instanceof UnreadableValueException unreadable) {
             return unreadable.problem() == UnreadableValueException.Problem.TOO_LARGE
                     ? ExpressionException.bodyTooLarge()
-                    : new ExpressionException("The expression reads a body or a number that cannot be read");
+                    : new ExpressionException("The expression reads a path, a body or a number that cannot be read");
         }
         return new ExpressionException("The expression failed with " + exception.getErrorCode());
     }
