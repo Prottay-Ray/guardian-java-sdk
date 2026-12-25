@@ -39,24 +39,44 @@ public record StageExecution(
         if (state == null) {
             return Optional.empty();
         }
-        Instant startedAt = before == null ? now : before.startedAt();
-        boolean repeats = before != null && before.stageId() == stage.id();
-        return Optional.of(new Run(
-                before == null ? Run.newId() : before.id(),
-                version.id(),
-                stage.id(),
-                repeats ? before.stageCount() + 1 : 1,
-                before == null ? 0 : before.visit(),
-                deviates || before != null && before.deviated(),
-                startedAt,
-                now,
-                earliest(now.plus(state.timeToLive()), startedAt.plus(Run.LONGEST)),
-                before == null ? now.plus(CookieStay.longestFrom(version, stage)) : before.cookieStayEndsAt(),
-                keepsContext() ? keep(context, state.contextWhitelist()) : Map.of()));
+        Map<String, Object> kept = keepsContext() ? keep(context, state.contextWhitelist()) : Map.of();
+        return Optional.of(before == null ? start(state, kept, now) : moveOn(before, state, kept, now));
     }
 
-    private static Instant earliest(Instant left, Instant right) {
-        return left.isBefore(right) ? left : right;
+    private Run start(Stage.StoredState state, Map<String, Object> context, Instant now) {
+        return new Run(
+                Run.newId(),
+                version.id(),
+                stage.id(),
+                1,
+                0,
+                deviates,
+                now,
+                now,
+                expiry(state, now, now),
+                now.plus(CookieStay.longestFrom(version, stage)),
+                context);
+    }
+
+    private Run moveOn(Run run, Stage.StoredState state, Map<String, Object> context, Instant now) {
+        return new Run(
+                run.id(),
+                version.id(),
+                stage.id(),
+                run.stageId() == stage.id() ? run.stageCount() + 1 : 1,
+                run.visit(),
+                deviates || run.deviated(),
+                run.startedAt(),
+                now,
+                expiry(state, run.startedAt(), now),
+                run.cookieStayEndsAt(),
+                context);
+    }
+
+    private static Instant expiry(Stage.StoredState state, Instant startedAt, Instant now) {
+        Instant next = now.plus(state.timeToLive());
+        Instant latest = startedAt.plus(Run.LONGEST);
+        return next.isBefore(latest) ? next : latest;
     }
 
     private static Map<String, Object> keep(Map<String, Object> context, @Nullable Set<String> whitelist) {
