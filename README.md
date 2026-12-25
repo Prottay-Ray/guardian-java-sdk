@@ -318,14 +318,20 @@ The time that Guardian adds to a request, with 50 flows of 15 stages in one serv
 
 | Request | Median | 99% are faster than |
 |---|---|---|
-| Belongs to no flow | 0.08 ms | 0.3 ms |
-| A stage with `CLIENT` storage | 0.14 ms | 0.18 ms |
-| A stage with `SERVER` storage, Redis on the same computer | 0.61 ms | 1.0 ms |
-| A stage that finds its run with a lookup, Redis on the same computer | 0.93 ms | 8 ms |
+| Belongs to no flow | 0.08 ms | 0.1 ms |
+| A stage with `CLIENT` storage | 0.14 ms | 0.3 ms |
+| A stage with `SERVER` storage, Redis on the same computer | 0.64 ms | 1.2 ms |
+| A stage that finds its run with a lookup, Redis on the same computer | 0.97 ms | 2.1 ms |
 
 Measured with `./gradlew measureRequests` on an Apple M1 Pro with Java 17, while other programs were running. Counting the metrics is included, and makes no difference that can be measured.
 
 Most of the time with Redis is waiting for it: a stage with `SERVER` storage asks it twice, and one with a lookup three times. When your Redis is further away, add this many round trips.
+
+**The slowest 1% depends on what else the computer does.** Earlier measurements had up to 8 ms for lookups. This did not happen again on a computer that was less busy, so its cause is not proven, but this is what we know:
+
+- Three other programs that each keep a core busy raise the slowest 1% of a plain `PING`, without Guardian, from 0.24 to 0.9 ms. Those of `SERVER` stages and of lookups both rise to about 2.4 ms, and the medians stay the same.
+- It is not the script of the lookup. Its slowest 1% takes as long as that of the other scripts, 0.4 ms, and the few slow requests waited in any of them.
+- It is not the garbage collector. It needs about 10 ms for 2,000 lookups together.
 
 The flows themselves need little memory:
 
