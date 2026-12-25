@@ -722,6 +722,7 @@ The most expensive expressions that we found, each with a body of 256 KiB, on on
 
 | Not seen | Limit |
 |---|---|
+| A pattern such as `((x{1000}){1000}){1000}` fills the memory when it is compiled | The size is estimated before, in the same way as in guardian-server. All patterns of an expression together can have 10,000 steps. A version with more cannot be used |
 | A pattern that comes from the request can be far more expensive than its length | The pattern of `matches()` must be a text in the expression itself. A version with another one cannot be used |
 | Failing conversions, as in the last row, cost more than their length | All loops of an expression together have at most 10,000 rounds |
 | Building the values from JSON, before the expression runs | The body has at most 256 KiB |

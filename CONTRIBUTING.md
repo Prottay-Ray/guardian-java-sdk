@@ -102,7 +102,7 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 - Test behaviour, including failures. A fixed bug gets a test that fails without the change.
 - The name of a test states a condition and an outcome: `whenSecretIsRejected_thenLoadFailsAtOnce`.
 - `OldCookieSearchTest` searches for an order of requests in which a stage counts twice. After a change to the rules for runs or to a script, let it search for longer: `./gradlew :guardian-core:test --tests '*OldCookieSearchTest' -PsearchFlows=20000 -PsearchSeed=1`. It takes about 6 minutes.
-- `hmac-vectors.json` and `expression-examples.json` are copies of the files in guardian-server. Both sides test against them.
+- `hmac-vectors.json` and `expression-examples.json` are copies of the files in guardian-server. Both sides test against them. `PatternSize` and its limit are copies too, because both sides have to refuse the same patterns.
 - `flow-examples.json` belongs to this repository, and guardian-server has a copy. It says what Guardian does with a request, so that trying out a flow in the console shows what the SDK does. `FlowExamplesTest` sends every request to a real server with the real filter. After a change to the rules of a flow or to how a request is read, add or change a case, and tell the developers of guardian-server.
 
 ## Measurements

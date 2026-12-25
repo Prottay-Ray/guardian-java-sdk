@@ -42,12 +42,10 @@ public final class ExpressionCompiler {
         try {
             CelAbstractSyntaxTree tree = compilers.get(kind).compile(source).getAst();
             requireResult(kind, tree.getResultType());
+            // Comes first, because it refuses patterns that are too large to be compiled.
+            WorkLimit workLimit = new WorkLimit(tree.getExpr());
             return new Expression(
-                    source,
-                    runtime.createProgram(tree),
-                    new WorkLimit(tree.getExpr()),
-                    QuickCheck.of(tree.getExpr()),
-                    BodyUse.of(tree));
+                    source, runtime.createProgram(tree), workLimit, QuickCheck.of(tree.getExpr()), BodyUse.of(tree));
         } catch (CelValidationException exception) {
             String problems =
                     exception.getErrors().stream().map(CelIssue::getMessage).collect(Collectors.joining(", "));

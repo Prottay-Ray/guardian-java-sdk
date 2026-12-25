@@ -1,6 +1,7 @@
 package io.github.prottayray.guardian.core.internal.expression;
 
 import com.google.re2j.Pattern;
+import com.google.re2j.PatternSyntaxException;
 import dev.cel.common.ast.CelConstant;
 import dev.cel.common.ast.CelExpr;
 import dev.cel.common.ast.CelExpr.CelCall;
@@ -25,12 +26,15 @@ final class WorkLimit {
 
     // Takes at most about 100 milliseconds on one core of a server. Decision 28 has the measurements.
     private static final long MAX_WORK = 7_000_000;
+    // The same as in guardian-server. All patterns of an expression together can have this many steps.
+    private static final long MAX_PATTERN_STEPS = 10_000;
     private static final String MATCHES = "matches";
     // How the macros map and filter add to their result. CEL does not copy the list each time.
     private static final Set<String> COLLECTING_FUNCTIONS = Set.of("_+_", "_?_:_");
 
     private final Map<Long, Integer> patternSizes = new HashMap<>();
     private final Set<Long> collectedLists = new HashSet<>();
+    private long patternSteps;
 
     WorkLimit(CelExpr expression) throws ExpressionException {
         inspect(expression, Set.of());
@@ -65,9 +69,19 @@ final class WorkLimit {
             throw new ExpressionException("The pattern of matches() must be a text in the expression itself, because"
                     + " a caller could send one that takes very long");
         }
-        patternSizes.put(
-                operands.get(0).id(),
-                Pattern.compile(pattern.constant().stringValue()).programSize());
+        String text = pattern.constant().stringValue();
+        patternSteps += PatternSize.estimate(text);
+        // Compiling it could already need more memory than the application has.
+        if (patternSteps > MAX_PATTERN_STEPS) {
+            throw new ExpressionException("The patterns of matches() are too large. Repetitions such as {500} inside of"
+                    + " each other multiply, and all patterns of an expression together can have " + MAX_PATTERN_STEPS
+                    + " steps");
+        }
+        try {
+            patternSizes.put(operands.get(0).id(), Pattern.compile(text).programSize());
+        } catch (PatternSyntaxException exception) {
+            throw new ExpressionException(exception.getMessage(), exception);
+        }
     }
 
     private static boolean isCollecting(CelExpr expression, Set<String> accumulators) {
