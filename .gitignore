@@ -1,0 +1,21 @@
+.gradle/
+build/
+.kotlin/
+
+### IntelliJ IDEA ###
+.idea/
+*.iml
+out/
+
+### Eclipse ###
+.classpath
+.project
+.settings/
+bin/
+
+### VS Code ###
+.vscode/
+
+.DS_Store
+.env
+.env.*
