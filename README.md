@@ -288,11 +288,14 @@ The time that Guardian adds to a request, with 50 flows of 15 stages in one serv
 
 | Request | Median | 99% are faster than |
 |---|---|---|
-| Belongs to no flow | 0.07 ms | 0.11 ms |
-| A stage with `CLIENT` storage | 0.12 ms | 0.23 ms |
-| A stage with `SERVER` storage, Redis on the same computer | 0.62 ms | 1.5 ms |
+| Belongs to no flow | 0.08 ms | 0.3 ms |
+| A stage with `CLIENT` storage | 0.14 ms | 0.18 ms |
+| A stage with `SERVER` storage, Redis on the same computer | 0.61 ms | 1.0 ms |
+| A stage that finds its run with a lookup, Redis on the same computer | 0.93 ms | 8 ms |
 
-Measured with `./gradlew measureRequests` on an Apple M1 Pro with Java 17, while other programs were running.
+Measured with `./gradlew measureRequests` on an Apple M1 Pro with Java 17, while other programs were running. Counting the metrics is included, and makes no difference that can be measured.
+
+Most of the time with Redis is waiting for it: a stage with `SERVER` storage asks it twice, and one with a lookup three times. When your Redis is further away, add this many round trips.
 
 The flows themselves need little memory:
 
