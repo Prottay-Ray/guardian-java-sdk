@@ -4,40 +4,18 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 
-/** A flow with its current setting and every version that a run can have. */
-public final class Flow {
-
-    private final long id;
-    private final String name;
-    private final boolean enabled;
-    private final EnforcementMode enforcementMode;
-    private final Map<Long, FlowVersion> versions;
-    private final VersionsForNewRuns versionsForNewRuns;
-
-    Flow(FlowSetting setting, Map<Long, FlowVersion> versions, VersionsForNewRuns versionsForNewRuns) {
-        this.id = setting.flowId();
-        this.name = setting.flowName();
-        this.enabled = setting.enabled();
-        this.enforcementMode = setting.enforcementMode();
-        this.versions = Map.copyOf(versions);
-        this.versionsForNewRuns = versionsForNewRuns;
-    }
-
-    public long id() {
-        return id;
-    }
-
-    public String name() {
-        return name;
-    }
-
-    public boolean enabled() {
-        return enabled;
-    }
-
-    public EnforcementMode enforcementMode() {
-        return enforcementMode;
-    }
+/**
+ * A flow with its current setting and every version that a run can have.
+ *
+ * @param versions all versions that can be used, by their ID
+ */
+public record Flow(
+        long id,
+        String name,
+        boolean enabled,
+        EnforcementMode enforcementMode,
+        Map<Long, FlowVersion> versions,
+        VersionsForNewRuns versionsForNewRuns) {
 
     /** The version of a run that is in progress. Empty when it is not loaded yet or cannot be used. */
     public Optional<FlowVersion> version(long versionId) {

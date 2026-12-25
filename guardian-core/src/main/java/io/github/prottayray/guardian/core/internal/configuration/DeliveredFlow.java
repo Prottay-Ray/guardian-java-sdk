@@ -33,8 +33,11 @@ final class DeliveredFlow {
                 .forEach(version -> usable.put(version.id(), version.version()));
         FlowVersion previous = usable.get(setting.previousVersionId());
         return new Flow(
-                setting,
-                usable,
+                setting.flowId(),
+                setting.flowName(),
+                setting.enabled(),
+                setting.enforcementMode(),
+                Map.copyOf(usable),
                 new VersionsForNewRuns(previous, setting.effectiveAt(), published(usable, previous, lastUsed)));
     }
 

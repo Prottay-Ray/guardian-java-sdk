@@ -23,12 +23,13 @@ final class ConfigurationCompiler {
 
     private static final String FLOW = "flow";
 
-    private final FlowVersionReader versionReader = new FlowVersionReader();
+    private final FlowVersionReader versionReader;
     private final Clock clock;
     // A published version never changes, so a refresh only compiles the new ones.
     private Map<JsonObject, CompiledVersion> knownVersions = Map.of();
 
-    ConfigurationCompiler(Clock clock) {
+    ConfigurationCompiler(String serviceName, Clock clock) {
+        this.versionReader = new FlowVersionReader(serviceName);
         this.clock = clock;
     }
 

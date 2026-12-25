@@ -7,12 +7,13 @@ import org.jspecify.annotations.Nullable;
 /**
  * One request within a flow.
  *
+ * @param ownedByThisService whether requests of this application can be this stage
  * @param state what is kept after this stage, null for a last stage
  */
 public record Stage(
         long id,
         String key,
-        long serviceId,
+        boolean ownedByThisService,
         String name,
         StageIdentifier identifier,
         StageValidator validator,

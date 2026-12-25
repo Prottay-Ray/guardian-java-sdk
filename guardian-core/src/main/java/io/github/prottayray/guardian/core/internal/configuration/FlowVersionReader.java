@@ -20,6 +20,17 @@ final class FlowVersionReader {
 
     private final ExpressionCompiler expressionCompiler = new ExpressionCompiler();
 
+    private final String serviceName;
+
+    /**
+     * Creates a reader.
+     *
+     * @param serviceName the service that this application is
+     */
+    FlowVersionReader(String serviceName) {
+        this.serviceName = serviceName;
+    }
+
     FlowVersion read(JsonObject version) throws UnusableVersionException {
         try {
             List<Connector> connectors = readConnectors(version);
@@ -30,6 +41,7 @@ final class FlowVersionReader {
                 stages.add(readStage(stage, stagesWithSuccessor.contains(stage.required("id", JsonType.NUMBER))));
             }
             requireStages(connectors, stages);
+            requireSupportedStorage(stages);
             return new FlowVersion(
                     version.required("flowVersionId", JsonType.NUMBER),
                     version.required("version", JsonType.NUMBER),
@@ -60,13 +72,26 @@ final class FlowVersionReader {
         }
     }
 
+    // Redis comes with step 4 of the order of work in the README.
+    private static void requireSupportedStorage(List<Stage> stages) throws UnusableVersionException {
+        for (Stage stage : stages) {
+            boolean isStoredInRedis = stage.state() != null && stage.state().storagePolicy() == StoragePolicy.SERVER;
+            if (isStoredInRedis || stage.identifier().lookupParams() != null) {
+                throw new UnusableVersionException("Stage \"" + stage.name() + "\" uses "
+                        + (isStoredInRedis ? "the storage policy SERVER" : "a lookup")
+                        + ", and this version of the Guardian SDK cannot store runs in Redis yet. Use only the storage"
+                        + " policy CLIENT and stages that find their run with the cookie");
+            }
+        }
+    }
+
     private Stage readStage(JsonObject stage, boolean hasSuccessor) throws JsonException, UnusableVersionException {
         String name = stage.required("name", JsonType.TEXT);
         try {
             return new Stage(
                     stage.required("id", JsonType.NUMBER),
                     stage.required("stageKey", JsonType.TEXT),
-                    stage.required("serviceId", JsonType.NUMBER),
+                    serviceName.equals(stage.required("serviceName", JsonType.TEXT)),
                     name,
                     readIdentifier(stage.required("identifier", JsonType.OBJECT)),
                     readValidator(stage.required("validator", JsonType.OBJECT)),

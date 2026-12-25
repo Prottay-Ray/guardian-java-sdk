@@ -1,17 +1,17 @@
 package io.github.prottayray.guardian.core.internal.configuration;
 
 import io.github.prottayray.guardian.core.internal.client.ConfigurationClient;
-import io.github.prottayray.guardian.core.internal.client.ConfigurationDocument;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
-import io.github.prottayray.guardian.core.internal.json.JsonException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,27 +19,32 @@ import org.slf4j.LoggerFactory;
 /**
  * Keeps the configuration up to date in the background. Requests only read {@link #current()}, which never waits.
  */
-public final class ConfigurationRefresher implements AutoCloseable {
+public final class ConfigurationRefresher implements ConfigurationSource, AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(ConfigurationRefresher.class);
     private static final long FIRST_RETRY_DELAY_MS = 500;
     private static final long LONGEST_RETRY_DELAY_MS = 5_000;
     // Spreads the requests of instances that were started together.
     private static final double RANDOM_PART = 0.2;
+    private static final Duration EARLY_REFRESH_PAUSE = Duration.ofSeconds(5);
 
-    private final ConfigurationClient client;
-    private final ConfigurationCompiler compiler;
+    private final ConfigurationLoader loader;
     private final RefreshSettings settings;
     private final Clock clock;
     private final ScheduledExecutorService executor;
 
-    private volatile @Nullable Configuration current;
+    private final AtomicLong nextEarlyRefresh = new AtomicLong(System.nanoTime());
     // Only used by the thread that loads.
     private Optional<Reason> lastFailure = Optional.empty();
 
-    public ConfigurationRefresher(ConfigurationClient client, RefreshSettings settings, Clock clock) {
-        this.client = client;
-        this.compiler = new ConfigurationCompiler(clock);
+    /**
+     * Creates the refresher. Nothing is loaded before {@link #start()}.
+     *
+     * @param store where to save the configuration, or null
+     */
+    public ConfigurationRefresher(
+            ConfigurationClient client, @Nullable ConfigurationStore store, RefreshSettings settings, Clock clock) {
+        this.loader = new ConfigurationLoader(client, store, clock);
         this.settings = settings;
         this.clock = clock;
         this.executor = Executors.newSingleThreadScheduledExecutor(task -> {
@@ -49,9 +54,19 @@ public final class ConfigurationRefresher implements AutoCloseable {
         });
     }
 
-    /** The configuration to use now. Empty until the first load succeeded. */
+    @Override
     public Optional<Configuration> current() {
-        return Optional.ofNullable(current);
+        return loader.current();
+    }
+
+    @Override
+    public void refreshSoon() {
+        long now = System.nanoTime();
+        long next = nextEarlyRefresh.get();
+        // Many requests can ask at the same time, and what is missing can stay missing.
+        if (now - next >= 0 && nextEarlyRefresh.compareAndSet(next, now + EARLY_REFRESH_PAUSE.toNanos())) {
+            executor.execute(this::refresh);
+        }
     }
 
     /**
@@ -63,13 +78,12 @@ public final class ConfigurationRefresher implements AutoCloseable {
         try {
             loadFirst();
         } catch (ConfigurationLoadException exception) {
-            if (settings.requiredAtStartup()) {
+            // A rejected credential never leads to the saved one, because revoking it has to have an effect.
+            boolean startsFromSaved = exception.getReason().isTemporary() && loader.loadSaved();
+            if (!startsFromSaved && settings.requiredAtStartup()) {
                 throw exception;
             }
-            lastFailure = Optional.of(exception.getReason());
-            LOG.warn(
-                    "No Guardian configuration. Requests are NOT checked until it can be loaded. {}",
-                    exception.getMessage());
+            reportFailedRefresh(exception);
         }
         long intervalMs = settings.interval().toMillis();
         long delayMs = intervalMs
@@ -87,7 +101,7 @@ public final class ConfigurationRefresher implements AutoCloseable {
         long delayMs = FIRST_RETRY_DELAY_MS;
         while (true) {
             try {
-                load();
+                loader.load();
                 return;
             } catch (ConfigurationLoadException exception) {
                 if (!exception.getReason().isTemporary()
@@ -114,7 +128,7 @@ public final class ConfigurationRefresher implements AutoCloseable {
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     private void refresh() {
         try {
-            load();
+            loader.load();
             if (lastFailure.isPresent()) {
                 LOG.info("The Guardian configuration can be loaded again");
                 lastFailure = Optional.empty();
@@ -133,46 +147,11 @@ public final class ConfigurationRefresher implements AutoCloseable {
         if (!lastFailure.equals(Optional.of(exception.getReason()))) {
             lastFailure = Optional.of(exception.getReason());
             LOG.warn(
-                    "The Guardian configuration cannot be refreshed. {} {}",
-                    current == null
+                    "The Guardian configuration cannot be loaded. {} {}",
+                    loader.current().isEmpty()
                             ? "Requests are NOT checked until it can be loaded."
                             : "The last valid one stays in use.",
                     exception.getMessage());
         }
-    }
-
-    private void load() throws ConfigurationLoadException {
-        Configuration known = current;
-        Optional<ConfigurationDocument> document = client.load(known == null ? null : known.snapshotId());
-        if (document.isPresent()) {
-            Configuration loaded = compile(document.get(), known);
-            current = loaded;
-            report(loaded);
-        }
-    }
-
-    private Configuration compile(ConfigurationDocument document, @Nullable Configuration known)
-            throws ConfigurationLoadException {
-        try {
-            return compiler.compile(document, known);
-        } catch (JsonException exception) {
-            throw new ConfigurationLoadException(
-                    Reason.INVALID_ANSWER, "The configuration cannot be read: " + exception.getMessage(), exception);
-        }
-    }
-
-    private static void report(Configuration loaded) {
-        LOG.info(
-                "Loaded Guardian configuration {} for environment {} with {} flows",
-                loaded.snapshotId(),
-                loaded.environment().name(),
-                loaded.flows().size());
-        loaded.unusableVersions()
-                .forEach(unusable -> LOG.error(
-                        "Version {} of flow \"{}\" (flow {}) cannot be used. {}",
-                        unusable.versionNumber(),
-                        unusable.flowName(),
-                        unusable.flowId(),
-                        unusable.problem()));
     }
 }

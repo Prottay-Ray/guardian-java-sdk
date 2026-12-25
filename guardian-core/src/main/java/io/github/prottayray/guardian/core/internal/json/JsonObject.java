@@ -1,5 +1,6 @@
 package io.github.prottayray.guardian.core.internal.json;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -35,6 +36,13 @@ public final class JsonObject {
     public <T> Optional<T> optional(String name, JsonType<T> type) throws JsonException {
         Object value = values.get(name);
         return value == null ? Optional.empty() : Optional.of(type.convert(pathOf(name), value));
+    }
+
+    /** All values, as {@link JsonReader} returns them. */
+    public Map<String, Object> values() {
+        Map<String, Object> copy = new LinkedHashMap<>();
+        values.forEach((name, value) -> copy.put((String) name, value));
+        return Collections.unmodifiableMap(copy);
     }
 
     /** The same object without one of its values. */

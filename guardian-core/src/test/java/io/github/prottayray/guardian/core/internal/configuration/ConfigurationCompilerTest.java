@@ -23,7 +23,8 @@ class ConfigurationCompilerTest {
     private static final Instant NOW = Instant.parse("2026-12-25T12:00:00Z");
     private static final String BROKEN = "\"request.path = '/bookings'\"";
 
-    private final ConfigurationCompiler compiler = new ConfigurationCompiler(Clock.fixed(NOW, ZoneOffset.UTC));
+    private final ConfigurationCompiler compiler =
+            new ConfigurationCompiler("booking-service", Clock.fixed(NOW, ZoneOffset.UTC));
     private Configuration current;
 
     @Test
@@ -39,12 +40,13 @@ class ConfigurationCompilerTest {
         assertThat(version.connectors()).containsExactly(new Connector(1, 2));
         Stage booking = version.stages().get(0);
         assertThat(booking.state())
-                .isEqualTo(new Stage.StoredState(StoragePolicy.SERVER, Duration.ofMinutes(5), Set.of("bookingId")));
+                .isEqualTo(new Stage.StoredState(StoragePolicy.CLIENT, Duration.ofMinutes(5), Set.of("bookingId")));
         assertThat(booking.identifier().resolutionPolicy()).isEqualTo(ResolutionPolicy.INITIALIZE);
         Stage payment = version.stages().get(1);
         assertThat(payment.validator().delayMax()).isEqualTo(Duration.ofMinutes(1));
         assertThat(payment.state()).isNull();
-        assertThat(payment.identifier().lookupParams()).hasToString("{'booking': [request.body.bookingId]}");
+        assertThat(payment.validator().requestValidator()).hasToString("request.body.bookingId == context.bookingId");
+        assertThat(version.stages()).extracting(Stage::ownedByThisService).containsExactly(true, false);
     }
 
     @Test
@@ -91,6 +93,19 @@ class ConfigurationCompilerTest {
         assertThat(current.unusableVersions())
                 .singleElement()
                 .satisfies(unusable -> assertThat(unusable.problem()).isEqualTo("stages[0].ttlMs is missing"));
+    }
+
+    @Test
+    void whenVersionNeedsRedis_thenItCannotBeUsedAndTheProblemSaysWhy() throws JsonException {
+        use(SampleFlow.of(1, 10).with("storagePolicy", "\"SERVER\""), SampleFlow.of(2, 20));
+
+        assertThat(versionForNewRuns(NOW)).isEmpty();
+        assertThat(current.flow(2).orElseThrow().versionForNewRuns(NOW)).isPresent();
+        assertThat(current.unusableVersions())
+                .singleElement()
+                .satisfies(unusable -> assertThat(unusable.problem())
+                        .startsWith("Stage \"Create booking\" uses the storage policy SERVER")
+                        .contains("cannot store runs in Redis yet"));
     }
 
     @Test

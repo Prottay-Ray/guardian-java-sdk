@@ -25,10 +25,17 @@ public final class ConfigurationClient {
 
     private final SignedHttpClient httpClient;
     private final Clock clock;
+    private final String serviceName;
 
     public ConfigurationClient(ServerConnection connection, Duration requestTimeout, Clock clock) {
         this.httpClient = new SignedHttpClient(connection, requestTimeout, clock);
         this.clock = clock;
+        this.serviceName = connection.serviceName();
+    }
+
+    /** The service that this application is. */
+    public String serviceName() {
+        return serviceName;
     }
 
     /**

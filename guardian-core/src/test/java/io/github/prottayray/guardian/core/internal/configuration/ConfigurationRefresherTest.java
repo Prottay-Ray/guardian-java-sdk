@@ -9,9 +9,12 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException;
 import io.github.prottayray.guardian.core.internal.client.Connections;
+import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
@@ -22,16 +25,22 @@ import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.LoggerFactory;
 
 class ConfigurationRefresherTest {
 
     private static final Duration INTERVAL = Duration.ofMillis(50);
 
-    private final Logger logger = (Logger) LoggerFactory.getLogger(ConfigurationRefresher.class);
+    private final Logger logger =
+            (Logger) LoggerFactory.getLogger("io.github.prottayray.guardian.core.internal.configuration");
     private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
     private FakeGuardianServer server;
     private ConfigurationRefresher refresher;
+    private ConfigurationStore store;
+
+    @TempDir
+    private Path directory;
 
     @BeforeEach
     void startServer() throws IOException {
@@ -161,9 +170,55 @@ class ConfigurationRefresherTest {
                                 + " \"Create booking\" does not compile: The expression must return true or false but returns dyn");
     }
 
+    @Test
+    void whenServerIsDownAtStartup_thenSavedConfigurationIsUsedUntilItComesBack()
+            throws ConfigurationLoadException, IOException {
+        store = new ConfigurationFile(
+                directory.resolve("new/guardian.json"), TestKeys.ring("k1"), FakeGuardianServer.SERVICE_NAME, null);
+        start(Duration.ZERO, true);
+        refresher.close();
+        int port = server.port();
+        server.close();
+
+        start(Duration.ZERO, true);
+
+        assertThat(isEnabled()).isTrue();
+        assertThat(messages(Level.WARN)).anyMatch(message -> message.contains("0 hours ago"));
+        server = FakeGuardianServer.startAt(port);
+        server.publish(SampleFlow.of(1, 10).with("enabled", "false"));
+        waitUntil(() -> !isEnabled());
+    }
+
+    @Test
+    void whenCredentialIsRejectedAtStartup_thenSavedConfigurationIsNotUsed()
+            throws ConfigurationLoadException, IOException {
+        store = new ConfigurationFile(
+                directory.resolve("guardian.json"), TestKeys.ring("k1"), FakeGuardianServer.SERVICE_NAME, null);
+        start(Duration.ZERO, true);
+        refresher.close();
+        server.answerNext(401, "application/problem+json", "{}");
+
+        assertThatExceptionOfType(ConfigurationLoadException.class).isThrownBy(() -> start(Duration.ZERO, true));
+    }
+
+    @Test
+    void whenConfigurationCannotBeSaved_thenApplicationStartsWithOneWarning()
+            throws ConfigurationLoadException, IOException {
+        Path file = Files.createFile(directory.resolve("file"));
+        store = new ConfigurationFile(
+                file.resolve("guardian.json"), TestKeys.ring("k1"), FakeGuardianServer.SERVICE_NAME, null);
+
+        start(Duration.ZERO, true);
+        server.publish(SampleFlow.of(1, 10).with("enabled", "false"));
+        waitUntil(() -> !isEnabled());
+
+        assertThat(messages(Level.WARN)).singleElement().asString().contains("cannot be saved in " + file);
+    }
+
     private void start(Duration startupTimeout, boolean required) throws ConfigurationLoadException {
         refresher = new ConfigurationRefresher(
                 Connections.clientOf(server),
+                store,
                 new RefreshSettings(INTERVAL, startupTimeout, required),
                 Clock.systemUTC());
         refresher.start();
