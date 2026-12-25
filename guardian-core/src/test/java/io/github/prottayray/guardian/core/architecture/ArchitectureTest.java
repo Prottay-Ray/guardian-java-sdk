@@ -48,6 +48,13 @@ class ArchitectureTest {
                 .dependOnClassesThat()
                 .resideInAPackage("com.fasterxml..")
                 .check(PRODUCTION_CODE);
+        noClasses()
+                .that()
+                .resideOutsideOfPackage("..internal.cookie..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("com.nimbusds..")
+                .check(PRODUCTION_CODE);
     }
 
     @Test

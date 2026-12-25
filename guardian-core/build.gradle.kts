@@ -24,6 +24,7 @@ dependencies {
     bundled(libs.cel.runtime)
 
     implementation(libs.jackson.core)
+    implementation(libs.nimbus.jose.jwt)
     implementation(libs.slf4j.api)
     compileOnly(libs.jspecify)
 

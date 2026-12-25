@@ -15,6 +15,7 @@ updates:
       - dependency-name: "com.google.protobuf:protobuf-java"
       # The lowest versions without known vulnerabilities, so that applications keep their own.
       - dependency-name: "com.fasterxml.jackson.core:*"
+      - dependency-name: "com.nimbusds:nimbus-jose-jwt"
       - dependency-name: "org.slf4j:slf4j-api"
       # Raised by us because of vulnerabilities. OSV-Scanner says when they have to change again.
       - dependency-name: "com.google.guava:guava"
