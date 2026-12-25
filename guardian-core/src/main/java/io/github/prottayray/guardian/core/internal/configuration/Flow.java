@@ -1,6 +1,7 @@
 package io.github.prottayray.guardian.core.internal.configuration;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -20,6 +21,16 @@ public record Flow(
     /** The version of a run that is in progress. Empty when it is not loaded yet or cannot be used. */
     public Optional<FlowVersion> version(long versionId) {
         return Optional.ofNullable(versions.get(versionId));
+    }
+
+    /** Names of the stages of this service that need Redis, in any version. */
+    List<String> stagesWithRedis() {
+        return versions.values().stream()
+                .flatMap(version -> version.stagesWithRedis().stream())
+                .map(Stage::name)
+                .distinct()
+                .sorted()
+                .toList();
     }
 
     /**

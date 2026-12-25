@@ -195,7 +195,7 @@ class FlowRulesTest {
 
         assertThat(walk.post("export")).contains(Verdict.RUN_NOT_FOUND);
         assertThat(walk.problems())
-                .containsExactly("its run is from the older version 10, which does not have this stage");
+                .containsExactly("its run is from the older version 10, in which this request is no later stage");
         walk.pass("pay");
         assertThat(walk.post("export")).contains(Verdict.RUN_NOT_FOUND);
     }

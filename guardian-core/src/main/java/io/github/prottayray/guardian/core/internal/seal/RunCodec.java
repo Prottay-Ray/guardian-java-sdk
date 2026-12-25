@@ -1,16 +1,18 @@
-package io.github.prottayray.guardian.core.internal.cookie;
+package io.github.prottayray.guardian.core.internal.seal;
 
 import io.github.prottayray.guardian.core.internal.json.JsonException;
 import io.github.prottayray.guardian.core.internal.json.JsonObject;
 import io.github.prottayray.guardian.core.internal.json.JsonType;
 import io.github.prottayray.guardian.core.internal.json.JsonWriter;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
+import io.github.prottayray.guardian.core.internal.run.FoundRun;
 import io.github.prottayray.guardian.core.internal.run.Run;
+import io.github.prottayray.guardian.core.internal.run.RunReference;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Writes a run as JSON and reads it again. The names are short, because a cookie has little room. */
+/** Writes a run as JSON and reads it again. The names are short, because a cookie has little room. A reference is a run without a stage. */
 final class RunCodec {
 
     private static final long FORMAT = 1;
@@ -22,15 +24,7 @@ final class RunCodec {
     }
 
     byte[] write(long flowId, Run run) {
-        Map<String, Object> json = new LinkedHashMap<>();
-        json.put(Field.FORMAT, FORMAT);
-        json.put(Field.FLOW, flowId);
-        json.put(Field.ENVIRONMENT, scope.environmentId());
-        if (scope.audienceId() != null) {
-            json.put(Field.AUDIENCE, scope.audienceId());
-        }
-        json.put(Field.RUN, run.id());
-        json.put(Field.VERSION, run.flowVersionId());
+        Map<String, Object> json = begin(flowId, new RunReference(run.id(), run.flowVersionId()));
         json.put(Field.STAGE, run.stageId());
         json.put(Field.COUNT, run.stageCount());
         json.put(Field.VISIT, run.visit());
@@ -40,47 +34,76 @@ final class RunCodec {
         json.put(Field.STARTED_AT, run.startedAt().toEpochMilli());
         json.put(Field.LAST_TRANSITION_AT, run.lastTransitionAt().toEpochMilli());
         json.put(Field.EXPIRES_AT, run.expiresAt().toEpochMilli());
-        json.put(Field.COOKIE_STAY_ENDS_AT, run.cookieStayEndsAt().toEpochMilli());
+        if (run.cookieStayEndsAt() != null) {
+            json.put(Field.COOKIE_STAY_ENDS_AT, run.cookieStayEndsAt().toEpochMilli());
+        }
         if (!run.context().isEmpty()) {
             json.put(Field.CONTEXT, run.context());
         }
         return JsonWriter.write(json);
     }
 
+    byte[] write(long flowId, RunReference reference) {
+        return JsonWriter.write(begin(flowId, reference));
+    }
+
+    private Map<String, Object> begin(long flowId, RunReference reference) {
+        Map<String, Object> json = new LinkedHashMap<>();
+        json.put(Field.FORMAT, FORMAT);
+        json.put(Field.FLOW, flowId);
+        json.put(Field.ENVIRONMENT, scope.environmentId());
+        if (scope.audienceId() != null) {
+            json.put(Field.AUDIENCE, scope.audienceId());
+        }
+        json.put(Field.RUN, reference.runId());
+        json.put(Field.VERSION, reference.flowVersionId());
+        return json;
+    }
+
     // The message of the cause names only fields, but the cause itself is of no use to anyone.
     @SuppressWarnings("PMD.PreserveStackTrace")
-    Run read(long flowId, byte[] content) throws UnreadableCookieException {
+    FoundRun read(long flowId, byte[] content) throws UnreadableRunException {
         try {
             JsonObject json = JsonObject.read(content);
             if (json.required(Field.FORMAT, JsonType.NUMBER) != FORMAT) {
-                throw new UnreadableCookieException("comes from another version of the Guardian SDK");
+                throw new UnreadableRunException("comes from another version of the Guardian SDK");
             }
             requireSamePlace(flowId, json);
-            return new Run(
-                    json.required(Field.RUN, JsonType.TEXT),
-                    json.required(Field.VERSION, JsonType.NUMBER),
-                    json.required(Field.STAGE, JsonType.NUMBER),
-                    json.required(Field.COUNT, JsonType.NUMBER),
-                    json.required(Field.VISIT, JsonType.NUMBER),
-                    json.optional(Field.DEVIATED, JsonType.FLAG).orElse(false),
-                    readTime(json, Field.STARTED_AT),
-                    readTime(json, Field.LAST_TRANSITION_AT),
-                    readTime(json, Field.EXPIRES_AT),
-                    readTime(json, Field.COOKIE_STAY_ENDS_AT),
-                    json.optional(Field.CONTEXT, JsonType.OBJECT)
-                            .map(JsonObject::values)
-                            .orElse(Map.of()));
+            RunReference reference = new RunReference(
+                    json.required(Field.RUN, JsonType.TEXT), json.required(Field.VERSION, JsonType.NUMBER));
+            return json.optional(Field.STAGE, JsonType.NUMBER).isEmpty()
+                    ? FoundRun.of(reference)
+                    : FoundRun.of(readRun(reference, json));
         } catch (JsonException exception) {
-            throw new UnreadableCookieException("comes from another version of the Guardian SDK");
+            throw new UnreadableRunException("comes from another version of the Guardian SDK");
         }
     }
 
-    private void requireSamePlace(long flowId, JsonObject json) throws JsonException, UnreadableCookieException {
+    private static Run readRun(RunReference reference, JsonObject json) throws JsonException {
+        return new Run(
+                reference.runId(),
+                reference.flowVersionId(),
+                json.required(Field.STAGE, JsonType.NUMBER),
+                json.required(Field.COUNT, JsonType.NUMBER),
+                json.required(Field.VISIT, JsonType.NUMBER),
+                json.optional(Field.DEVIATED, JsonType.FLAG).orElse(false),
+                readTime(json, Field.STARTED_AT),
+                readTime(json, Field.LAST_TRANSITION_AT),
+                readTime(json, Field.EXPIRES_AT),
+                json.optional(Field.COOKIE_STAY_ENDS_AT, JsonType.NUMBER)
+                        .map(Instant::ofEpochMilli)
+                        .orElse(null),
+                json.optional(Field.CONTEXT, JsonType.OBJECT)
+                        .map(JsonObject::values)
+                        .orElse(Map.of()));
+    }
+
+    private void requireSamePlace(long flowId, JsonObject json) throws JsonException, UnreadableRunException {
         KeyScope writtenFor = new KeyScope(
                 json.required(Field.ENVIRONMENT, JsonType.NUMBER),
                 json.optional(Field.AUDIENCE, JsonType.TEXT).orElse(null));
         if (json.required(Field.FLOW, JsonType.NUMBER) != flowId || !writtenFor.equals(scope)) {
-            throw new UnreadableCookieException("belongs to another flow, environment or audience");
+            throw new UnreadableRunException("belongs to another flow, environment or audience");
         }
     }
 

@@ -73,7 +73,9 @@ An SDK shares the classpath of the application. Every library that it brings alo
 - SLF4J
 - Nimbus JOSE JWT for the [encrypted cookie](#26-encryption-of-the-cookie), instead of our own cryptography. The version is 9.37.4, the oldest one without a known vulnerability and the one of Spring Security 6.5. An application can use a newer one
 
-It uses the JDK for HTTP and HMAC. Redis access is an interface in the core. The starter implements it with Spring Data Redis, as an optional dependency: an application whose flows only use `CLIENT` needs neither Redis nor its libraries.
+It uses the JDK for HTTP and HMAC. Redis access is an interface in the core. The starter implements it with [Lettuce](https://github.com/redis/lettuce), as an optional dependency: an application whose flows only use `CLIENT` needs neither Redis nor its libraries.
+
+**Lettuce, and not Spring Data Redis** as planned at first. Spring Data Redis uses Lettuce too, but its starter gives the application a Redis connection of its own to `localhost`. An application that needs no Redis itself would then report that it is down. Lettuce alone configures nothing, Spring Boot knows its version, and the same code works with Spring Boot 3.5 and 4.
 
 **CEL is part of the jar, under Guardian's own package names.** The build moves `dev.cel:cel` 0.16.0 and everything it needs to `io.github.prottayray.guardian.core.internal.shaded`. This was tested by running the same expressions with other versions on the classpath:
 
@@ -106,7 +108,7 @@ Without a configuration the SDK does not know which requests are protected.
 **Agreed:** the first configuration is loaded before the application accepts requests.
 
 1. Load it from guardian-server. Problems that can pass, such as a timeout, are tried again until `guardian.configuration.startup-timeout` (30 seconds) is over. A rejected signature is not tried again.
-2. If the server cannot be reached, use the saved configuration, and report its age. So applications can restart and scale up while guardian-server is down. **Built in step 3** for a file and in step 4 for Redis.
+2. If the server cannot be reached, use the saved configuration, and report its age. So applications can restart and scale up while guardian-server is down. **Built** for a file. Redis follows.
 3. Otherwise the application does not start, and the message says what to change.
 
 **Where it is saved:**
@@ -336,9 +338,10 @@ long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
 | `CLIENT` → `CLIENT`, or `CLIENT` → last stage | Both can pass. Redis is not used, and nothing else could notice |
 | All others | The second one is rejected at once with `FLOW_RUN_BUSY` |
 
-- The lock is held for as long as the handler runs, for 30 seconds at a time with renewal. When saving, one Lua script checks the owner of the lock, the revision and the [visit number](#27-old-cookies).
+- The lock is held for as long as the handler runs, for 30 seconds at a time with renewal every 10 seconds, and for one hour at most. When saving, one Lua script checks the owner of the lock, the revision and the [visit number](#27-old-cookies).
 - Everything that needs no Redis is checked before the lock is taken: the cookie, the connector, timing and the request check. So a request that would be rejected anyway writes nothing.
-- When a run moves from the cookie to Redis, a lock is written before the handler has succeeded. It is one small key for each request that is being handled, and it disappears with it.
+- When a run moves from the cookie to Redis, a lock is written before the handler has succeeded. It is one small key for each request that is being handled, and it disappears with it. The first stage takes a lock too when its run begins in Redis. This proves that Redis accepts writes before the handler does something that cannot be saved.
+- When Redis locks a run but its answer comes too late, the request is blocked. Guardian ends this lock at once if it can. Otherwise the user can try again when it ends, after 30 seconds at the latest.
 
 **Rejected:** let the second request wait. After a double click it would be rejected anyway, because the stage is already done.
 
@@ -353,7 +356,9 @@ The payment went through, and then Redis fails or the lock is lost before Guardi
 
 **Agreed:** return the original response, leave the run where it was, and report an error. The next stage is then rejected as out of order.
 
-When Redis does not answer in time, it may have saved the run all the same. Saving is therefore tried once more. The script recognises its own first attempt and answers with success, so nothing counts twice.
+When Redis does not answer in time, it may have saved the run all the same. Saving is therefore tried once more. The script recognises its own first attempt and answers with success, so nothing counts twice. For this, the lock keeps the name of its last owner for 5 seconds.
+
+The script begins with a delete. After that, Redis accepts the rest of it even when its memory is full, so a run that has its lock can still be saved.
 
 **Rejected:** return an error. A client is likely to retry on an error, which can charge the customer twice. That is worse than a flow that has to be started again.
 
@@ -386,7 +391,7 @@ A user double-clicks, reloads, or opens a second tab. Every start creates a run.
 
 **Services under different host names** cannot share such a cookie. We recommend one host name for all services of a flow, for example behind a gateway. Where this is not possible, `guardian.cookie.domain` sets a domain, and the name starts with `__Secure-` instead, because browsers accept `__Host-` only without a domain. The cost: every host below this domain can set the cookie too, for example one with a run of its own (login CSRF with a flow). The content stays protected. This is why it is not the default.
 
-**How long the browser keeps it:** a cookie that contains the run, until the run expires. A reference to a run in Redis has no expiry of its own, because a webhook can move the run on and extend it without the browser. Redis decides. The browser keeps the reference for the longest way through the remaining `SERVER` stages, and for 400 days at most, which is the limit of browsers.
+**How long the browser keeps it:** a cookie that contains the run, until the run expires. A reference to a run in Redis has no expiry of its own, because a webhook can move the run on and extend it without the browser. Redis decides. The browser keeps the reference for the longest way through the remaining `SERVER` stages, and until the [end of the run](#24-stage-ttl) at most.
 
 **Cost:** with two bookings in two tabs, only the newer one can continue through the cookie.
 
@@ -405,7 +410,9 @@ The stage succeeded, but the browser never received the new cookie.
 
 So after a payment, the run should stay in `SERVER`. *Verify payment* → `CLIENT` in the example of the specification loses the run when this one response is lost.
 
-**A reference contains only the run ID, and no revision that is compared.** The specification puts the revision into it. This would break flows in which a webhook moves the run on: the browser still has the revision from before the webhook, and its next request would be rejected. Nothing is lost without it, because a reference always means the current state in Redis, and an older state cannot be named. The revision is still checked when saving.
+**A reference contains the run ID and the flow version, and no revision that is compared.** The version of a run never changes. With it, Guardian knows without Redis whether the request is a stage of this run at all.
+
+ The specification puts the revision into it. This would break flows in which a webhook moves the run on: the browser still has the revision from before the webhook, and its next request would be rejected. Nothing is lost without it, because a reference always means the current state in Redis, and an older state cannot be named. The revision is still checked when saving.
 
 ### 20. Context too large
 
@@ -452,13 +459,13 @@ guardian.active-key-id=k1
 
 `guardian.active-key-id` is only needed when there is more than one key.
 
-**Derived keys.** The configured key is never used directly. HKDF-SHA-512 (RFC 5869) derives a key for each purpose: `cookie`, `index` and `configuration`. The purpose, the environment ID and the audience ID go into it, so that two different combinations never give the same input. Java 17 has no HKDF, so it is written with the HMAC of the JDK, in a few lines. The RFC has no vectors for SHA-512. The tests use its inputs, with results from a separate implementation in Python.
+**Derived keys.** The configured key is never used directly. HKDF-SHA-512 (RFC 5869) derives a key for each purpose: `cookie`, `run`, `index` and `configuration`. The purpose, the environment ID and the audience ID go into it, so that two different combinations never give the same input. Java 17 has no HKDF, so it is written with the HMAC of the JDK, in a few lines. The RFC has no vectors for SHA-512. The tests use its inputs, with results from a separate implementation in Python.
 
 | Input of HKDF | Value |
 |---|---|
 | Salt | The text `guardian-java-sdk/1` |
 | Info | The purpose and the environment ID as text, each after its length, then a byte that says whether there is an audience, and the audience after its length |
-| Length | 64 bytes for `cookie`, 32 for `configuration`, 6 for `fingerprint` |
+| Length | 64 bytes for `cookie` and `run`, 32 for `configuration`, 6 for `fingerprint` |
 
 **Rotation without interruption:**
 
@@ -520,7 +527,7 @@ A staging cookie must not work in production, and two teams that share a staging
 **Agreed:**
 
 - Use different keys in every environment (decision 21), so that a cookie or an index value from another environment is useless.
-- Start every Redis key with the environment ID and the audience ID, so that environments and teams can share a Redis. Take the environment ID from the configuration that the server delivers.
+- Start every Redis key with the environment ID and the audience ID, so that environments and teams can share a Redis. Take the environment ID from the configuration that the server delivers. The keys are `guardian:{environment}:{audience}:lock|run|visit:{run ID}`.
 - Write both into the run. If they do not match the instance, treat the run as not found.
 - Show the environment and the audience in the health information. A misspelled audience ID is not an error: the instance silently uses the setting for the whole environment.
 
@@ -552,6 +559,8 @@ With `CLIENT` the cookie is the only place of a run, so everything depends on it
 - After decryption, the content has to name the format, the flow, the environment and the audience, and they have to fit.
 - All failures give the same answer, and none of them reads Redis.
 
+**A run in Redis is encrypted in the same way,** with a key of its own. So whoever can read Redis or a backup of it sees no values of users, and whoever can write to it cannot make up a run. Somebody who can write can still put back an older state of a run. A value from Redis is no valid cookie, because the keys differ.
+
 ### 27. Old cookies
 
 Nobody can stop a browser from sending an old cookie again. The rule is: **a stage counts exactly once in a run when the run is in Redis before or after it.**
@@ -580,7 +589,7 @@ Both are checked before the handler, together with taking the lock. The script t
 
 **Why this is enough:** all copies of a cookie phase have the same visit number and the same end. The first one that enters Redis raises the number, so no other one can follow. The marker stays until the phase has ended, and after that rule 1 refuses them. A cookie from after Redis has at least the number 1. When its marker is missing, Redis has lost data, and the cookie is refused.
 
-The same program tried about 6,500 random flows of up to five stages. The marker of the specification failed in about 1,150 of them, and the visit number in none. The search was limited in depth and time, and handlers were slow only in `CLIENT` stages, so this is strong evidence and not a proof. In step 4 the search becomes a test that stays in the repository, and it also covers slow handlers in `SERVER` stages and clocks that differ.
+The same program tried about 6,500 random flows of up to five stages. The marker of the specification failed in about 1,150 of them, and the visit number in none. The search was limited in depth and time, and handlers were slow only in `CLIENT` stages.
 
 A flow needs a marker only when a `CLIENT` stage can lead to a `SERVER` stage.
 
@@ -592,7 +601,7 @@ A flow needs a marker only when a `CLIENT` stage can lead to a `SERVER` stage.
 | **An old cookie can take another branch.** *Create* leads to *Pay* (`SERVER`) and to *Cancel* (last stage). With `SERVER` only on *Pay*, somebody can pay and then cancel, or cancel and then pay | When only one branch may be taken, the stage before it uses `SERVER` |
 | **Limits do not hold against old cookies in `CLIENT`.** `repeat_max` and `delay_min_ms` can be avoided by sending the cookie from before | A stage that checks a code or sends a message uses `SERVER` |
 | **The rule counts successes in one run.** A new run can pay again, and so can a request whose success could not be saved | Business rules and idempotency keys stay with the application |
-| **Redis can forget.** After a restart without saved data, a failover that lost the last writes, or evicted keys, an old cookie from before Redis works again until its phase ends | Use the `noeviction` policy, persistence and a replica |
+| **Redis can forget.** After a restart without saved data, a failover that lost the last writes, or evicted keys, an old cookie from before Redis works again until its phase ends. For the same reason, two requests can both get the lock around a failover | Use the `noeviction` policy, persistence and a replica |
 
 ### 28. Failures and load
 
@@ -600,9 +609,11 @@ Guardian must never be the reason why an application is down. The table in secti
 
 **Redis:**
 
-- **Its own connection.** Guardian never uses `spring.data.redis` of the application on its own, so neither can use up the connections of the other. The properties below `guardian.redis` have the same names as those of Spring below `spring.data.redis`: `url`, `host`, `port`, `username`, `password`, `ssl` and `sentinel`. TLS, a user with a password and Sentinel are supported. Redis Cluster is not part of version 1.
+- **Its own connection.** Guardian never uses `spring.data.redis` of the application on its own, so neither can use up the connections of the other. The properties below `guardian.redis` have the same names as those of Spring below `spring.data.redis`: `url`, `host`, `port`, `username`, `password`, `database`, `ssl` and `sentinel`. TLS, a user with a password and Sentinel are supported. Redis Cluster is not part of version 1.
 - **Short limits:** 1 second to connect and 200 milliseconds for a command.
-- **A pause:** after 5 failures in a row, Guardian does not ask Redis for 5 seconds, and stages that need it are treated as if it were down. Then one request tries again. During the pause nothing waits.
+- **A pause:** after 5 failures in a row, Guardian does not ask Redis for 5 seconds, and stages that need it are treated as if it were down. Then one request tries again. During the pause nothing waits. Only saving ignores the pause, because its handler has already done its work.
+- **A new connection** after 5 answers in a row that did not come. A firewall or a failover can drop a connection without telling anyone, and the operating system would only notice after minutes.
+- **A start without Redis works.** The application waits about 2 seconds for the first connection and then starts with a warning. Guardian tries again every 5 seconds.
 - One script does everything before the handler and one everything after it, so a request waits a few times and not for every step.
 - **Every key expires,** and it is written together with its expiry. A run is stored only after the handler succeeded.
 

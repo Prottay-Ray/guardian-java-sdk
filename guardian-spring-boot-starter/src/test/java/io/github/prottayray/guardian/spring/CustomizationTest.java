@@ -94,26 +94,6 @@ class CustomizationTest {
         }
     }
 
-    @Test
-    void whenStageNeedsRedis_thenLogSaysThatThisVersionCannotDoIt(CapturedOutput output) {
-        SampleFlow server = new SampleFlow(FLOWS.get(0).json().replace("\"CLIENT\"", "\"SERVER\""));
-        try (TestApplication application = TestApplication.start(List.of(server))) {
-            assertThat(application.newBrowser().post("/bookings").statusCode()).isEqualTo(200);
-            assertThat(output)
-                    .contains("ERROR")
-                    .containsPattern("Version 1 of flow \"Flow 1\" \\(flow 1\\) cannot be used\\..*SERVER");
-        }
-    }
-
-    @Test
-    void whenApplicationRuns_thenRedisIsNotOnTheClasspath() {
-        ClassLoader loader = getClass().getClassLoader();
-
-        assertThat(loader.getResource("io/lettuce/core/RedisClient.class")).isNull();
-        assertThat(loader.getResource("org/springframework/data/redis/core/RedisTemplate.class"))
-                .isNull();
-    }
-
     @Configuration(proxyBeanMethods = false)
     static class OwnHandler {
 

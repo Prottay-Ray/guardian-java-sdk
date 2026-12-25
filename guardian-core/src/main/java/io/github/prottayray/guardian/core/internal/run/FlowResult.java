@@ -24,8 +24,7 @@ public record FlowResult(
     }
 
     static FlowResult broken(Flow flow, Verdict verdict, String problem, StageExecution execution) {
-        StageExecution deviating = new StageExecution(execution.version(), execution.stage(), execution.before(), true);
-        return new FlowResult(flow, verdict, problem, execution.stage(), deviating);
+        return new FlowResult(flow, verdict, problem, execution.stage(), execution.deviating());
     }
 
     /** Without an execution, because no run can follow what happens. */
@@ -35,6 +34,20 @@ public record FlowResult(
 
     public static FlowResult unavailable(Flow flow, String problem) {
         return withoutRun(flow, Verdict.UNAVAILABLE, problem, null);
+    }
+
+    FlowResult with(RunLock lock) {
+        return new FlowResult(flow, verdict, problem, stage, execution == null ? null : execution.with(lock));
+    }
+
+    /** The lock of the run, null when it has none. */
+    public @Nullable RunLock lock() {
+        return execution == null ? null : execution.lock();
+    }
+
+    /** Whether this flow alone is a reason to block the request. */
+    boolean isRefused() {
+        return isEnforced() && verdict != Verdict.ALLOWED;
     }
 
     public boolean isEnforced() {

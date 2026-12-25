@@ -2,7 +2,7 @@
 
 The Java SDK for Guardian. It runs inside your backend services and makes sure that requests follow the flows you defined, such as *create booking → pay → confirm*. It also carries values, such as a booking ID, from one request to the next.
 
-> **Status, 25 December 2026: flows whose stages use `CLIENT` storage work.** Steps 1 to 3 of the [order of work](#order-of-work) are built. A version with a `SERVER` stage or a lookup cannot be used yet, and the log says so. The SDK is not released. [docs/decisions.md](docs/decisions.md) explains the choices behind the SDK.
+> **Status, 25 December 2026: flows with both kinds of storage work.** Steps 1 to 4 of the [order of work](#order-of-work) are built. A version with a lookup cannot be used yet, and the log says so. The SDK is not released. [docs/decisions.md](docs/decisions.md) explains the choices behind the SDK.
 
 ## Use it
 
@@ -14,7 +14,7 @@ It is not published yet, so install it into your local Maven repository first:
 ./gradlew publishToMavenLocal
 ```
 
-Add the starter. It is the only dependency you need.
+Add the starter. It is the only dependency you need, unless a flow uses [Redis](#use-redis).
 
 ```kotlin
 implementation("io.github.prottayray:guardian-spring-boot-starter:1.0.0-SNAPSHOT")
@@ -59,7 +59,7 @@ Payment pay(@RequestBody Card card) {
 ```
 
 - Values can be text, booleans, numbers, and lists and maps of these. The user cannot read or change them.
-- All values together have about 2,500 bytes of room in the cookie. `put` throws an exception when a value does not fit, so call it **before** a step that cannot be undone.
+- All values together have about 2,500 bytes of room in the cookie, and 16 KB after a stage with `SERVER` storage. `put` throws an exception when a value does not fit, so call it **before** a step that cannot be undone.
 - The next request sees a value when this one succeeds: with a status below 400, or as the response check of the stage decides.
 - Without a flow, `put` has no effect and `get` returns nothing. The same is true with `guardian.enabled=false`.
 - When a flow is not enforced, `put` and `get` never throw an exception. The log has an error instead.
@@ -74,7 +74,7 @@ A blocked request never reaches your code. The client receives a problem documen
 |---|---|---|
 | `FLOW_VIOLATION` | 409 | Wrong order, timing or repetition, or a failed check |
 | `FLOW_RUN_NOT_FOUND` | 409 | The user has not started the flow, or it has expired |
-| `FLOW_RUN_BUSY` | 409 | Another request of the same run is being handled. Not used yet |
+| `FLOW_RUN_BUSY` | 409 | Another request of the same run is being handled |
 | `FLOW_BODY_TOO_LARGE` | 413 | The body is larger than `guardian.body.max-request-size`, and a check needs it |
 | `FLOW_UNAVAILABLE` | 503 | Guardian cannot check the request at the moment |
 
@@ -105,6 +105,44 @@ The cookies then go to every host below `example.com`. **This has a cost:** each
 
 **On your own computer,** Chrome and Firefox accept the cookies on `http://localhost`. Safari does not. Set `guardian.cookie.secure=false` there, only for development and in all services of the flow.
 
+### Use Redis
+
+Only stages with `SERVER` storage need Redis. **All services of a flow need the same one.** Add its client. Spring Boot knows the version:
+
+```kotlin
+implementation("io.lettuce:lettuce-core")
+```
+
+```properties
+guardian.redis.host=redis.example.com
+guardian.redis.username=guardian
+guardian.redis.ssl.enabled=true
+```
+
+The password belongs in the environment variable `GUARDIAN_REDIS_PASSWORD`. Guardian never uses the Redis of `spring.data.redis`.
+
+**Set up this Redis so that it does not forget.** Otherwise a stage can count twice after a restart:
+
+- `maxmemory-policy noeviction`. When it is full, new requests are blocked, but no run gets lost
+- Persistence (`appendonly yes`) and a replica
+- Redis 6.2 or later. Redis with Sentinel works, Redis Cluster does not
+
+Guardian encrypts what it stores. Its user needs only these rights:
+
+```text
+ACL SETUSER guardian on >password resetkeys ~guardian:* -@all +evalsha +eval +get +set +del +hset +hget +hmget +pttl +pexpire +pexpireat +time +ping
+```
+
+Add `+select` for another database than 0. Lettuce also tells Redis its name and version. When this is not allowed, everything still works, and `+client|setinfo` avoids the entries in the `ACL LOG` of Redis 7.2 and later.
+
+**What `SERVER` promises, and what it does not:**
+
+- A stage counts exactly once in a run when the stage itself, or every stage before it, uses `SERVER`. Of two requests at the same time, one gets `FLOW_RUN_BUSY`.
+- A new run can do the stage again. So can a request after a crash between your code and saving the run. When you call external systems, such as a payment provider, keep using idempotency keys.
+- Values that the user must not go back to, such as a price, belong in a stage with `SERVER`. The same is true for limits that must hold, for example how often a code can be tried.
+- When only one of two branches may be taken, the stage before them uses `SERVER`.
+- After the last payment, stay in `SERVER`. When the browser loses one response while a run moves back to the cookie, the run is lost.
+
 ### Properties
 
 | Property | Default | Purpose |
@@ -124,6 +162,16 @@ The cookies then go to every host below `example.com`. **This has a cost:** each
 | `guardian.cookie.max-request-headers-size` | `7KB` | How large the headers of a request can get through a cookie of Guardian. Keep it below the limit of the web server |
 | `guardian.body.max-request-size` | `256KB` | The largest request body that an expression can read |
 | `guardian.body.max-response-size` | `256KB` | How much of a response is held back until it is clear whether the stage is done |
+| `guardian.redis.url` | none | Address of the Redis for runs, such as `rediss://user:password@redis.example.com:6379`. `rediss` uses TLS. It replaces the properties below up to `sentinel` |
+| `guardian.redis.host`, `.port`, `.database` | none, `6379`, `0` | The address in parts |
+| `guardian.redis.username`, `.password` | none | For `host` and `sentinel` |
+| `guardian.redis.sentinel.master`, `.nodes` | none | Name of the master, and the Sentinels as `host:port` |
+| `guardian.redis.sentinel.username`, `.password` | none | When the Sentinels need them |
+| `guardian.redis.ssl.enabled` | `false`, `true` with a bundle | Uses TLS |
+| `guardian.redis.ssl.bundle` | none | An [SSL bundle](https://docs.spring.io/spring-boot/reference/features/ssl.html) with your own certificates |
+| `guardian.redis.connect-timeout` | `1s` | How long to wait for a connection. No request waits for it |
+| `guardian.redis.timeout` | `200ms` | How long a request waits for one answer |
+| `guardian.redis.max-context-size` | `16KB` | How large the values of a run can be in Redis |
 | `guardian.configuration.file` | none | Where to save the last flows, so that the application can start while guardian-server is down |
 | `guardian.configuration.required` | `true` | `false` lets the application start without flows. Its requests are **not checked** until they can be loaded, so use it only for development |
 | `guardian.configuration.refresh-interval` | `30s` | How often to ask for changes, from `1s` to `30s` |
@@ -140,6 +188,10 @@ The cookies then go to every host below `example.com`. **This has a cost:** each
 | A later refresh fails, for any reason | The last flows stay in use without a time limit. The log has one warning, and a message when it works again |
 | One version of a flow cannot be used | Only this flow is affected. New runs use the version before it, and the log has an error with the reason |
 | The cookies of a user would get so large that the web server refuses the next request | Guardian removes the cookies of other flows, or does not set the new one. The user has to start these flows again, and the log says why |
+| A flow needs Redis, but the application has none for Guardian | Enforced flows answer the stages that need it with 503. The log has an error that names them and the missing properties |
+| Redis is down, slow or full | Only the stages that need it are affected: enforced flows answer them with 503. After 5 failures in a row, Guardian asks only every 5 seconds, so requests do not wait. Everything else keeps its speed |
+| Redis fails while your code runs | The user gets your response. The stage does not count, and the log has an error. The user can repeat it |
+| Redis restarts without its data | The users have to start their flows again |
 | Guardian itself has a defect | An enforced flow answers 503. All others let the request pass. The log has an error |
 
 ### What to know about your application
@@ -148,7 +200,7 @@ The cookies then go to every host below `example.com`. **This has a cost:** each
 - **Endless responses.** Guardian holds a response back until it is complete or larger than the limit, because cookies come before the body. Server-sent events are sent at once, and the stage then counts as done when they begin.
 - **What expressions see** is what Spring gives to your handler. If your application reads paths or JSON names without regard to case, or accepts several names for one field, the expressions have to consider this too.
 - **Order of filters.** Guardian runs after Spring Security, at the order -50.
-- **Repeated requests.** With `CLIENT` storage, a browser can send an old cookie again and so repeat a stage. It cannot skip one.
+- **Repeated requests.** With `CLIENT` storage, a browser can send an old cookie again and so repeat a stage. It cannot skip one. [`SERVER` storage](#use-redis) prevents this.
 
 ## How Guardian fits together
 
@@ -271,8 +323,8 @@ The server only *warns* about two stages with the same matcher, about groups it 
 
 | Module | Contains | Still to come |
 |---|---|---|
-| `guardian-core` | Configuration, expressions, flow rules and the encrypted cookie. No Spring and no Servlet API | Runs in Redis |
-| `guardian-spring-boot-starter` | Properties, auto-configuration, the request filter and `FlowContext`. The only dependency an application adds | The connection to Redis |
+| `guardian-core` | Configuration, expressions, flow rules, and runs in the cookie and in Redis. No Spring and no Servlet API | Lookups |
+| `guardian-spring-boot-starter` | Properties, auto-configuration, the request filter, `FlowContext` and the connection to Redis | Metrics and health |
 
 ## Order of work
 
@@ -281,7 +333,7 @@ Each step ends in something that works and is tested. [docs/decisions.md](docs/d
 1. **Configuration (built):** Gradle modules and checks, signed loading, refresh, compiled expressions.
 2. **Flow rules (built):** stages, order, timing, repetition and modes, in memory and without Spring.
 3. **Requests with the cookie (built):** the filter, `CLIENT` storage in the encrypted cookie, keys, `FlowContext`, and a saved configuration in a file. All of it without Redis.
-4. **Requests with Redis:** `SERVER` storage, locks, changing between both storages, protection against old cookies, and behaviour when Redis is slow or down.
+4. **Requests with Redis (built):** `SERVER` storage, locks, changing between both storages, protection against old cookies, and behaviour when Redis is slow or down.
 5. **Lookups:** indexes in Redis, and the optional owner of a run.
 6. **Operation:** metrics, health, failure tests and user documentation.
 7. **Proof:** two sample services that share one flow, against a real guardian-server.

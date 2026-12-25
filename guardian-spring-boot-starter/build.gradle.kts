@@ -20,6 +20,8 @@ dependencies {
     compileOnly("org.springframework.boot:spring-boot-autoconfigure")
     compileOnly("org.springframework:spring-web")
     compileOnly("jakarta.servlet:jakarta.servlet-api")
+    // Only applications that keep runs in Redis need it.
+    compileOnly("io.lettuce:lettuce-core")
     compileOnly(libs.jspecify)
     annotationProcessor(boot3)
     annotationProcessor("org.springframework.boot:spring-boot-autoconfigure-processor")
@@ -30,6 +32,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-actuator")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-web")
+    testImplementation("io.lettuce:lettuce-core")
     // Old enough to break CEL, if it were not part of guardian-core under other package names.
     testImplementation(libs.protobuf.old)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -49,6 +52,7 @@ dependencies {
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-actuator")
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-test")
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-webmvc")
+    "boot4TestImplementation"("io.lettuce:lettuce-core")
     "boot4TestImplementation"(libs.protobuf.old)
     "boot4TestRuntimeOnly"("org.junit.platform:junit-platform-launcher")
 }

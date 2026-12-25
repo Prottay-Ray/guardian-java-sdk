@@ -15,6 +15,26 @@ public record FlowVersion(
         return connectors.contains(new Connector(from.id(), to.id()));
     }
 
+    /** Whether runs use both storages, so that an old cookie could bring a run back to Redis. */
+    public boolean usesBothStorages() {
+        return stages.stream().anyMatch(stage -> stage.isStoredIn(StoragePolicy.CLIENT))
+                && stages.stream().anyMatch(stage -> stage.isStoredIn(StoragePolicy.SERVER));
+    }
+
+    /** The stages of this service whose run is in Redis before or after them. */
+    List<Stage> stagesWithRedis() {
+        return stages.stream()
+                .filter(Stage::ownedByThisService)
+                .filter(stage -> stage.isStoredIn(StoragePolicy.SERVER)
+                        || stages.stream()
+                                .anyMatch(before -> before.isStoredIn(StoragePolicy.SERVER) && connects(before, stage)))
+                .toList();
+    }
+
+    public boolean hasPredecessor(Stage stage) {
+        return connectors.stream().anyMatch(connector -> connector.toStageId() == stage.id());
+    }
+
     public List<Stage> successors(Stage stage) {
         return stages.stream().filter(next -> connects(stage, next)).toList();
     }

@@ -40,6 +40,9 @@ import org.springframework.test.context.DynamicPropertySource;
 class SecretExposureTest {
 
     private static final String KEY = TestApplication.randomKey();
+    private static final String[] SECRETS = {
+        FakeGuardianServer.SECRET, KEY, "url-password", "redis-password", "sentinel-password"
+    };
     private static final FakeGuardianServer SERVER = startServer();
 
     @LocalServerPort
@@ -55,6 +58,10 @@ class SecretExposureTest {
         registry.add("guardian.credential-id", () -> FakeGuardianServer.CREDENTIAL_ID);
         registry.add("guardian.credential-secret", () -> FakeGuardianServer.SECRET);
         registry.add("guardian.keys.k1", () -> KEY);
+        // Nobody listens there. The other two are not used next to an address, but they are shown too.
+        registry.add("guardian.redis.url", () -> "redis://guardian:url-password@127.0.0.1:1");
+        registry.add("guardian.redis.password", () -> "redis-password");
+        registry.add("guardian.redis.sentinel.password", () -> "sentinel-password");
     }
 
     @AfterAll
@@ -68,6 +75,9 @@ class SecretExposureTest {
                 "env",
                 "env/guardian.credential-secret",
                 "env/guardian.keys.k1",
+                "env/guardian.redis.url",
+                "env/guardian.redis.password",
+                "env/guardian.redis.sentinel.password",
                 "configprops",
                 "configprops/guardian",
                 "beans"
@@ -79,13 +89,13 @@ class SecretExposureTest {
         HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
 
         assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.body()).isNotEmpty().doesNotContain(FakeGuardianServer.SECRET, KEY);
+        assertThat(response.body()).isNotEmpty().doesNotContain(SECRETS);
     }
 
     @Test
     void whenPropertiesArePrinted_thenSecretIsHidden(CapturedOutput output) {
-        assertThat(properties.toString()).contains(SERVER.url()).doesNotContain(FakeGuardianServer.SECRET, KEY);
-        assertThat(output).doesNotContain(FakeGuardianServer.SECRET, KEY);
+        assertThat(properties.toString()).contains(SERVER.url()).doesNotContain(SECRETS);
+        assertThat(output).contains("redis://").doesNotContain(SECRETS);
     }
 
     private static FakeGuardianServer startServer() {

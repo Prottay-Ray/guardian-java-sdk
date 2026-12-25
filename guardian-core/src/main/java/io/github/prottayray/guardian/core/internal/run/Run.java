@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One way of a user through a flow, after its last successful stage. It never changes: a stage that succeeds
@@ -17,7 +18,7 @@ import java.util.Map;
  * @param startedAt when the first stage succeeded
  * @param lastTransitionAt when the last stage succeeded
  * @param expiresAt until when the next stage has to succeed
- * @param cookieStayEndsAt when the run has to leave the cookie. No stage moves this time
+ * @param cookieStayEndsAt when the run has to leave the cookie. No stage moves this time. Null for a run in Redis
  * @param context values of the application
  */
 public record Run(
@@ -30,7 +31,7 @@ public record Run(
         Instant startedAt,
         Instant lastTransitionAt,
         Instant expiresAt,
-        Instant cookieStayEndsAt,
+        @Nullable Instant cookieStayEndsAt,
         Map<String, Object> context) {
 
     /** Clocks of instances can differ a little. The user gets the benefit of the doubt. */
@@ -43,15 +44,20 @@ public record Run(
     private static final SecureRandom RANDOM = new SecureRandom();
 
     /** Creates an ID that nobody can guess. */
-    static String newId() {
+    public static String newId() {
         byte[] id = new byte[ID_BYTES];
         RANDOM.nextBytes(id);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(id);
     }
 
-    /** The time from which on the cookie of this run is worthless. */
+    /** Whether the run is kept in Redis. Otherwise the cookie contains it. */
+    public boolean isInRedis() {
+        return cookieStayEndsAt == null;
+    }
+
+    /** The time from which on this run is worthless. */
     public Instant endsAt() {
-        return expiresAt.isBefore(cookieStayEndsAt) ? expiresAt : cookieStayEndsAt;
+        return cookieStayEndsAt == null || expiresAt.isBefore(cookieStayEndsAt) ? expiresAt : cookieStayEndsAt;
     }
 
     public boolean isExpired(Instant now) {

@@ -2,6 +2,7 @@ package io.github.prottayray.guardian.core.internal.run;
 
 import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import io.github.prottayray.guardian.core.internal.configuration.StoragePolicy;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -13,10 +14,28 @@ import org.jspecify.annotations.Nullable;
  * A stage that the handler of a request is about to do.
  *
  * @param before the run so far, null when this stage starts one
+ * @param lock the lock of the run, null when it is not in Redis before or after the stage
  * @param deviates whether the request breaks a rule that is not enforced
  */
 public record StageExecution(
-        FlowVersion version, Stage stage, @Nullable Run before, boolean deviates) {
+        FlowVersion version,
+        Stage stage,
+        @Nullable Run before,
+        @Nullable RunLock lock,
+        boolean deviates) {
+
+    StageExecution with(RunLock newLock) {
+        return new StageExecution(version, stage, before, newLock, deviates);
+    }
+
+    StageExecution deviating() {
+        return new StageExecution(version, stage, before, lock, true);
+    }
+
+    /** Whether the run still has to be locked, because this stage brings it to Redis. */
+    boolean needsLock() {
+        return lock == null && stage.isStoredIn(StoragePolicy.SERVER);
+    }
 
     /** The context that the handler sees. */
     public Map<String, Object> context() {
@@ -44,39 +63,53 @@ public record StageExecution(
     }
 
     private Run start(Stage.StoredState state, Map<String, Object> context, Instant now) {
+        boolean isInRedis = stage.isStoredIn(StoragePolicy.SERVER);
         return new Run(
-                Run.newId(),
+                lock == null ? Run.newId() : lock.runId(),
                 version.id(),
                 stage.id(),
                 1,
-                0,
+                isInRedis ? 1 : 0,
                 deviates,
                 now,
                 now,
                 expiry(state, now, now),
-                now.plus(CookieStay.longestFrom(version, stage)),
+                isInRedis ? null : now.plus(LongestWay.inCookie(version, stage)),
                 context);
     }
 
     private Run moveOn(Run run, Stage.StoredState state, Map<String, Object> context, Instant now) {
+        boolean isInRedis = stage.isStoredIn(StoragePolicy.SERVER);
         return new Run(
                 run.id(),
                 version.id(),
                 stage.id(),
                 run.stageId() == stage.id() ? run.stageCount() + 1 : 1,
-                run.visit(),
+                isInRedis && !run.isInRedis() ? run.visit() + 1 : run.visit(),
                 deviates || run.deviated(),
                 run.startedAt(),
                 now,
                 expiry(state, run.startedAt(), now),
-                run.cookieStayEndsAt(),
+                isInRedis ? null : cookieStayEndsAt(run, now),
                 context);
     }
 
+    private Instant cookieStayEndsAt(Run run, Instant now) {
+        return run.cookieStayEndsAt() == null ? now.plus(LongestWay.inCookie(version, stage)) : run.cookieStayEndsAt();
+    }
+
+    /** Until when a browser needs the reference. A webhook can move the run on without the browser. */
+    public Instant referenceEndsAt(Run next) {
+        Instant longest = next.lastTransitionAt().plus(LongestWay.inRedis(version, stage));
+        return earliest(longest, next.startedAt().plus(Run.LONGEST));
+    }
+
     private static Instant expiry(Stage.StoredState state, Instant startedAt, Instant now) {
-        Instant next = now.plus(state.timeToLive());
-        Instant latest = startedAt.plus(Run.LONGEST);
-        return next.isBefore(latest) ? next : latest;
+        return earliest(now.plus(state.timeToLive()), startedAt.plus(Run.LONGEST));
+    }
+
+    private static Instant earliest(Instant left, Instant right) {
+        return left.isBefore(right) ? left : right;
     }
 
     private static Map<String, Object> keep(Map<String, Object> context, @Nullable Set<String> whitelist) {

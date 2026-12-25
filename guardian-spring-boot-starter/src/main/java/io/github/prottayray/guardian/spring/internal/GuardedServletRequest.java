@@ -94,7 +94,12 @@ final class GuardedServletRequest extends HttpServletRequestWrapper {
     @Override
     public AsyncContext startAsync(ServletRequest asyncRequest, ServletResponse asyncResponse) {
         AsyncContext context = super.startAsync(asyncRequest, asyncResponse);
-        return response == null ? context : new HeldAsyncContext(context, response);
+        if (response == null) {
+            return context;
+        }
+        // For a request that ends in another way, such as a timeout.
+        context.addListener(new AbandonedAsync(response));
+        return new HeldAsyncContext(context, response);
     }
 
     @Override

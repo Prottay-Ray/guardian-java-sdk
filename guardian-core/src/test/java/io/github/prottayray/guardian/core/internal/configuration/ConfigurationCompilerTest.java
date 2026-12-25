@@ -96,16 +96,16 @@ class ConfigurationCompilerTest {
     }
 
     @Test
-    void whenVersionNeedsRedis_thenItCannotBeUsedAndTheProblemSaysWhy() throws JsonException {
-        use(SampleFlow.of(1, 10).with("storagePolicy", "\"SERVER\""), SampleFlow.of(2, 20));
+    void whenVersionHasLookup_thenItCannotBeUsedAndTheProblemSaysWhy() throws JsonException {
+        use(SampleFlow.of(1, 10).with("lookupParams", "\"{'id': [request.body.id]}\""), SampleFlow.of(2, 20));
 
         assertThat(versionForNewRuns(NOW)).isEmpty();
         assertThat(current.flow(2).orElseThrow().versionForNewRuns(NOW)).isPresent();
         assertThat(current.unusableVersions())
                 .singleElement()
                 .satisfies(unusable -> assertThat(unusable.problem())
-                        .startsWith("Stage \"Create booking\" uses the storage policy SERVER")
-                        .contains("cannot store runs in Redis yet"));
+                        .startsWith("Stage \"Create booking\" uses a lookup")
+                        .contains("does not support lookups yet"));
     }
 
     @Test

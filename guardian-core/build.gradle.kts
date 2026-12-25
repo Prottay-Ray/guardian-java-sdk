@@ -30,12 +30,15 @@ dependencies {
 
     testFixturesApi(libs.archunit)
     testFixturesImplementation(libs.jackson.core)
+    testFixturesImplementation(libs.testcontainers)
 
     testImplementation(sourceSets.main.get().output)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.assertj)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.logback)
+    // Runs the scripts for Redis without Redis, so that tests can decide about the time.
+    testImplementation(libs.luaj)
     testRuntimeOnly(libs.junit.launcher)
 }
 

@@ -7,6 +7,8 @@ public enum Verdict {
     VIOLATION,
     /** An expression reads a body that is larger than the limit. */
     BODY_TOO_LARGE,
+    /** Another request of the same run is being handled. */
+    BUSY,
     /** The request belongs to the flow but to no run of it. */
     RUN_NOT_FOUND,
     /** Guardian cannot check the request. */

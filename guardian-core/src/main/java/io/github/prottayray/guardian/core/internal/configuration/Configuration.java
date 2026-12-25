@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
  * Everything this application has to enforce, checked and compiled. It never changes: a refresh replaces it as a
  * whole.
  *
+ * @param flows in the order of their IDs, in which runs are locked too. So two requests never block each other
  * @param audienceId null when this application has none
  * @param unusableVersions versions that were delivered but cannot be used
  */

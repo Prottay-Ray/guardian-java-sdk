@@ -18,11 +18,32 @@ public final class Browser {
     private static final String JSON = "application/json";
 
     private final Map<String, String> cookies = new TreeMap<>();
-    private final HttpClient client = HttpClient.newHttpClient();
+    private final HttpClient client;
     private final String address;
 
     Browser(String address) {
+        this(address, HttpClient.newHttpClient());
+    }
+
+    private Browser(String address, HttpClient client) {
         this.address = address;
+        this.client = client;
+    }
+
+    /** The same user, who sends another request at the same time. */
+    public Browser copy() {
+        return copyFor(address);
+    }
+
+    /** The same user on another instance, as a load balancer would choose it. */
+    public Browser at(Browser other) {
+        return copyFor(other.address);
+    }
+
+    private Browser copyFor(String otherAddress) {
+        Browser copy = new Browser(otherAddress, client);
+        copy.cookies.putAll(cookies);
+        return copy;
     }
 
     public Map<String, String> cookies() {

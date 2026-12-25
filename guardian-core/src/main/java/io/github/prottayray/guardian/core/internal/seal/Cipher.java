@@ -1,4 +1,4 @@
-package io.github.prottayray.guardian.core.internal.cookie;
+package io.github.prottayray.guardian.core.internal.seal;
 
 import com.nimbusds.jose.EncryptionMethod;
 import com.nimbusds.jose.JOSEException;
@@ -17,12 +17,12 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Encrypts and authenticates the content of cookies as JWE with {@code dir} and {@code A256CBC-HS512}. Decision 26
+ * Encrypts and authenticates runs as JWE with {@code dir} and {@code A256CBC-HS512}. Decision 26
  * explains the choice.
  *
- * <p>Nothing in a cookie decides how it is read. Its header has to be exactly one that this class writes.
+ * <p>Nothing in an encrypted text decides how it is read. Its header has to be exactly one that this class writes.
  */
-final class CookieCipher {
+final class Cipher {
 
     private static final int BLOCK_BYTES = 16;
     private static final int TAG_BYTES = 32;
@@ -33,8 +33,8 @@ final class CookieCipher {
     private final byte[] activeKey;
     private final Map<String, byte[]> keysByHeader = new HashMap<>();
 
-    CookieCipher(KeyRing keyRing, KeyScope scope) {
-        Map<String, byte[]> keys = keyRing.deriveAll(KeyPurpose.COOKIE, scope);
+    Cipher(KeyRing keyRing, KeyPurpose purpose, KeyScope scope) {
+        Map<String, byte[]> keys = keyRing.deriveAll(purpose, scope);
         keys.forEach((id, key) -> keysByHeader.put(headerFor(id).toBase64URL().toString(), key));
         activeHeader = headerFor(keyRing.activeId());
         activeKey = keys.get(keyRing.activeId());
@@ -48,15 +48,15 @@ final class CookieCipher {
 
     String encrypt(byte[] content) {
         try {
-            JWEObject cookie = new JWEObject(activeHeader, new Payload(content));
-            cookie.encrypt(new DirectEncrypter(activeKey));
-            return cookie.serialize();
+            JWEObject sealed = new JWEObject(activeHeader, new Payload(content));
+            sealed.encrypt(new DirectEncrypter(activeKey));
+            return sealed.serialize();
         } catch (JOSEException exception) {
-            throw new IllegalStateException("This Java runtime cannot encrypt a cookie", exception);
+            throw new IllegalStateException("This Java runtime cannot encrypt a run", exception);
         }
     }
 
-    /** The length of an encrypted cookie. */
+    /** The length of the encrypted text. */
     int lengthFor(int contentBytes) {
         // CBC always adds at least one byte to fill the last block.
         int encryptedBytes = (contentBytes / BLOCK_BYTES + 1) * BLOCK_BYTES;
@@ -74,34 +74,34 @@ final class CookieCipher {
     }
 
     /** Returns the content, or fails without saying more than the log may contain. */
-    // The messages of the library could contain parts of the cookie, so its exceptions are not kept as the cause.
+    // The messages of the library could contain parts of the text, so its exceptions are not kept as the cause.
     @SuppressWarnings("PMD.PreserveStackTrace")
-    byte[] decrypt(String value) throws UnreadableCookieException {
+    byte[] decrypt(String value) throws UnreadableRunException {
         String[] parts = value.split("\\.", -1);
         if (parts.length != PARTS) {
-            throw new UnreadableCookieException("is not a cookie of Guardian");
+            throw new UnreadableRunException("was not written by Guardian");
         }
         byte[] key = keysByHeader.get(parts[0]);
         if (key == null) {
-            throw new UnreadableCookieException("uses an unknown key or algorithm");
+            throw new UnreadableRunException("uses an unknown key or algorithm");
         }
         for (String part : parts) {
             requireOnlySpelling(part);
         }
         try {
-            JWEObject cookie = JWEObject.parse(value);
-            cookie.decrypt(new DirectDecrypter(key));
-            return cookie.getPayload().toBytes();
+            JWEObject sealed = JWEObject.parse(value);
+            sealed.decrypt(new DirectDecrypter(key));
+            return sealed.getPayload().toBytes();
         } catch (ParseException | JOSEException | IllegalArgumentException exception) {
-            throw new UnreadableCookieException(
+            throw new UnreadableRunException(
                     "was changed, or comes from another environment, audience or service with another key");
         }
     }
 
     // Base64URL has unused bits at the end, so several texts can mean the same bytes. Only one of them is ours.
-    private static void requireOnlySpelling(String part) throws UnreadableCookieException {
+    private static void requireOnlySpelling(String part) throws UnreadableRunException {
         if (!Base64URL.encode(new Base64URL(part).decode()).toString().equals(part)) {
-            throw new UnreadableCookieException("was changed");
+            throw new UnreadableRunException("was changed");
         }
     }
 }

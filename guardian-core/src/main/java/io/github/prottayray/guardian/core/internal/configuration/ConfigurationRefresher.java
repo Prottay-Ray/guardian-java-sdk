@@ -44,7 +44,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
      */
     public ConfigurationRefresher(
             ConfigurationClient client, @Nullable ConfigurationStore store, RefreshSettings settings, Clock clock) {
-        this.loader = new ConfigurationLoader(client, store, clock);
+        this.loader = new ConfigurationLoader(client, store, settings.hasRedis(), clock);
         this.settings = settings;
         this.clock = clock;
         this.executor = Executors.newSingleThreadScheduledExecutor(task -> {

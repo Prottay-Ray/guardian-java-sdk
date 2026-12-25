@@ -4,9 +4,6 @@ import io.github.prottayray.guardian.core.internal.configuration.Configuration;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationSource;
 import io.github.prottayray.guardian.core.internal.configuration.EnforcementMode;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
-import io.github.prottayray.guardian.core.internal.cookie.CookieSettings;
-import io.github.prottayray.guardian.core.internal.cookie.RunCookies;
-import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.RequestCheck;
@@ -27,15 +24,13 @@ public final class FlowGuard {
     private static final Logger LOG = LoggerFactory.getLogger(FlowGuard.class);
 
     private final ConfigurationSource source;
-    private final KeyRing keyRing;
-    private final CookieSettings cookieSettings;
+    private final StorageSettings settings;
     private final Clock clock;
-    private volatile @Nullable ScopedCookies lastCookies;
+    private volatile @Nullable ScopedStorage lastStorage;
 
-    public FlowGuard(ConfigurationSource source, KeyRing keyRing, CookieSettings cookieSettings, Clock clock) {
+    public FlowGuard(ConfigurationSource source, StorageSettings settings, Clock clock) {
         this.source = source;
-        this.keyRing = keyRing;
-        this.cookieSettings = cookieSettings;
+        this.settings = settings;
         this.clock = clock;
     }
 
@@ -46,9 +41,12 @@ public final class FlowGuard {
             return Optional.empty();
         }
         Instant now = clock.instant();
-        RunCookies cookies = cookiesFor(configuration);
-        RequestCheck check =
-                new RequestCheck(request.values(), flowId -> cookies.find(request.cookies(), flowId, now), now);
+        RunStorage storage = storageFor(configuration);
+        RequestCheck check = new RequestCheck(
+                request.values(),
+                flowId -> storage.cookies().find(request.cookies(), flowId, now),
+                storage.store(),
+                now);
         List<FlowResult> results = new ArrayList<>();
         for (Flow flow : configuration.flows()) {
             check(check, flow).ifPresent(results::add);
@@ -58,7 +56,7 @@ public final class FlowGuard {
         }
         return results.isEmpty()
                 ? Optional.empty()
-                : Optional.of(new GuardedRequest(new RequestDecision(results), request, cookies, clock));
+                : Optional.of(new GuardedRequest(new RequestDecision(results), request, storage, clock));
     }
 
     // A defect in Guardian affects only the flow in which it happens, and never one that is not enforced.
@@ -74,16 +72,16 @@ public final class FlowGuard {
         }
     }
 
-    private RunCookies cookiesFor(Configuration configuration) {
+    private RunStorage storageFor(Configuration configuration) {
         KeyScope scope = new KeyScope(configuration.environment().id(), configuration.audienceId());
-        ScopedCookies known = lastCookies;
+        ScopedStorage known = lastStorage;
         if (known == null || !known.scope().equals(scope)) {
-            known = new ScopedCookies(scope, new RunCookies(cookieSettings, keyRing, scope));
-            lastCookies = known;
+            known = new ScopedStorage(scope, settings.forScope(scope));
+            lastStorage = known;
         }
-        return known.cookies();
+        return known.storage();
     }
 
     // Deriving the keys takes longer than a check, and the scope almost never changes.
-    private record ScopedCookies(KeyScope scope, RunCookies cookies) {}
+    private record ScopedStorage(KeyScope scope, RunStorage storage) {}
 }

@@ -131,7 +131,7 @@ public final class FlowBuilder {
                         id,
                         stage.getOrDefault("serviceName", FakeGuardianServer.SERVICE_NAME),
                         stage.get("name"),
-                        isLast ? "null" : "\"CLIENT\"",
+                        isLast ? "null" : quote(stage.getOrDefault("storagePolicy", "CLIENT")),
                         isLast ? "null" : stage.getOrDefault("ttlMs", DAY_MS),
                         stage.getOrDefault("contextWhitelist", "null"),
                         quote(stage.get("requestMatcher")),

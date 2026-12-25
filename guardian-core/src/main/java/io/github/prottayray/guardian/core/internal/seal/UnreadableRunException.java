@@ -1,11 +1,11 @@
-package io.github.prottayray.guardian.core.internal.cookie;
+package io.github.prottayray.guardian.core.internal.seal;
 
 /** A cookie cannot be used. The message continues a sentence, and never contains the cookie. */
-final class UnreadableCookieException extends Exception {
+public final class UnreadableRunException extends Exception {
 
     private static final long serialVersionUID = 1L;
 
-    UnreadableCookieException(String message) {
+    public UnreadableRunException(String message) {
         super(message);
     }
 }

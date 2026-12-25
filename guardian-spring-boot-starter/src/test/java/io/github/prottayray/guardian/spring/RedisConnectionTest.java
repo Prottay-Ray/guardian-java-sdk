@@ -1,0 +1,165 @@
+package io.github.prottayray.guardian.spring;
+
+import static io.github.prottayray.guardian.fixture.FlowBuilder.flow;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.prottayray.guardian.fixture.RedisServer;
+import io.github.prottayray.guardian.fixture.SampleFlow;
+import java.io.IOException;
+import java.net.ServerSocket;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+
+/** The ways to reach Redis. */
+@ExtendWith(OutputCaptureExtension.class)
+class RedisConnectionTest {
+
+    private static final List<SampleFlow> FLOWS = List.of(flow(1).stage("bookings")
+            .stage("payments", "storagePolicy", "SERVER")
+            .stage("echo")
+            .build());
+    /** The README has the same list. */
+    private static final String[] RIGHTS = {
+        "resetkeys",
+        "~guardian:*",
+        "-@all",
+        "+evalsha",
+        "+eval",
+        "+get",
+        "+set",
+        "+del",
+        "+hset",
+        "+hget",
+        "+hmget",
+        "+pttl",
+        "+pexpire",
+        "+pexpireat",
+        "+time",
+        "+ping",
+        "+client|setinfo"
+    };
+
+    @Test
+    void whenUserMayOnlyDoWhatGuardianNeeds_thenRunsWork(CapturedOutput output) {
+        try (RedisServer redis = RedisServer.start()) {
+            String[] user = {"ACL", "SETUSER", "shop", "on", ">a-password"};
+            String[] command = new String[user.length + RIGHTS.length];
+            System.arraycopy(user, 0, command, 0, user.length);
+            System.arraycopy(RIGHTS, 0, command, user.length, RIGHTS.length);
+            assertThat(redis.cli(command)).containsExactly("OK");
+
+            assertRunsWork(
+                    "guardian.redis.host=" + redis.host(),
+                    "guardian.redis.port=" + redis.port(),
+                    "guardian.redis.username=shop",
+                    "guardian.redis.password=a-password",
+                    "guardian.redis.database=0");
+
+            assertThat(redis.cli("ACL", "LOG")).as("refused commands").allMatch(String::isEmpty);
+            assertThat(output).doesNotContain("a-password");
+        }
+    }
+
+    @Test
+    void whenPasswordIsWrong_thenLogSaysSoWithoutIt(CapturedOutput output) {
+        try (RedisServer redis = RedisServer.start("--requirepass", "right-password");
+                TestApplication application = TestApplication.start(
+                        FLOWS, "guardian.redis.url=redis://:wrong-password@" + redis.host() + ":" + redis.port())) {
+            assertThat(output).contains("answered with the error WRONGPASS").doesNotContain("wrong-password");
+            Browser user = application.newBrowser();
+            user.post("/bookings");
+            assertThat(user.post("/payments").statusCode()).isEqualTo(503);
+        }
+    }
+
+    @Test
+    void whenRedisUsesItsOwnCertificate_thenSslBundleMakesItTrusted(@TempDir Path directory)
+            throws IOException, GeneralSecurityException, InterruptedException {
+        Path store = directory.resolve("redis.p12");
+        createCertificate(store);
+        KeyStore keys = KeyStore.getInstance(store.toFile(), "store-password".toCharArray());
+        try (RedisServer redis = RedisServer.startWithTls(
+                pem("CERTIFICATE", keys.getCertificate("redis").getEncoded()),
+                pem(
+                        "PRIVATE KEY",
+                        keys.getKey("redis", "store-password".toCharArray()).getEncoded()))) {
+            Path certificate = Files.writeString(
+                    directory.resolve("redis.crt"),
+                    pem("CERTIFICATE", keys.getCertificate("redis").getEncoded()));
+
+            assertRunsWork(
+                    "guardian.redis.url=rediss://localhost:" + redis.port(),
+                    "guardian.redis.ssl.bundle=redis",
+                    "spring.ssl.bundle.pem.redis.truststore.certificate=file:" + certificate);
+        }
+    }
+
+    @Test
+    void whenSentinelKnowsTheAddress_thenGuardianFindsRedis() throws IOException {
+        int port = freePort();
+        int sentinelPort = freePort();
+        try (RedisServer redis = RedisServer.startWithSentinel(port, sentinelPort)) {
+            assertRunsWork(
+                    "guardian.redis.sentinel.master=main",
+                    "guardian.redis.sentinel.nodes=" + redis.host() + ":" + sentinelPort);
+        }
+    }
+
+    private static void assertRunsWork(String... properties) {
+        // More than the default, because the computer of a build can be busy.
+        String[] all = Arrays.copyOf(properties, properties.length + 1);
+        all[properties.length] = "guardian.redis.timeout=2s";
+        try (TestApplication application = TestApplication.start(FLOWS, all)) {
+            Browser user = application.newBrowser();
+            for (String path : List.of("/bookings", "/payments", "/echo")) {
+                assertThat(user.post(path).statusCode()).as(path).isEqualTo(200);
+            }
+        }
+    }
+
+    private static int freePort() throws IOException {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
+    }
+
+    private static void createCertificate(Path store) throws IOException, InterruptedException {
+        Process keytool = new ProcessBuilder(
+                        Path.of(System.getProperty("java.home"), "bin", "keytool")
+                                .toString(),
+                        "-genkeypair",
+                        "-alias",
+                        "redis",
+                        "-keyalg",
+                        "EC",
+                        "-dname",
+                        "CN=localhost",
+                        "-ext",
+                        "SAN=dns:localhost",
+                        "-storetype",
+                        "PKCS12",
+                        "-storepass",
+                        "store-password",
+                        "-keystore",
+                        store.toString())
+                .inheritIO()
+                .start();
+        assertThat(keytool.waitFor()).isZero();
+    }
+
+    private static String pem(String type, byte[] content) {
+        return "-----BEGIN " + type + "-----\n"
+                + Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(content) + "\n-----END " + type
+                + "-----\n";
+    }
+}

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 
@@ -88,6 +89,20 @@ class GuardianAutoConfigurationTest {
                 .run(context -> assertThat(
                                 context.getBean(ConfigurationRefresher.class).current())
                         .isEmpty());
+    }
+
+    @Test
+    void whenApplicationHasNoLettuce_thenItIsOnlyMissedForRedis() {
+        WebApplicationContextRunner withoutLettuce =
+                guardianApplication().withClassLoader(new FilteredClassLoader("io.lettuce"));
+
+        withoutLettuce.run(context -> assertThat(context).hasNotFailed());
+        withoutLettuce
+                .withPropertyValues("guardian.redis.host=localhost")
+                .run(context -> assertThat(context)
+                        .getFailure()
+                        .rootCause()
+                        .hasMessageContaining("Add the dependency io.lettuce:lettuce-core"));
     }
 
     private WebApplicationContextRunner guardianApplication() {

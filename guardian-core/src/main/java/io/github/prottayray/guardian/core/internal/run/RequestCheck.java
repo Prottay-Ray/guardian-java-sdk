@@ -1,41 +1,48 @@
 package io.github.prottayray.guardian.core.internal.run;
 
-import io.github.prottayray.guardian.core.internal.configuration.EnforcementMode;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
-import io.github.prottayray.guardian.core.internal.configuration.ResolutionPolicy;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
-import io.github.prottayray.guardian.core.internal.expression.ExpressionException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 
 /** Checks one request against flows. */
 public final class RequestCheck {
 
     private final Map<String, ?> request;
     private final RunSource runs;
+    private final RunStore store;
     private final Instant now;
     private final StageMatcher matcher;
-    private final StageCheck stageCheck;
+    private final StageLocks locks;
+    private final NewRuns newRuns;
 
     /**
      * Prepares the check.
      *
      * @param request what expressions read as {@code request}
+     * @param runs finds the runs in the cookies
+     * @param store locks and reads the runs in Redis
+     * @param now the time of this instance. For a run in Redis, the time of Redis counts instead
      */
-    public RequestCheck(Map<String, ?> request, RunSource runs, Instant now) {
+    public RequestCheck(Map<String, ?> request, RunSource runs, RunStore store, Instant now) {
         this.request = request;
         this.runs = runs;
+        this.store = store;
         this.now = now;
         this.matcher = new StageMatcher(Map.of("request", request));
-        this.stageCheck = new StageCheck(request, now);
+        this.locks = new StageLocks(store);
+        this.newRuns = new NewRuns(request, matcher, locks, now);
     }
 
-    /** Empty when the request does not belong to the flow. */
+    /**
+     * Checks a flow. Empty when the request does not belong to it. A result that can move a run on has its lock, and
+     * whoever receives it has to save or release it.
+     */
     public Optional<FlowResult> check(Flow flow) {
         boolean belongsToFlow = flow.enabled()
                 && flow.versions().values().stream()
@@ -44,89 +51,76 @@ public final class RequestCheck {
             return Optional.empty();
         }
         FoundRun found = runs.find(flow.id());
+        if (found.problem() != null) {
+            return newRuns.startOr(flow, found.problem() + (found.isCookieMissing() ? crossSiteHint() : ""));
+        }
         Run run = found.run();
-        if (run == null) {
-            return checkWithoutRun(flow, found);
-        }
-        FlowVersion version = flow.version(run.flowVersionId()).orElse(null);
+        RunReference reference = run == null
+                ? Objects.requireNonNull(found.reference())
+                : new RunReference(run.id(), run.flowVersionId());
+        FlowVersion version = flow.version(reference.flowVersionId()).orElse(null);
         if (version == null) {
-            return start(flow)
+            return newRuns.start(flow)
                     .or(() -> Optional.of(FlowResult.unavailable(
-                            flow, "version " + run.flowVersionId() + " of its run is not loaded or cannot be used")));
+                            flow,
+                            "version " + reference.flowVersionId() + " of its run is not loaded or cannot be used")));
         }
-        return checkRun(flow, version, run);
+        return checkVersion(flow, version, run, reference);
     }
 
-    private Optional<FlowResult> checkRun(Flow flow, FlowVersion version, Run run) {
+    private Optional<FlowResult> checkVersion(
+            Flow flow, FlowVersion version, @Nullable Run run, RunReference reference) {
         StageMatcher.Matches matches = matcher.find(version);
         if (matches.error() != null) {
-            return matcherFailed(flow, matches.error());
+            return NewRuns.matcherFailed(flow, matches.error());
         }
-        List<StageExecution> candidates = candidates(version, run, matches.stages());
-        // Evaluated one after another, until one is allowed.
-        Optional<FlowResult> allowed = candidates.stream()
-                .map(candidate -> stageCheck.check(flow, candidate))
-                .filter(result -> result.verdict() == Verdict.ALLOWED)
-                .findFirst();
-        return allowed.or(() -> start(flow))
-                .or(() -> candidates.stream().findFirst().map(candidate -> stageCheck.check(flow, candidate)))
-                // Otherwise somebody could keep an old run to use a stage that was just added.
-                .or(() -> missingRun(
-                        flow,
-                        "its run is from the older version " + version.number() + ", which does not have this stage"));
-    }
-
-    /** The stages that can follow now, and then the others. A first stage starts a new run when it cannot follow. */
-    private static List<StageExecution> candidates(FlowVersion version, Run run, List<Stage> matches) {
-        Set<Stage> following = version.stage(run.stageId())
-                .map(version::successors)
-                .map(Set::copyOf)
-                .orElse(Set.of());
-        return Stream.concat(
-                        matches.stream().filter(following::contains),
-                        matches.stream().filter(stage -> !following.contains(stage) && !isFirst(stage)))
-                .map(stage -> new StageExecution(version, stage, run, false))
+        List<Stage> candidates = matches.stages().stream()
+                .filter(stage -> !stage.startsRun() || version.hasPredecessor(stage))
                 .toList();
-    }
-
-    private Optional<FlowResult> checkWithoutRun(Flow flow, FoundRun found) {
-        String hint = found.isCookieMissing() ? crossSiteHint() : "";
-        return start(flow).or(() -> missingRun(flow, found.problem() + hint));
-    }
-
-    /** Empty when the request is no stage of the version for new runs. Then nothing protects it any more. */
-    private Optional<FlowResult> missingRun(Flow flow, String problem) {
-        return flow.versionForNewRuns(now).map(matcher::find).stream()
-                .flatMap(matches -> matches.stages().stream())
-                .findFirst()
-                .map(stage -> FlowResult.withoutRun(flow, Verdict.RUN_NOT_FOUND, problem, stage));
-    }
-
-    /** Starts a new run when the request is the first stage. */
-    private Optional<FlowResult> start(Flow flow) {
-        FlowVersion version = flow.versionForNewRuns(now).orElse(null);
-        if (version == null) {
-            return Optional.empty();
+        // Otherwise somebody could keep an old run to use a stage that was just added.
+        String otherVersion =
+                "its run is from the older version " + version.number() + ", in which this request is no later stage";
+        if (candidates.isEmpty()) {
+            return newRuns.startOr(flow, otherVersion);
         }
-        StageMatcher.Matches matches = matcher.find(version);
-        if (matches.error() != null) {
-            return matcherFailed(flow, matches.error());
+        try {
+            Optional<FlowResult> result = run == null
+                    ? checkInRedis(flow, version, candidates, reference)
+                    : checkRun(flow, new StageCandidates(version, run, null), candidates, now);
+            return result.isEmpty() ? newRuns.missingRun(flow, otherVersion) : Optional.of(locks.lock(result.get()));
+        } catch (RunLockException exception) {
+            return exception.verdict() == Verdict.RUN_NOT_FOUND
+                    ? newRuns.startOr(flow, String.valueOf(exception.getMessage()))
+                    : Optional.of(StageLocks.cannotLock(flow, exception, candidates.get(0)));
         }
-        return matches.stages().stream()
-                .filter(RequestCheck::isFirst)
+    }
+
+    private Optional<FlowResult> checkInRedis(
+            Flow flow, FlowVersion version, List<Stage> stages, RunReference reference) throws RunLockException {
+        RunLock lock = store.open(flow.id(), reference);
+        Optional<FlowResult> result = Optional.empty();
+        try {
+            StageCandidates candidates = new StageCandidates(version, Objects.requireNonNull(lock.run()), lock);
+            result = checkRun(flow, candidates, stages, lock.now());
+            return result;
+        } finally {
+            // Also after a defect, and when the request starts another run instead.
+            if (!lock.equals(result.map(FlowResult::lock).orElse(null))) {
+                lock.release();
+            }
+        }
+    }
+
+    private Optional<FlowResult> checkRun(Flow flow, StageCandidates candidates, List<Stage> stages, Instant time) {
+        StageCheck stageCheck = new StageCheck(request, time);
+        List<StageExecution> executions = candidates.inOrder(stages);
+        // Evaluated one after another, until one is allowed.
+        return executions.stream()
+                .map(execution -> stageCheck.check(flow, execution))
+                .filter(result -> result.verdict() == Verdict.ALLOWED)
                 .findFirst()
-                .map(stage -> stageCheck.check(flow, new StageExecution(version, stage, null, false)));
-    }
-
-    private static boolean isFirst(Stage stage) {
-        return stage.identifier().resolutionPolicy() == ResolutionPolicy.INITIALIZE;
-    }
-
-    private static Optional<FlowResult> matcherFailed(Flow flow, ExpressionException error) {
-        return flow.enforcementMode() == EnforcementMode.DISABLED
-                ? Optional.empty()
-                : Optional.of(FlowResult.withoutRun(
-                        flow, StageCheck.verdictFor(error), "a request matcher failed. " + error.getMessage(), null));
+                .or(() -> newRuns.firstStage(flow))
+                .or(() -> executions.stream().findFirst().map(execution -> stageCheck.check(flow, execution)));
     }
 
     // Browsers leave out the cookie when a payment page sends the user back with a POST.

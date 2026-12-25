@@ -1,0 +1,119 @@
+package io.github.prottayray.guardian.core.internal.redis;
+
+import io.github.prottayray.guardian.core.internal.run.Run;
+import io.github.prottayray.guardian.core.internal.run.RunLock;
+import io.github.prottayray.guardian.core.internal.run.RunLockException;
+import io.github.prottayray.guardian.core.internal.run.Verdict;
+import io.github.prottayray.guardian.core.internal.seal.RunSeal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.jspecify.annotations.Nullable;
+
+/** The lock of a run in Redis. */
+final class LockedRun implements RunLock {
+
+    static final Duration DURATION = Duration.ofSeconds(30);
+
+    private final PausingScripts scripts;
+    private final LockRenewal renewal;
+    private final RunSeal seal;
+    private final RunKeys keys;
+    private final String owner = Run.newId();
+    private final AtomicBoolean ended = new AtomicBoolean();
+
+    private @Nullable Run cookieRun;
+    private @Nullable Run redisRun;
+    private String revision = "";
+    private Instant beganAt = Instant.EPOCH;
+    private long beganAtNanos;
+
+    LockedRun(PausingScripts scripts, LockRenewal renewal, RunSeal seal, RunKeys keys) {
+        this.scripts = scripts;
+        this.renewal = renewal;
+        this.seal = seal;
+        this.keys = keys;
+    }
+
+    List<String> begin(List<String> how) throws RunLockException {
+        List<String> arguments = new ArrayList<>(List.of(owner, Long.toString(DURATION.toMillis())));
+        arguments.addAll(how);
+        try {
+            List<String> answer = scripts.run(RunScripts.LOCK, keys.all(), arguments);
+            if (RunScripts.OK.equals(answer.get(0))) {
+                beganAt = Instant.ofEpochMilli(Long.parseLong(answer.get(1)));
+                beganAtNanos = scripts.nanoTime();
+                renewal.add(this);
+            }
+            return answer;
+        } catch (RedisException exception) {
+            // Redis may have the lock all the same.
+            release();
+            throw new RunLockException(Verdict.UNAVAILABLE, "Redis " + exception.getMessage(), exception);
+        }
+    }
+
+    void comesFromCookie(Run run) {
+        cookieRun = run;
+    }
+
+    void comesFromRedis(Run run, String itsRevision) {
+        redisRun = run;
+        revision = itsRevision;
+    }
+
+    @Override
+    public String runId() {
+        return keys.runId();
+    }
+
+    @Override
+    public @Nullable Run run() {
+        return redisRun;
+    }
+
+    @Override
+    public Instant now() {
+        return beganAt.plusNanos(scripts.nanoTime() - beganAtNanos);
+    }
+
+    @Override
+    public void save(@Nullable Run next, boolean cookiesCanReturn) throws RunLockException {
+        List<String> arguments = new ArrayList<>(List.of(owner));
+        arguments.addAll(new RunChange(cookieRun, revision, next, cookiesCanReturn)
+                .arguments(run -> seal.seal(keys.flowId(), run)));
+        try {
+            if (!RunScripts.OK.equals(
+                    scripts.runTwice(RunScripts.SAVE, keys.all(), arguments).get(0))) {
+                throw new RunLockException(
+                        Verdict.UNAVAILABLE, "the lock of the run was lost, or Redis lost data while the handler ran");
+            }
+            end();
+        } catch (RedisException exception) {
+            throw new RunLockException(Verdict.UNAVAILABLE, "Redis " + exception.getMessage(), exception);
+        }
+    }
+
+    /** Called again and again while the handler runs. */
+    void renew() {
+        scripts.send(RunScripts.RENEW, keys.all(), List.of(owner, Long.toString(DURATION.toMillis())));
+    }
+
+    @Override
+    public void release() {
+        if (end()) {
+            scripts.sendOnce(RunScripts.RELEASE, keys.all(), List.of(owner));
+        }
+    }
+
+    private boolean end() {
+        renewal.remove(this);
+        return ended.compareAndSet(false, true);
+    }
+
+    boolean isOlderThan(Duration age) {
+        return scripts.nanoTime() - beganAtNanos > age.toNanos();
+    }
+}

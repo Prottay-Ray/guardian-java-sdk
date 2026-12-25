@@ -30,6 +30,21 @@ class ArchitectureTest {
     }
 
     @Test
+    void whenApplicationHasNoLettuce_thenOnlyClassesForRedisNeedIt() {
+        noClasses()
+                .that()
+                .resideOutsideOfPackage("..internal.redis..")
+                .and()
+                .doNotHaveSimpleName("RedisFactory")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("io.lettuce..")
+                .check(new ClassFileImporter()
+                        .withImportOption(new ImportOption.DoNotIncludeTests())
+                        .importPackages(ROOT));
+    }
+
+    @Test
     void whenTestIsWritten_thenItsNameStatesConditionAndOutcome() {
         methods()
                 .that()

@@ -1,0 +1,79 @@
+package io.github.prottayray.guardian.core.internal.redis;
+
+import io.github.prottayray.guardian.core.internal.key.KeyRing;
+import io.github.prottayray.guardian.core.internal.key.KeyScope;
+import io.github.prottayray.guardian.core.internal.run.Run;
+import io.github.prottayray.guardian.core.internal.run.RunLock;
+import io.github.prottayray.guardian.core.internal.run.RunLockException;
+import io.github.prottayray.guardian.core.internal.run.RunReference;
+import io.github.prottayray.guardian.core.internal.run.RunStore;
+import io.github.prottayray.guardian.core.internal.run.Verdict;
+
+/** Creates the store for an environment and audience, which are only known when the configuration is loaded. */
+public interface RunStores extends AutoCloseable {
+
+    RunStore forScope(KeyScope scope);
+
+    @Override
+    void close();
+
+    /** Keeps runs in Redis. */
+    static RunStores in(ScriptRunner runner, KeyRing keyRing) {
+        PausingScripts scripts = new PausingScripts(runner, System::nanoTime);
+        LockRenewal renewal = new LockRenewal().start();
+        return new RunStores() {
+
+            @Override
+            public RunStore forScope(KeyScope scope) {
+                return new RedisRunStore(scripts, renewal, keyRing, scope);
+            }
+
+            @Override
+            public void close() {
+                renewal.close();
+                runner.close();
+            }
+        };
+    }
+
+    /** For an application without Redis. Stages that need it are not available. */
+    static RunStores none() {
+        return new NoRunStores();
+    }
+
+    /** Refuses every run. */
+    final class NoRunStores implements RunStores, RunStore {
+
+        private NoRunStores() {}
+
+        @Override
+        public RunStore forScope(KeyScope scope) {
+            return this;
+        }
+
+        @Override
+        public RunLock start(long flowId) throws RunLockException {
+            throw notConfigured();
+        }
+
+        @Override
+        public RunLock enter(long flowId, Run run) throws RunLockException {
+            throw notConfigured();
+        }
+
+        @Override
+        public RunLock open(long flowId, RunReference reference) throws RunLockException {
+            throw notConfigured();
+        }
+
+        private static RunLockException notConfigured() {
+            return new RunLockException(
+                    Verdict.UNAVAILABLE, "it needs Redis, and guardian.redis.url or guardian.redis.host is not set");
+        }
+
+        @Override
+        public void close() {
+            // There is nothing to close.
+        }
+    }
+}

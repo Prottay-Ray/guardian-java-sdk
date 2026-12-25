@@ -50,7 +50,7 @@ class ArchitectureTest {
                 .check(PRODUCTION_CODE);
         noClasses()
                 .that()
-                .resideOutsideOfPackage("..internal.cookie..")
+                .resideOutsideOfPackage("..internal.seal..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAPackage("com.nimbusds..")

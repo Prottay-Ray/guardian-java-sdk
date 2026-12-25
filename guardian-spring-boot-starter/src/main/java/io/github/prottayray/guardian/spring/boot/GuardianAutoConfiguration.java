@@ -1,11 +1,11 @@
 package io.github.prottayray.guardian.spring.boot;
 
 import io.github.prottayray.guardian.core.internal.client.ConfigurationClient;
-import io.github.prottayray.guardian.core.internal.configuration.ConfigurationFile;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
-import io.github.prottayray.guardian.core.internal.configuration.ConfigurationStore;
 import io.github.prottayray.guardian.core.internal.configuration.RefreshSettings;
+import io.github.prottayray.guardian.core.internal.redis.RunStores;
 import io.github.prottayray.guardian.core.internal.request.FlowGuard;
+import io.github.prottayray.guardian.core.internal.request.StorageSettings;
 import io.github.prottayray.guardian.spring.BlockedRequestHandler;
 import io.github.prottayray.guardian.spring.FlowContext;
 import io.github.prottayray.guardian.spring.internal.CurrentFlowContext;
@@ -13,9 +13,7 @@ import io.github.prottayray.guardian.spring.internal.GuardianFilter;
 import io.github.prottayray.guardian.spring.internal.ProblemResponse;
 import jakarta.servlet.DispatcherType;
 import java.time.Clock;
-import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.actuate.endpoint.SanitizingFunction;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -23,6 +21,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -46,13 +45,22 @@ public class GuardianAutoConfiguration {
     @EnableConfigurationProperties(GuardianProperties.class)
     static class ProtectionConfiguration {
 
-        private static final Logger LOG = LoggerFactory.getLogger(GuardianAutoConfiguration.class);
         // Spring Security has the order -100. Requests that it refuses never come to Guardian.
         private static final int AFTER_SPRING_SECURITY = -50;
 
         @Bean
-        GuardianSettings guardianSettings(GuardianProperties properties, Environment environment) {
-            return GuardianSettings.from(properties, environment.getProperty("spring.application.name"));
+        GuardianSettings guardianSettings(
+                GuardianProperties properties, Environment environment, ObjectProvider<SslBundles> bundles) {
+            return GuardianSettings.from(
+                    properties, environment.getProperty("spring.application.name"), bundles.getIfAvailable());
+        }
+
+        @Bean
+        RunStores guardianRunStores(
+                GuardianProperties properties, GuardianSettings settings, ObjectProvider<SslBundles> bundles) {
+            return properties.redis().isConfigured()
+                    ? RedisFactory.create(properties.redis(), settings.keyRing(), bundles.getIfAvailable())
+                    : RunStores.none();
         }
 
         @Bean
@@ -62,24 +70,13 @@ public class GuardianAutoConfiguration {
             Clock clock = Clock.systemUTC();
             return new ConfigurationRefresher(
                     new ConfigurationClient(settings.connection(), configuration.requestTimeout(), clock),
-                    store(configuration, settings),
+                    ConfigurationStores.create(configuration, settings),
                     new RefreshSettings(
-                            configuration.refreshInterval(), configuration.startupTimeout(), configuration.required()),
+                            configuration.refreshInterval(),
+                            configuration.startupTimeout(),
+                            configuration.required(),
+                            properties.redis().isConfigured()),
                     clock);
-        }
-
-        private static @Nullable ConfigurationStore store(
-                GuardianProperties.Configuration configuration, GuardianSettings settings) {
-            if (configuration.file() == null) {
-                LOG.info("The Guardian configuration is not saved, so this application cannot start while"
-                        + " guardian-server is down. Set guardian.configuration.file to change this");
-                return null;
-            }
-            return new ConfigurationFile(
-                    configuration.file(),
-                    settings.keyRing(),
-                    settings.connection().serviceName(),
-                    settings.connection().audienceId());
         }
 
         @Bean
@@ -94,9 +91,21 @@ public class GuardianAutoConfiguration {
         }
 
         @Bean
+        FlowGuard guardianFlowGuard(
+                GuardianProperties properties,
+                ConfigurationRefresher refresher,
+                GuardianSettings settings,
+                RunStores stores) {
+            int maxContextInRedis = (int) properties.redis().maxContextSize().toBytes();
+            return new FlowGuard(
+                    refresher,
+                    new StorageSettings(settings.keyRing(), settings.cookies(), stores, maxContextInRedis),
+                    Clock.systemUTC());
+        }
+
+        @Bean
         FilterRegistrationBean<GuardianFilter> guardianFilter(
-                ConfigurationRefresher refresher, GuardianSettings settings, BlockedRequestHandler handler) {
-            FlowGuard guard = new FlowGuard(refresher, settings.keyRing(), settings.cookies(), Clock.systemUTC());
+                FlowGuard guard, GuardianSettings settings, BlockedRequestHandler handler) {
             FilterRegistrationBean<GuardianFilter> registration = new FilterRegistrationBean<>(
                     new GuardianFilter(guard, handler, settings.cookies(), settings.bodyLimits()));
             registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC);

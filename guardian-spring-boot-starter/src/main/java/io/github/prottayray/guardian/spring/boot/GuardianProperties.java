@@ -2,10 +2,12 @@ package io.github.prottayray.guardian.spring.boot;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.util.StringUtils;
 import org.springframework.util.unit.DataSize;
 
 /**
@@ -35,7 +37,8 @@ record GuardianProperties(
         @Nullable String activeKeyId,
         @DefaultValue Cookie cookie,
         @DefaultValue Body body,
-        @DefaultValue Configuration configuration) {
+        @DefaultValue Configuration configuration,
+        @DefaultValue Redis redis) {
 
     /**
      * The cookies that carry the runs of flows.
@@ -84,6 +87,84 @@ record GuardianProperties(
             @DefaultValue("5s") Duration requestTimeout,
             @DefaultValue("30s") Duration startupTimeout,
             @Nullable Path file) {}
+
+    /**
+     * The Redis for runs that are kept with SERVER storage. All services of a flow share it. The names are the same as
+     * below spring.data.redis, but Guardian never uses the Redis of the application on its own. It needs the dependency
+     * io.lettuce:lettuce-core.
+     *
+     * @param url Address with everything in it, such as rediss://user:password@redis.example.com:6379. Replaces host,
+     *     port, database, username, password and sentinel.
+     * @param host Host of Redis.
+     * @param port Port of Redis.
+     * @param database Number of the database.
+     * @param username User of Redis, when it has one.
+     * @param password Password of Redis. Keep it out of files in version control.
+     * @param ssl Encrypted connections.
+     * @param sentinel Finds the current primary with Redis Sentinel, instead of a host.
+     * @param connectTimeout How long to wait for a connection. No request waits for it.
+     * @param timeout How long a request waits for one answer.
+     * @param maxContextSize How large the context of a run in Redis can be, as JSON.
+     */
+    record Redis(
+            @Nullable String url,
+            @Nullable String host,
+            @DefaultValue("6379") int port,
+            @DefaultValue("0") int database,
+            @Nullable String username,
+            @Nullable String password,
+            @DefaultValue Ssl ssl,
+            @DefaultValue Sentinel sentinel,
+            @DefaultValue("1s") Duration connectTimeout,
+            @DefaultValue("200ms") Duration timeout,
+            @DefaultValue("16KB") DataSize maxContextSize) {
+
+        boolean isConfigured() {
+            return StringUtils.hasText(url) || StringUtils.hasText(host) || StringUtils.hasText(sentinel.master());
+        }
+
+        /** Without the password, so that it cannot get into a log. */
+        @Override
+        public String toString() {
+            return "Redis[host=" + host + ", port=" + port + "]";
+        }
+    }
+
+    /**
+     * Encrypted connections to Redis.
+     *
+     * @param enabled Whether to use TLS. A url that begins with rediss does so too, and so does a bundle.
+     * @param bundle Name of an SSL bundle of Spring Boot, for own certificates.
+     */
+    record Ssl(
+            @DefaultValue("false") boolean enabled,
+            @Nullable String bundle) {
+
+        boolean isEnabled() {
+            return enabled || StringUtils.hasText(bundle);
+        }
+    }
+
+    /**
+     * Redis Sentinel.
+     *
+     * @param master Name of the primary.
+     * @param nodes Hosts and ports of the Sentinels, separated by commas.
+     * @param username User of the Sentinels, when they have one.
+     * @param password Password of the Sentinels. Keep it out of files in version control.
+     */
+    record Sentinel(
+            @Nullable String master,
+            @DefaultValue List<String> nodes,
+            @Nullable String username,
+            @Nullable String password) {
+
+        /** Without the password, so that it cannot get into a log. */
+        @Override
+        public String toString() {
+            return "Sentinel[master=" + master + ", nodes=" + nodes + "]";
+        }
+    }
 
     /** Without the secret and the keys, so that it cannot get into a log. */
     @Override

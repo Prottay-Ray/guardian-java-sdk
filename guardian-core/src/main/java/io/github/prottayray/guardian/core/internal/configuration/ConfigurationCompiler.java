@@ -7,6 +7,7 @@ import io.github.prottayray.guardian.core.internal.json.JsonType;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,7 +49,9 @@ final class ConfigurationCompiler {
                 document.snapshotId(),
                 environment,
                 document.audienceId(),
-                List.copyOf(compiledFlows),
+                compiledFlows.stream()
+                        .sorted(Comparator.comparingLong(Flow::id))
+                        .toList(),
                 flows.values().stream()
                         .flatMap(flow -> flow.unusableVersions().stream())
                         .toList());

@@ -1,0 +1,337 @@
+package io.github.prottayray.guardian.core.internal.redis;
+
+import static io.github.prottayray.guardian.fixture.FlowBuilder.flow;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.prottayray.guardian.core.internal.request.FlowGuard;
+import io.github.prottayray.guardian.core.internal.request.GuardedRequest;
+import io.github.prottayray.guardian.core.internal.run.Verdict;
+import io.github.prottayray.guardian.fixture.FlowBuilder;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class RunsInRedisTest {
+
+    private static final String[] SERVER = {"storagePolicy", "SERVER"};
+
+    private Map<String, String> browser = new HashMap<>();
+    private World world;
+    private FlowGuard instance;
+
+    @ParameterizedTest
+    @CsvSource({
+        "CLIENT, CLIENT, CLIENT, 0",
+        "CLIENT, SERVER, CLIENT, 4",
+        "CLIENT, SERVER, SERVER, 6",
+        "SERVER, SERVER, SERVER, 8",
+        "SERVER, CLIENT, SERVER, 8",
+        "SERVER, CLIENT, CLIENT, 4"
+    })
+    void whenStagesChooseStorage_thenRunMovesAndRedisIsOnlyAskedWhereItIsNeeded(
+            String book, String pay, String check, int calls) {
+        use(flow(1).stage("book", "storagePolicy", book)
+                .stage("pay", "storagePolicy", pay)
+                .stage("check", "storagePolicy", check)
+                .stage("confirm"));
+        for (String stage : new String[] {"book", "pay", "check", "confirm"}) {
+            GuardedRequest request = send(stage);
+            assertThat(request.blockedWith()).as(stage).isEmpty();
+            if (!"book".equals(stage)) {
+                assertThat(request.context().get("id", Long.class)).contains(5L);
+            }
+            request.context().put("id", 5);
+            browser = World.succeed(request, browser);
+        }
+
+        assertThat(world.redis.calls).isEqualTo(calls);
+        assertThat(browser).isEmpty();
+        assertThat(send("confirm").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+        world.waitFor(Duration.ofDays(2));
+        send("confirm");
+        assertThat(world.redis.entries.keySet()).noneMatch(key -> key.contains(":run:"));
+    }
+
+    @Test
+    void whenRunIsInRedis_thenItsContentIsEncryptedAndEveryKeyExpires() {
+        use(flow(1).stage("book", SERVER).stage("pay"));
+        GuardedRequest booking = send("book");
+        booking.context().put("email", "somebody@example.com");
+        browser = World.succeed(booking, browser);
+
+        assertThat(world.redis.entries).hasSize(2).allSatisfy((key, entry) -> {
+            assertThat(key).startsWith("guardian:1::");
+            assertThat(entry.fields.toString()).doesNotContain("example.com", "email");
+            assertThat(entry.expiresAt).isLessThanOrEqualTo(world.milliseconds() + 86_405_000);
+        });
+        assertThat(send("pay").context().get("email", String.class)).contains("somebody@example.com");
+    }
+
+    @Test
+    void whenRequestIsHandled_thenSecondOneOfTheSameRunIsRejectedAtOnce() {
+        use(flow(1).stage("book").stage("pay", SERVER).stage("confirm"));
+        pass("book");
+        Map<String, String> before = browser;
+
+        GuardedRequest first = send("pay");
+
+        assertThat(first.blockedWith()).isEmpty();
+        assertThat(send("pay").blockedWith()).contains(Verdict.BUSY);
+        browser = World.succeed(first, browser);
+        pass("confirm");
+        browser = before;
+        assertThat(send("pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+    }
+
+    @Test
+    void whenHandlerFails_thenLockEndsAndStageCanBeTriedAgain() {
+        use(flow(1).stage("book").stage("pay", SERVER).stage("confirm", SERVER).stage("end"));
+        pass("book");
+
+        send("pay").complete(500, Map.of());
+        send("pay").abandon();
+        pass("pay");
+        send("confirm").complete(400, Map.of());
+        send("confirm").abandon();
+        pass("confirm", "end");
+    }
+
+    @Test
+    void whenRequestBreaksRule_thenLockEndsWithTheAnswer() {
+        use(flow(1).stage("book", SERVER).stage("pay", SERVER).stage("confirm"));
+        pass("book");
+
+        assertThat(send("confirm").blockedWith()).contains(Verdict.VIOLATION);
+
+        pass("pay", "confirm");
+    }
+
+    @Test
+    void whenAnotherFlowBlocksTheRequest_thenNoRunStaysLocked() {
+        use(
+                flow(1).stage("book", SERVER).stage("pay", SERVER).stage("confirm"),
+                flow(2).stage("choose").stage("wrap").stage("pay"));
+        pass("book", "choose");
+
+        assertThat(send("pay").blockedWith()).contains(Verdict.VIOLATION);
+
+        pass("wrap", "pay", "confirm");
+    }
+
+    @Test
+    void whenHandlerTakesLongerThanEverythingElse_thenItsStageIsStillSaved() {
+        String minute = "60000";
+        use(flow(1).stage("book", "ttlMs", minute, "storagePolicy", "SERVER")
+                .stage("change", "ttlMs", minute)
+                .stage("pay", "ttlMs", minute, "storagePolicy", "SERVER")
+                .stage("confirm"));
+        for (String stage : new String[] {"book", "change", "pay", "confirm"}) {
+            GuardedRequest slow = send(stage);
+            assertThat(slow.blockedWith()).as(stage).isEmpty();
+            world.waitFor(Duration.ofMinutes(10));
+            if ("pay".equals(stage) || "confirm".equals(stage)) {
+                assertThat(send(stage).blockedWith()).isPresent();
+            }
+            browser = World.succeed(slow, browser);
+        }
+        assertThat(browser).isEmpty();
+    }
+
+    @Test
+    void whenInstanceHangsAndLosesItsLock_thenOnlyTheOtherRequestCounts() {
+        use(flow(1).stage("book").stage("pay", SERVER).stage("confirm"));
+        pass("book");
+        GuardedRequest hanging = send("pay");
+        world.hangFor(Duration.ofSeconds(31));
+
+        GuardedRequest second = send("pay");
+        assertThat(second.blockedWith()).isEmpty();
+        Map<String, String> after = World.succeed(second, browser);
+
+        assertThat(hanging.complete(200, Map.of())).isEmpty();
+        browser = after;
+        pass("confirm");
+    }
+
+    @Test
+    void whenAnswerToSavingIsLost_thenItIsTriedAgainAndCountsOnce() {
+        use(flow(1).stage("book")
+                .stage("pay", SERVER)
+                .stage("check")
+                .stage("confirm", SERVER)
+                .stage("end"));
+        for (String stage : new String[] {"book", "pay", "check", "confirm", "end"}) {
+            GuardedRequest request = send(stage);
+            world.redis.lostAnswers = 1;
+            browser = World.succeed(request, browser);
+            world.redis.lostAnswers = 0;
+        }
+        assertThat(browser).isEmpty();
+    }
+
+    @Test
+    void whenAnswerToLockingIsLost_thenRequestIsBlockedAndNothingStaysLocked() {
+        use(flow(1).stage("book").stage("pay", SERVER).stage("confirm"));
+        pass("book");
+        world.redis.lostAnswers = 1;
+
+        assertThat(send("pay").blockedWith()).contains(Verdict.UNAVAILABLE);
+
+        pass("pay", "confirm");
+    }
+
+    @Test
+    void whenAnswersComeTooLateAgainAndAgain_thenRunIsNotLockedAfterThePause() {
+        use(flow(1).stage("book").stage("pay", SERVER).stage("confirm"));
+        pass("book");
+        world.redis.lostAnswers = PausingScripts.FAILURES_BEFORE_PAUSE;
+        for (int i = 0; i < PausingScripts.FAILURES_BEFORE_PAUSE; i++) {
+            assertThat(send("pay").blockedWith()).contains(Verdict.UNAVAILABLE);
+        }
+
+        world.waitFor(PausingScripts.PAUSE);
+
+        pass("pay", "confirm");
+    }
+
+    @Test
+    void whenRedisFailsWhileTheHandlerRuns_thenRunStaysWhereItWas() {
+        use(flow(1).stage("book").stage("pay", SERVER).stage("confirm"));
+        pass("book");
+        Map<String, String> before = browser;
+        GuardedRequest payment = send("pay");
+
+        world.redis.isDown = true;
+        browser = World.succeed(payment, browser);
+        world.redis.isDown = false;
+
+        assertThat(browser).isEqualTo(before);
+        world.waitFor(Duration.ofMinutes(1));
+        assertThat(send("confirm").blockedWith()).contains(Verdict.VIOLATION);
+        pass("pay", "confirm");
+    }
+
+    @Test
+    void whenRedisIsDown_thenOnlyItsStagesAreBlockedAndSoonNobodyAsks() {
+        use(
+                flow(1).stage("book").stage("pay", SERVER).stage("confirm"),
+                flow(2).stage("choose").stage("buy"));
+        pass("book");
+        world.redis.isDown = true;
+        world.redis.calls = 0;
+
+        for (int i = 0; i < 50; i++) {
+            assertThat(send("pay").blockedWith()).contains(Verdict.UNAVAILABLE);
+        }
+        assertThat(world.redis.calls).isEqualTo(PausingScripts.FAILURES_BEFORE_PAUSE);
+        pass("choose", "buy", "book");
+        world.waitFor(PausingScripts.PAUSE);
+        send("pay");
+        send("pay");
+        assertThat(world.redis.calls).isEqualTo(PausingScripts.FAILURES_BEFORE_PAUSE + 1);
+
+        world.redis.isDown = false;
+        world.waitFor(PausingScripts.PAUSE);
+        pass("pay", "confirm");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MONITOR", "DISABLED"})
+    void whenFlowIsNotEnforced_thenRedisNeverBlocksRequests(String mode) {
+        use(flow(1).mode(mode).stage("book", SERVER).stage("pay", SERVER).stage("confirm"));
+        world.redis.isDown = true;
+        pass("book", "pay");
+        world.redis.isDown = false;
+        world.waitFor(PausingScripts.PAUSE);
+        pass("book");
+
+        GuardedRequest first = send("pay");
+        assertThat(send("pay").blockedWith()).isEmpty();
+        browser = World.succeed(first, browser);
+        world.redis.isDown = true;
+        pass("confirm");
+    }
+
+    @Test
+    void whenRedisLosesItsData_thenRunsHaveToStartAgain() {
+        use(flow(1).stage("book", SERVER).stage("change").stage("pay", SERVER).stage("confirm"));
+        pass("book");
+        world.redis.entries.clear();
+        assertThat(send("change").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+
+        pass("book", "change");
+        world.redis.entries.clear();
+        assertThat(send("pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+        pass("book", "change", "pay", "confirm");
+    }
+
+    @Test
+    void whenFirstStageIsRepeated_thenRepeatableOneContinuesAndOtherOnesStartAgain() {
+        use(
+                flow(1).stage("upload", "storagePolicy", "SERVER", "repeatMin", "2", "repeatMax", "2")
+                        .connect(1, 1)
+                        .stage("send"),
+                flow(2).stage("book", SERVER).stage("pay"));
+
+        pass("upload");
+        assertThat(send("send").blockedWith()).contains(Verdict.VIOLATION);
+        pass("upload", "send", "book", "book", "pay");
+        assertThat(world.redis.entries.keySet())
+                .filteredOn(key -> key.contains(":run:"))
+                .hasSize(1);
+    }
+
+    @Test
+    void whenRunIsRenewedAgainAndAgain_thenItStillEndsAfterThirtyDays() {
+        use(flow(1).stage("book", SERVER)
+                .stage("edit", "storagePolicy", "SERVER", "repeatMax", "null")
+                .connect(2, 2)
+                .stage("confirm"));
+        pass("book");
+        for (int day = 1; day <= 30; day++) {
+            world.waitFor(Duration.ofHours(23).plusMinutes(59));
+            pass("edit");
+        }
+
+        world.waitFor(Duration.ofHours(1));
+
+        assertThat(send("edit").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+    }
+
+    @Test
+    void whenContextIsTooLargeForRedis_thenEnforcedFlowRefusesIt() {
+        use(flow(1).stage("book", SERVER).stage("pay"));
+        GuardedRequest booking = send("book");
+
+        booking.context().put("text", "x".repeat(16_000));
+
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+                .isThrownBy(() -> booking.context().put("text", "x".repeat(17_000)))
+                .withMessageContaining("too large for Redis after stage \"book\"")
+                .withMessageContaining("16384 is the maximum");
+    }
+
+    private void use(FlowBuilder... flows) {
+        world = new World(flows);
+        instance = world.newInstance();
+    }
+
+    private GuardedRequest send(String stage) {
+        Optional<GuardedRequest> request = World.send(instance, browser, stage);
+        return request.orElseThrow();
+    }
+
+    /** Sends requests that all have to pass. */
+    private void pass(String... stages) {
+        for (String stage : stages) {
+            GuardedRequest request = send(stage);
+            assertThat(request.blockedWith()).as(stage).isEmpty();
+            browser = World.succeed(request, browser);
+        }
+    }
+}

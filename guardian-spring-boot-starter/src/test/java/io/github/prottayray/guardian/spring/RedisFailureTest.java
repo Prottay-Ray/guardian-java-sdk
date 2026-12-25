@@ -1,0 +1,285 @@
+package io.github.prottayray.guardian.spring;
+
+import static io.github.prottayray.guardian.fixture.FlowBuilder.flow;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.prottayray.guardian.fixture.BrokenNetwork;
+import io.github.prottayray.guardian.fixture.RedisServer;
+import io.github.prottayray.guardian.fixture.SampleFlow;
+import java.io.IOException;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Whatever happens to Redis, only the stages that need it notice. */
+@ExtendWith(OutputCaptureExtension.class)
+class RedisFailureTest {
+
+    private static final List<SampleFlow> FLOWS = List.of(
+            flow(1).stage("bookings")
+                    .stage("payments", "storagePolicy", "SERVER")
+                    .stage("echo")
+                    .build(),
+            flow(4).stage("purchases")
+                    .stage("refunds", "storagePolicy", "SERVER")
+                    .stage("receipts")
+                    .build(),
+            flow(2).stage("disabled-bookings").stage("disabled-payments").build(),
+            flow(3).mode("MONITOR")
+                    .stage("monitored-bookings", "storagePolicy", "SERVER")
+                    .stage("monitored-payments")
+                    .build());
+    // More than Tomcat has threads, so requests that wait for Redis would keep all others waiting.
+    private static final int IMPATIENT_USERS = 100;
+    private static final String ENOUGH_ON_A_BUSY_COMPUTER = "guardian.redis.timeout=1s";
+    private static final String FEW_THREADS = "server.tomcat.threads.max=20";
+    private static final Duration NORMAL = Duration.ofMillis(500);
+
+    private RedisServer redis;
+    private BrokenNetwork network;
+
+    @BeforeEach
+    void startRedis() throws IOException {
+        ChangingHandler.change = () -> {};
+        redis = RedisServer.start("--maxmemory", "8mb", "--maxmemory-policy", "noeviction");
+        network = new BrokenNetwork(redis.host(), redis.port());
+    }
+
+    @AfterEach
+    void stopRedis() throws IOException {
+        network.close();
+        redis.close();
+    }
+
+    enum Failure {
+        GONE,
+        SLOW,
+        SILENT,
+        FULL
+    }
+
+    @ParameterizedTest
+    @EnumSource(Failure.class)
+    void whenRedisFails_thenOnlyItsStagesAreBlockedAndEverythingElseStaysFast(Failure failure)
+            throws InterruptedException {
+        try (TestApplication application = start()) {
+            Browser user = application.newBrowser();
+            assertThat(user.post("/bookings").statusCode()).isEqualTo(200);
+            assertThat(user.copy().post("/payments").statusCode()).isEqualTo(200);
+            assertThat(user.post("/bookings").statusCode()).isEqualTo(200);
+
+            begin(failure);
+            ExecutorService impatient = Executors.newFixedThreadPool(IMPATIENT_USERS);
+            List<Integer> blocked = Collections.synchronizedList(new ArrayList<>());
+            for (int number = 0; number < IMPATIENT_USERS * 10; number++) {
+                Browser copy = user.copy();
+                impatient.execute(() -> blocked.add(copy.post("/payments").statusCode()));
+            }
+            // The first ones may wait until the pause begins.
+            waitUntil(() -> blocked.size() > IMPATIENT_USERS);
+            Duration slowest = slowestOtherRequest(application);
+            impatient.shutdownNow();
+
+            assertThat(slowest).isLessThan(NORMAL);
+            assertThat(blocked).containsOnly(503);
+
+            end(failure);
+            waitUntil(() -> isPaid(application));
+        }
+    }
+
+    // A new run, because Redis may have locked the old one while nobody heard its answer.
+    private static boolean isPaid(TestApplication application) {
+        Browser user = application.newBrowser();
+        user.post("/bookings");
+        return user.post("/payments").statusCode() == 200;
+    }
+
+    private Duration slowestOtherRequest(TestApplication application) {
+        Browser user = application.newBrowser();
+        long slowest = 0;
+        for (int round = 0; round < 50; round++) {
+            for (String path : List.of(
+                    "/stream",
+                    "/disabled-bookings",
+                    "/disabled-payments",
+                    "/bookings",
+                    "/monitored-bookings",
+                    "/monitored-payments")) {
+                long begin = System.nanoTime();
+                HttpResponse<String> response = user.post(path);
+                slowest = Math.max(slowest, System.nanoTime() - begin);
+                assertThat(response.statusCode()).as(path).isEqualTo(200);
+            }
+        }
+        return Duration.ofNanos(slowest);
+    }
+
+    private void begin(Failure failure) {
+        switch (failure) {
+            case GONE -> network.cut();
+            case SLOW -> network.delay(3_000);
+            case SILENT -> network.swallow();
+            case FULL -> redis.cli("CONFIG", "SET", "maxmemory", "1");
+            default -> throw new IllegalArgumentException(failure.name());
+        }
+    }
+
+    private void end(Failure failure) {
+        network.repair();
+        if (failure == Failure.FULL) {
+            redis.cli("CONFIG", "SET", "maxmemory", "8mb");
+        }
+    }
+
+    @Test
+    void whenRedisGetsFullWhileTheHandlerRuns_thenItsWorkIsStillSaved() {
+        try (TestApplication application = start(ChangingHandler.class)) {
+            Browser user = application.newBrowser();
+            user.post("/purchases");
+            ChangingHandler.change = () -> redis.cli("CONFIG", "SET", "maxmemory", "1");
+
+            assertThat(user.post("/refunds").statusCode()).isEqualTo(200);
+
+            ChangingHandler.change = () -> {};
+            redis.cli("CONFIG", "SET", "maxmemory", "8mb");
+            assertThat(user.post("/refunds").body()).contains("FLOW_VIOLATION");
+            assertThat(user.post("/receipts").statusCode()).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void whenRedisIsLostWhileTheHandlerRuns_thenUserGetsTheResponseAndLogHasAnError(CapturedOutput output) {
+        try (TestApplication application = start(ChangingHandler.class)) {
+            Browser user = application.newBrowser();
+            user.post("/purchases");
+            ChangingHandler.change = network::cut;
+
+            assertThat(user.post("/refunds").body()).isEqualTo("Done");
+
+            assertThat(output).contains("The run could not be saved after stage \"refunds\"");
+            ChangingHandler.change = () -> {};
+            network.repair();
+            assertThat(user.post("/receipts").statusCode()).isNotEqualTo(200);
+        }
+    }
+
+    @Test
+    void whenConnectionDiesSilently_thenGuardianOpensNewOne() {
+        try (TestApplication application = start()) {
+            Browser user = application.newBrowser();
+            user.post("/bookings");
+            assertThat(user.copy().post("/payments").statusCode()).isEqualTo(200);
+            int before = network.connections();
+
+            network.killSilently();
+
+            // Without a new connection, this would take as long as the operating system waits: about 15 minutes.
+            waitUntil(() -> isPaid(application));
+            assertThat(network.connections()).isGreaterThan(before);
+        }
+    }
+
+    @Test
+    void whenRedisRestartsWithoutItsData_thenRunsStartAgainAndScriptsAreLoadedAgain() {
+        try (TestApplication application = start()) {
+            Browser user = application.newBrowser();
+            user.post("/bookings");
+            assertThat(user.post("/payments").statusCode()).isEqualTo(200);
+
+            redis.cli("FLUSHALL");
+            redis.cli("SCRIPT", "FLUSH");
+
+            assertThat(user.post("/echo").body()).contains("FLOW_RUN_NOT_FOUND");
+            for (String path : List.of("/bookings", "/payments", "/echo")) {
+                assertThat(user.post(path).statusCode()).as(path).isEqualTo(200);
+            }
+        }
+    }
+
+    @Test
+    void whenRedisIsDownAtTheStart_thenApplicationStartsAndUsesItLater(CapturedOutput output) {
+        network.cut();
+        try (TestApplication application = start()) {
+            assertThat(output)
+                    .contains("The Redis of Guardian at redis://")
+                    .contains("cannot be reached")
+                    .contains("The application starts without it");
+            Browser user = application.newBrowser();
+            assertThat(user.post("/bookings").statusCode()).isEqualTo(200);
+            assertThat(user.post("/payments").body()).contains("FLOW_UNAVAILABLE");
+
+            network.repair();
+
+            waitUntil(() -> isPaid(application));
+        }
+    }
+
+    @Test
+    void whenApplicationHasNoRedis_thenLogNamesTheFlowsAndTheProperties(CapturedOutput output) {
+        try (TestApplication application = TestApplication.start(FLOWS)) {
+            assertThat(output)
+                    .contains(
+                            "Guardian cannot protect [stage \"echo\" of flow \"Flow 1\" (1), stage \"payments\" of flow")
+                    .contains("Set guardian.redis.url, or guardian.redis.host");
+            Browser user = application.newBrowser();
+            assertThat(user.post("/bookings").statusCode()).isEqualTo(200);
+            assertThat(user.post("/payments").statusCode()).isEqualTo(503);
+            assertThat(user.post("/monitored-bookings").statusCode()).isEqualTo(200);
+        }
+    }
+
+    private TestApplication start() {
+        return start(ChangingHandler.class);
+    }
+
+    private TestApplication start(Class<?> configuration) {
+        return TestApplication.start(
+                FLOWS,
+                configuration,
+                "guardian.redis.url=redis://127.0.0.1:" + network.port(),
+                ENOUGH_ON_A_BUSY_COMPUTER,
+                FEW_THREADS);
+    }
+
+    private static void waitUntil(BooleanSupplier condition) {
+        long end = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (!condition.getAsBoolean()) {
+            assertThat(System.nanoTime()).as("time").isLessThan(end);
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(exception);
+            }
+        }
+    }
+
+    /** Breaks something after Guardian has let the request pass. */
+    @RestController
+    static class ChangingHandler {
+
+        private static Runnable change = () -> {};
+
+        @PostMapping({"/purchases", "/refunds", "/receipts"})
+        String handle() {
+            change.run();
+            return "Done";
+        }
+    }
+}

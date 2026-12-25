@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.util.StringUtils;
 import org.springframework.util.unit.DataSize;
 
@@ -26,9 +27,11 @@ record GuardianSettings(ServerConnection connection, KeyRing keyRing, CookieSett
      * Checks the properties.
      *
      * @param applicationName {@code spring.application.name}, the default for the name of the service
+     * @param bundles the certificates that the application configured, if it did
      * @throws InvalidPropertiesException with all problems at once
      */
-    static GuardianSettings from(GuardianProperties properties, @Nullable String applicationName) {
+    static GuardianSettings from(
+            GuardianProperties properties, @Nullable String applicationName, @Nullable SslBundles bundles) {
         PropertyChecker checker = new PropertyChecker();
         Optional<KeyRing> keyRing = KeyRingFactory.create(properties, checker);
         CookieSettings cookies = cookies(properties.cookie(), checker);
@@ -43,6 +46,7 @@ record GuardianSettings(ServerConnection connection, KeyRing keyRing, CookieSett
                         "guardian.body.max-response-size",
                         properties.body().maxResponseSize(),
                         LARGEST_BODY));
+        RedisPropertiesCheck.check(properties.redis(), bundles, checker);
         ServerConnection connection = ConnectionFactory.create(properties, checker, applicationName);
         warnAboutCookies(cookies);
         LOG.info(

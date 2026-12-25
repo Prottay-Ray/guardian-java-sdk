@@ -85,6 +85,33 @@ class StartupFailureTest {
     }
 
     @Test
+    void whenRedisPropertiesAreWrong_thenMessageSaysWhatIsAllowed(CapturedOutput output) {
+        startApplication(
+                "guardian.redis.url=http://user:my-password@redis",
+                "guardian.redis.host=redis",
+                "guardian.redis.timeout=1m",
+                "guardian.redis.max-context-size=2MB",
+                "guardian.redis.ssl.bundle=missing");
+
+        assertThat(output)
+                .contains("- guardian.redis.url is not valid. Write it like rediss://user:password@redis.example.com")
+                .contains("- guardian.redis.url is set together with guardian.redis.host")
+                .contains("- guardian.redis.timeout must be between 1ms and 10s")
+                .contains("- guardian.redis.max-context-size must be between 1B and 1024KB")
+                .contains("- guardian.redis.ssl.bundle is \"missing\", but there is no such bundle")
+                .doesNotContain("my-password");
+    }
+
+    @Test
+    void whenSentinelPropertiesAreWrong_thenMessageSaysWhatIsMissing(CapturedOutput output) {
+        startApplication("guardian.redis.sentinel.master=main", "guardian.redis.database=-1");
+
+        assertThat(output)
+                .contains("- guardian.redis.sentinel.nodes is missing. List the Sentinels")
+                .contains("- guardian.redis.database must not be negative");
+    }
+
+    @Test
     void whenTwoKeysHaveNoActiveOne_thenMessageAsksForIt(CapturedOutput output) {
         startApplication(
                 "guardian.keys.k1=" + TestApplication.randomKey(), "guardian.keys.k2=" + TestApplication.randomKey());

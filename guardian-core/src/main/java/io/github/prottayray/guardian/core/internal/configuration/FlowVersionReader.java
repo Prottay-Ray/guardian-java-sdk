@@ -41,7 +41,7 @@ final class FlowVersionReader {
                 stages.add(readStage(stage, stagesWithSuccessor.contains(stage.required("id", JsonType.NUMBER))));
             }
             requireStages(connectors, stages);
-            requireSupportedStorage(stages);
+            requireNoLookups(stages);
             return new FlowVersion(
                     version.required("flowVersionId", JsonType.NUMBER),
                     version.required("version", JsonType.NUMBER),
@@ -72,15 +72,13 @@ final class FlowVersionReader {
         }
     }
 
-    // Redis comes with step 4 of the order of work in the README.
-    private static void requireSupportedStorage(List<Stage> stages) throws UnusableVersionException {
+    // Lookups come with step 5 of the order of work in the README.
+    private static void requireNoLookups(List<Stage> stages) throws UnusableVersionException {
         for (Stage stage : stages) {
-            boolean isStoredInRedis = stage.state() != null && stage.state().storagePolicy() == StoragePolicy.SERVER;
-            if (isStoredInRedis || stage.identifier().lookupParams() != null) {
-                throw new UnusableVersionException("Stage \"" + stage.name() + "\" uses "
-                        + (isStoredInRedis ? "the storage policy SERVER" : "a lookup")
-                        + ", and this version of the Guardian SDK cannot store runs in Redis yet. Use only the storage"
-                        + " policy CLIENT and stages that find their run with the cookie");
+            if (stage.identifier().lookupParams() != null) {
+                throw new UnusableVersionException("Stage \"" + stage.name() + "\" uses a lookup, and this version of"
+                        + " the Guardian SDK does not support lookups yet. Use only stages that find their run with the"
+                        + " cookie");
             }
         }
     }

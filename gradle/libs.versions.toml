@@ -12,6 +12,8 @@ assertj = "3.27.7"
 jspecify = "1.0.1"
 junit = "6.1.3"
 logback = "1.6.10"
+luaj = "3.0.1"
+testcontainers = "2.0.5"
 
 [libraries]
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
@@ -24,9 +26,11 @@ junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 logback = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
+luaj = { module = "org.luaj:luaj-jse", version.ref = "luaj" }
 nimbus-jose-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbus-jose-jwt" }
 protobuf-old = "com.google.protobuf:protobuf-java:3.25.8"
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+testcontainers = { module = "org.testcontainers:testcontainers", version.ref = "testcontainers" }
 
 [plugins]
 shadow = "com.gradleup.shadow:9.6.1"

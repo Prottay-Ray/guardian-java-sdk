@@ -1,0 +1,61 @@
+package io.github.prottayray.guardian.core.internal.run;
+
+import io.github.prottayray.guardian.core.internal.configuration.EnforcementMode;
+import io.github.prottayray.guardian.core.internal.configuration.Flow;
+import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
+import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import io.github.prottayray.guardian.core.internal.expression.ExpressionException;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+
+/** Checks a request against the version for new runs. */
+record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, Instant now) {
+
+    /** Starts a run, or says why the request has none. Empty when nothing protects the request. */
+    Optional<FlowResult> startOr(Flow flow, String problem) {
+        return start(flow).or(() -> missingRun(flow, problem));
+    }
+
+    /** Starts a run when the request is the first stage. */
+    Optional<FlowResult> start(Flow flow) {
+        FlowResult result = firstStage(flow).orElse(null);
+        try {
+            return result == null ? Optional.empty() : Optional.of(locks.lock(result));
+        } catch (RunLockException exception) {
+            return Optional.of(StageLocks.cannotLock(flow, exception, result.stage()));
+        }
+    }
+
+    /** Checks the first stage, without a lock. */
+    Optional<FlowResult> firstStage(Flow flow) {
+        FlowVersion version = flow.versionForNewRuns(now).orElse(null);
+        if (version == null) {
+            return Optional.empty();
+        }
+        StageMatcher.Matches matches = matcher.find(version);
+        if (matches.error() != null) {
+            return matcherFailed(flow, matches.error());
+        }
+        return matches.stages().stream()
+                .filter(Stage::startsRun)
+                .findFirst()
+                .map(stage -> new StageCheck(request, now)
+                        .check(flow, new StageExecution(version, stage, null, null, false)));
+    }
+
+    /** Empty when the request is no stage of the version for new runs. Then nothing protects it any more. */
+    Optional<FlowResult> missingRun(Flow flow, String problem) {
+        return flow.versionForNewRuns(now).map(matcher::find).stream()
+                .flatMap(matches -> matches.stages().stream())
+                .findFirst()
+                .map(stage -> FlowResult.withoutRun(flow, Verdict.RUN_NOT_FOUND, problem, stage));
+    }
+
+    static Optional<FlowResult> matcherFailed(Flow flow, ExpressionException error) {
+        return flow.enforcementMode() == EnforcementMode.DISABLED
+                ? Optional.empty()
+                : Optional.of(FlowResult.withoutRun(
+                        flow, StageCheck.verdictFor(error), "a request matcher failed. " + error.getMessage(), null));
+    }
+}

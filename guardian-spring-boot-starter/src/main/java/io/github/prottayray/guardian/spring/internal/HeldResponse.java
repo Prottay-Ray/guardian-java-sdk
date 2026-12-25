@@ -20,6 +20,7 @@ final class HeldResponse extends DeferredEndResponse implements HeldOutput.Relea
 
     private final HeldOutput output;
     private final BiConsumer<HeldResponse, Boolean> beforeSending;
+    private final Runnable whenAbandoned;
     // The request thread and an asynchronous one can both come to the end.
     private final AtomicBoolean finished = new AtomicBoolean();
     private @Nullable PrintWriter writer;
@@ -29,11 +30,17 @@ final class HeldResponse extends DeferredEndResponse implements HeldOutput.Relea
      * Holds a response.
      *
      * @param beforeSending sets cookies while this is still possible. The flag says whether the body is complete
+     * @param whenAbandoned runs instead when the application fails
      */
-    HeldResponse(HttpServletResponse response, int limit, BiConsumer<HeldResponse, Boolean> beforeSending) {
+    HeldResponse(
+            HttpServletResponse response,
+            int limit,
+            BiConsumer<HeldResponse, Boolean> beforeSending,
+            Runnable whenAbandoned) {
         super(response);
         this.output = new HeldOutput(limit, this);
         this.beforeSending = beforeSending;
+        this.whenAbandoned = whenAbandoned;
     }
 
     /** Sends everything. Calling it again has no effect. */
@@ -46,6 +53,13 @@ final class HeldResponse extends DeferredEndResponse implements HeldOutput.Relea
             release(true);
         }
         sendEnding();
+    }
+
+    /** Drops everything, because the application failed. Has no effect after {@link #finish}. */
+    void abandon() {
+        if (finished.compareAndSet(false, true)) {
+            whenAbandoned.run();
+        }
     }
 
     /** Sends what there is, because it is too large to be held. */

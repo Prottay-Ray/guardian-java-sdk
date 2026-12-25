@@ -3,6 +3,8 @@ package io.github.prottayray.guardian.core.internal.run;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.prottayray.guardian.core.internal.configuration.TestConfiguration;
+import io.github.prottayray.guardian.core.internal.key.KeyScope;
+import io.github.prottayray.guardian.core.internal.redis.RunStores;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.time.Duration;
@@ -44,7 +46,8 @@ final class Walk {
 
     Optional<Verdict> post(String stage, Map<String, ?> body, boolean succeeds) {
         Map<String, Object> request = Map.of("method", "POST", "path", "/" + stage, "body", body);
-        RequestCheck check = new RequestCheck(request, this::find, now);
+        RequestCheck check =
+                new RequestCheck(request, this::find, RunStores.none().forScope(new KeyScope(1, null)), now);
         List<FlowResult> results = configuration.current().orElseThrow().flows().stream()
                 .flatMap(flow -> check.check(flow).stream())
                 .toList();

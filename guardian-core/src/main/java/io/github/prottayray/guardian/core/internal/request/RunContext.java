@@ -2,7 +2,7 @@ package io.github.prottayray.guardian.core.internal.request;
 
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
-import io.github.prottayray.guardian.core.internal.cookie.RunCookies;
+import io.github.prottayray.guardian.core.internal.run.RunLock;
 import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -19,14 +19,14 @@ public final class RunContext {
     private final Flow flow;
     private final StageExecution execution;
     private final boolean enforced;
-    private final RunCookies cookies;
+    private final ContextSize size;
     private Map<String, Object> values;
 
-    RunContext(Flow flow, StageExecution execution, boolean enforced, RunCookies cookies) {
+    RunContext(Flow flow, StageExecution execution, boolean enforced, ContextSize size) {
         this.flow = flow;
         this.execution = execution;
         this.enforced = enforced;
-        this.cookies = cookies;
+        this.size = size;
         this.values = execution.context();
     }
 
@@ -56,6 +56,14 @@ public final class RunContext {
         return execution;
     }
 
+    /** Ends the lock of the run, if it has one and nothing was saved. */
+    void release() {
+        RunLock lock = execution.lock();
+        if (lock != null) {
+            lock.release();
+        }
+    }
+
     boolean isEnforced() {
         return enforced;
     }
@@ -76,9 +84,7 @@ public final class RunContext {
         Map<String, Object> changed = new LinkedHashMap<>(values);
         changed.put(key, ContextValues.toStored(key, value));
         if (execution.keepsContext()) {
-            execution
-                    .succeed(changed, Instant.now())
-                    .ifPresent(next -> ContextSize.requireFits(cookies, flow.id(), next, name()));
+            execution.succeed(changed, Instant.now()).ifPresent(next -> size.requireFits(flow.id(), next, name()));
         }
         return changed;
     }

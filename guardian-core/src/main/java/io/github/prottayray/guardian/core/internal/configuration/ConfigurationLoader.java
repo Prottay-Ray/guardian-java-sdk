@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -23,16 +24,19 @@ final class ConfigurationLoader {
     private final ConfigurationClient client;
     private final ConfigurationCompiler compiler;
     private final @Nullable ConfigurationStore store;
+    private final boolean hasRedis;
     private final Clock clock;
     private volatile @Nullable Configuration current;
     // Only used by the thread that loads.
     private boolean savingFailed;
     private boolean clockDiffers;
+    private List<String> withoutRedis = List.of();
 
-    ConfigurationLoader(ConfigurationClient client, @Nullable ConfigurationStore store, Clock clock) {
+    ConfigurationLoader(ConfigurationClient client, @Nullable ConfigurationStore store, boolean hasRedis, Clock clock) {
         this.client = client;
         this.compiler = new ConfigurationCompiler(client.serviceName(), clock);
         this.store = store;
+        this.hasRedis = hasRedis;
         this.clock = clock;
     }
 
@@ -81,6 +85,7 @@ final class ConfigurationLoader {
             Configuration loaded = compiler.compile(document, current);
             current = loaded;
             report(loaded);
+            reportMissingRedis(loaded);
         } catch (JsonException exception) {
             throw new ConfigurationLoadException(
                     Reason.INVALID_ANSWER, "The configuration cannot be read: " + exception.getMessage(), exception);
@@ -118,6 +123,26 @@ final class ConfigurationLoader {
                     difference.isNegative() ? "behind" : "ahead of");
         }
         clockDiffers = differs;
+    }
+
+    private void reportMissingRedis(Configuration loaded) {
+        List<String> affected = hasRedis
+                ? List.of()
+                : loaded.flows().stream()
+                        .filter(Flow::enabled)
+                        .flatMap(flow -> flow.stagesWithRedis().stream()
+                                .map(stage ->
+                                        "stage \"" + stage + "\" of flow \"" + flow.name() + "\" (" + flow.id() + ")"))
+                        .toList();
+        if (!affected.isEmpty() && !affected.equals(withoutRedis)) {
+            LOG.error(
+                    "Guardian cannot protect {}, because their runs are kept in Redis (storage SERVER) and this"
+                            + " application has none for Guardian. Enforced flows answer them with 503. Set"
+                            + " guardian.redis.url, or guardian.redis.host and the other properties below"
+                            + " guardian.redis, to the Redis that all services of the flow share",
+                    affected);
+        }
+        withoutRedis = affected;
     }
 
     private static void report(Configuration loaded) {

@@ -9,6 +9,7 @@ import com.nimbusds.jose.JWEAlgorithm;
 import com.nimbusds.jose.JWEHeader;
 import com.nimbusds.jose.JWEObject;
 import com.nimbusds.jose.Payload;
+import com.nimbusds.jose.crypto.DirectDecrypter;
 import com.nimbusds.jose.crypto.DirectEncrypter;
 import io.github.prottayray.guardian.core.internal.key.KeyPurpose;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
@@ -17,6 +18,7 @@ import io.github.prottayray.guardian.core.internal.key.MasterKey;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.core.internal.run.FoundRun;
 import io.github.prottayray.guardian.core.internal.run.Run;
+import java.text.ParseException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -103,9 +105,11 @@ class RunCookiesTest {
     }
 
     @Test
-    void whenRightKeyIsUsedWithAnotherHeader_thenCookieIsRefused() throws JOSEException {
+    void whenRightKeyIsUsedWithAnotherHeader_thenCookieIsRefused() throws JOSEException, ParseException {
         byte[] derived = ring.deriveAll(KeyPurpose.COOKIE, SCOPE).get("k1");
-        byte[] content = new RunCodec(SCOPE).write(7, run(Map.of()));
+        JWEObject valid = JWEObject.parse(cookies.set(7, run(Map.of()), NOW).value());
+        valid.decrypt(new DirectDecrypter(derived));
+        byte[] content = valid.getPayload().toBytes();
         JWEHeader.Builder own = new JWEHeader.Builder(JWEAlgorithm.DIR, EncryptionMethod.A256CBC_HS512).keyID("k1");
         assertThat(read(cookies, 7, encrypt(own.build(), derived, content)).run())
                 .isNotNull();

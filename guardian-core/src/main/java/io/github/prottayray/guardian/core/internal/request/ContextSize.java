@@ -6,26 +6,43 @@ import io.github.prottayray.guardian.core.internal.run.Run;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/** Makes sure that a run fits in its cookie. */
-final class ContextSize {
-
-    private ContextSize() {}
+/**
+ * Makes sure that a run fits where it is kept.
+ *
+ * @param maxInRedis the largest context in Redis, in bytes of JSON
+ */
+record ContextSize(RunCookies cookies, int maxInRedis) {
 
     /**
-     * Fails when the cookie would be too large.
+     * Fails when the context is too large.
      *
      * @param stage name of the stage, for the message
      * @throws IllegalArgumentException with everything that helps to find the reason, except the values
      */
-    static void requireFits(RunCookies cookies, long flowId, Run run, String stage) {
+    void requireFits(long flowId, Run run, String stage) {
+        if (run.isInRedis()) {
+            int size = JsonWriter.write(run.context()).length;
+            if (size > maxInRedis) {
+                throw tooLarge(
+                        "The context is too large for Redis after " + stage + ". It has " + size + " bytes, and "
+                                + maxInRedis + " is the maximum",
+                        run);
+            }
+            return;
+        }
         int size = cookies.sizeOf(flowId, run);
         if (size > RunCookies.MAX_SIZE) {
-            Map<String, Integer> sizes = run.context().entrySet().stream()
-                    .collect(Collectors.toMap(Map.Entry::getKey, entry -> JsonWriter.write(entry.getValue()).length));
-            throw new IllegalArgumentException("The context does not fit in the cookie after " + stage
-                    + ". It would have " + size + " characters, and " + RunCookies.MAX_SIZE + " is the maximum. These"
-                    + " keys are kept, with their size in bytes: " + sizes + ". Shorten the list of keys that the stage"
-                    + " keeps, or store an ID instead of the data");
+            throw tooLarge(
+                    "The context does not fit in the cookie after " + stage + ". It would have " + size
+                            + " characters, and " + RunCookies.MAX_SIZE + " is the maximum",
+                    run);
         }
+    }
+
+    private static IllegalArgumentException tooLarge(String problem, Run run) {
+        Map<String, Integer> sizes = run.context().entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> JsonWriter.write(entry.getValue()).length));
+        return new IllegalArgumentException(problem + ". These keys are kept, with their size in bytes: " + sizes
+                + ". Shorten the list of keys that the stage keeps, or store an ID instead of the data");
     }
 }

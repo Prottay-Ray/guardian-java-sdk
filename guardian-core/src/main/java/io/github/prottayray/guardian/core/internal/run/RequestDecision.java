@@ -14,7 +14,7 @@ public record RequestDecision(List<FlowResult> results) {
                 .filter(FlowResult::isEnforced)
                 .map(FlowResult::verdict)
                 .toList();
-        return Stream.of(Verdict.VIOLATION, Verdict.BODY_TOO_LARGE, Verdict.UNAVAILABLE)
+        return Stream.of(Verdict.VIOLATION, Verdict.BODY_TOO_LARGE, Verdict.BUSY, Verdict.UNAVAILABLE)
                 .filter(verdicts::contains)
                 .findFirst()
                 // Another flow with a run says enough. The user is just not in this one.

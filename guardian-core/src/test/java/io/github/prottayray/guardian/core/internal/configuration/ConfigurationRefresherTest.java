@@ -219,7 +219,7 @@ class ConfigurationRefresherTest {
         refresher = new ConfigurationRefresher(
                 Connections.clientOf(server),
                 store,
-                new RefreshSettings(INTERVAL, startupTimeout, required),
+                new RefreshSettings(INTERVAL, startupTimeout, required, false),
                 Clock.systemUTC());
         refresher.start();
     }

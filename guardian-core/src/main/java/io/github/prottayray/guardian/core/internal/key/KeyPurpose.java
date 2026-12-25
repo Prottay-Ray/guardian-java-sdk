@@ -4,6 +4,8 @@ package io.github.prottayray.guardian.core.internal.key;
 public enum KeyPurpose {
     /** Encrypts cookies, with 256 bits for the content and 256 bits for its authentication. */
     COOKIE("cookie", 64),
+    /** Encrypts runs in Redis. Another key than for cookies, so that nobody can use one as the other. */
+    RUN("run", 64),
     /** Signs the saved configuration. */
     CONFIGURATION("configuration", 32),
     /** Shows whether two services have the same key. */

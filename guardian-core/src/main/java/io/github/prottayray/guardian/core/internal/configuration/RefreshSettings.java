@@ -7,5 +7,7 @@ import java.time.Duration;
  *
  * @param startupTimeout how long the first load is tried again before the application gives up
  * @param requiredAtStartup false to start without a configuration when the first load fails
+ * @param hasRedis whether this application can keep runs in Redis
  */
-public record RefreshSettings(Duration interval, Duration startupTimeout, boolean requiredAtStartup) {}
+public record RefreshSettings(
+        Duration interval, Duration startupTimeout, boolean requiredAtStartup, boolean hasRedis) {}

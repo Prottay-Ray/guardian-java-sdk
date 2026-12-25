@@ -62,7 +62,10 @@ public final class GuardianFilter extends OncePerRequestFilter {
             blockedRequestHandler.handle(next, response, reason);
         } else if (guarded.canMoveRuns()) {
             HeldResponse held = new HeldResponse(
-                    response, limits.response(), (sent, isComplete) -> moveRuns(guarded, sent, isComplete));
+                    response,
+                    limits.response(),
+                    (sent, isComplete) -> moveRuns(guarded, sent, isComplete),
+                    guarded::abandon);
             wrapped.hold(held);
             Exchange exchange = new Exchange(guarded, held);
             request.setAttribute(EXCHANGE, exchange);
@@ -76,11 +79,16 @@ public final class GuardianFilter extends OncePerRequestFilter {
             Exchange exchange, HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         CurrentFlowContext.set(exchange.guarded().context());
+        boolean returned = false;
         try {
-            // An exception of the application leaves the run where it was, and what was written is dropped.
             chain.doFilter(request, response);
+            returned = true;
         } finally {
             CurrentFlowContext.clear();
+            if (!returned) {
+                // An exception of the application leaves the run where it was, and what was written is dropped.
+                exchange.response().abandon();
+            }
         }
         if (!request.isAsyncStarted()) {
             exchange.response().finish();
@@ -107,6 +115,7 @@ public final class GuardianFilter extends OncePerRequestFilter {
     private static BlockedReason reasonFor(Verdict verdict) {
         return switch (verdict) {
             case RUN_NOT_FOUND -> BlockedReason.FLOW_RUN_NOT_FOUND;
+            case BUSY -> BlockedReason.FLOW_RUN_BUSY;
             case BODY_TOO_LARGE -> BlockedReason.FLOW_BODY_TOO_LARGE;
             case UNAVAILABLE -> BlockedReason.FLOW_UNAVAILABLE;
             case VIOLATION, ALLOWED -> BlockedReason.FLOW_VIOLATION;

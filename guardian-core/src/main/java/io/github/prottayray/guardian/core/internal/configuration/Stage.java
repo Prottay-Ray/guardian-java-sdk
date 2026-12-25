@@ -19,6 +19,16 @@ public record Stage(
         StageValidator validator,
         @Nullable StoredState state) {
 
+    /** Whether a request without a run can start one here. */
+    public boolean startsRun() {
+        return identifier.resolutionPolicy() == ResolutionPolicy.INITIALIZE;
+    }
+
+    /** Whether the run is there after this stage. */
+    public boolean isStoredIn(StoragePolicy storage) {
+        return state != null && state.storagePolicy() == storage;
+    }
+
     /**
      * What is kept between this stage and the next one.
      *

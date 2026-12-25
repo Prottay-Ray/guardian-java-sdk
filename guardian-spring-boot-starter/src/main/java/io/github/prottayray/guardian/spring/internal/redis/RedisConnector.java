@@ -1,0 +1,131 @@
+package io.github.prottayray.guardian.spring.internal.redis;
+
+import io.github.prottayray.guardian.core.internal.redis.RedisException;
+import io.lettuce.core.ClientOptions;
+import io.lettuce.core.RedisClient;
+import io.lettuce.core.SocketOptions;
+import io.lettuce.core.api.StatefulRedisConnection;
+import io.lettuce.core.api.async.RedisAsyncCommands;
+import io.lettuce.core.codec.StringCodec;
+import io.lettuce.core.resource.ClientResources;
+import io.lettuce.core.resource.DefaultClientResources;
+import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Keeps a connection to Redis. Requests never wait until there is one. */
+// The connection is shared, so nobody closes it after using it.
+@SuppressWarnings("PMD.CloseResource")
+final class RedisConnector implements AutoCloseable {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RedisConnector.class);
+    private static final Duration PAUSE_BETWEEN_ATTEMPTS = Duration.ofSeconds(5);
+    private static final int THREADS = 2;
+
+    private final RedisSettings settings;
+    private final ClientResources resources;
+    private final RedisClient client;
+    private final CountDownLatch firstAttempt = new CountDownLatch(1);
+    private final AtomicReference<@Nullable StatefulRedisConnection<String, String>> connection =
+            new AtomicReference<>();
+    private final AtomicBoolean connecting = new AtomicBoolean();
+    private volatile String problem = "is not connected yet";
+    private volatile boolean closed;
+
+    RedisConnector(RedisSettings settings) {
+        this.settings = settings;
+        this.resources = DefaultClientResources.builder()
+                .ioThreadPoolSize(THREADS)
+                .computationThreadPoolSize(THREADS)
+                .build();
+        this.client = RedisClient.create(resources);
+        ClientOptions.Builder options = ClientOptions.builder()
+                // A request that waits in a queue would only find out later that Redis is gone.
+                .disconnectedBehavior(ClientOptions.DisconnectedBehavior.REJECT_COMMANDS)
+                .socketOptions(SocketOptions.builder()
+                        .connectTimeout(settings.connectTimeout())
+                        .keepAlive(true)
+                        .build());
+        if (settings.ssl() != null) {
+            options.sslOptions(settings.ssl());
+        }
+        client.setOptions(options.build());
+    }
+
+    /** Waits a moment for the first connection, so that the first requests already have it. */
+    void connect() {
+        tryToConnect();
+        try {
+            if (!firstAttempt.await(settings.connectTimeout().toMillis() * 2, TimeUnit.MILLISECONDS)
+                    || connection.get() == null) {
+                LOG.warn(
+                        "The Redis of Guardian at {} {}. The application starts without it, and Guardian tries again"
+                                + " every {} seconds. Until then, stages with SERVER storage are not available",
+                        settings,
+                        problem,
+                        PAUSE_BETWEEN_ATTEMPTS.toSeconds());
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    RedisAsyncCommands<String, String> commands() throws RedisException {
+        StatefulRedisConnection<String, String> current = connection.get();
+        if (current == null) {
+            throw new RedisException(problem);
+        }
+        return current.async();
+    }
+
+    /** Replaces a connection that does not answer any more, unless another request has done it already. */
+    void replace(RedisAsyncCommands<String, String> dead) {
+        StatefulRedisConnection<String, String> current = connection.get();
+        if (current != null && dead.equals(current.async()) && connection.compareAndSet(current, null)) {
+            problem = "did not answer, and Guardian connects again";
+            current.closeAsync();
+            tryToConnect();
+        }
+    }
+
+    private void tryToConnect() {
+        if (!closed && connection.get() == null && connecting.compareAndSet(false, true)) {
+            client.connectAsync(StringCodec.UTF8, settings.address())
+                    .toCompletableFuture()
+                    .whenComplete(this::finishAttempt);
+        }
+    }
+
+    private void finishAttempt(
+            @Nullable StatefulRedisConnection<String, String> established, @Nullable Throwable failure) {
+        if (closed) {
+            return;
+        }
+        if (established == null) {
+            problem = failure == null ? "cannot be reached" : LettuceScripts.describe(failure);
+            connecting.set(false);
+            resources
+                    .eventExecutorGroup()
+                    .schedule(this::tryToConnect, PAUSE_BETWEEN_ATTEMPTS.toMillis(), TimeUnit.MILLISECONDS);
+        } else {
+            LOG.info("Connected to the Redis of Guardian at {}", settings);
+            connection.set(established);
+            connecting.set(false);
+            // Has no effect, unless this connection was replaced a moment ago.
+            tryToConnect();
+        }
+        firstAttempt.countDown();
+    }
+
+    @Override
+    public void close() {
+        closed = true;
+        client.shutdown(0, 1, TimeUnit.SECONDS);
+        resources.shutdown(0, 1, TimeUnit.SECONDS);
+    }
+}

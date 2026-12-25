@@ -14,7 +14,9 @@ These rules keep the code easy to read and to change. The build enforces most of
 | `configuration` | The compiled configuration, its refresh in the background, and the saved copy |
 | `run` | The rules of a flow: which stage a request is, and whether it may happen now |
 | `key` | The keys of the deployment, and those that are derived from them |
-| `cookie` | Runs in encrypted cookies. Only this package knows Nimbus |
+| `seal` | Turns runs into encrypted text and back. Only this package knows Nimbus |
+| `cookie` | Runs in cookies |
+| `redis` | Runs in Redis: the scripts, locks and the pause after failures. It does not know Lettuce |
 | `request` | Everything about one request: checking it, its context, and moving its runs on |
 
 `guardian-spring-boot-starter` connects the core to an application: the filter, properties, auto-configuration, startup and shutdown.
@@ -23,6 +25,7 @@ These rules keep the code easy to read and to change. The build enforces most of
 |---|---|
 | itself | What applications use, such as `FlowContext` |
 | `internal` | The filter and its wrappers for requests and responses |
+| `internal.redis` | The connection to Redis. Only this package and `RedisFactory` know Lettuce, because applications without Redis do not have it |
 | `boot` | Properties and auto-configuration |
 
 `guardian-core/src/testFixtures` has what the tests of both modules share, such as `FakeGuardianServer`, which checks signatures like the real one.
@@ -44,7 +47,7 @@ The SDK runs inside applications that we do not know.
 ./gradlew spotlessApply  # fix formatting
 ```
 
-The build needs Java 17 and nothing else. It fails when any of these reports a problem:
+The build needs Java 17, and Docker for the tests with a real Redis. `GUARDIAN_TEST_REDIS_IMAGE=redis:6.2-alpine ./gradlew build` uses another version of Redis. It fails when any of these reports a problem:
 
 | Check | Enforces | Rules |
 |---|---|---|

@@ -2,15 +2,14 @@ package io.github.prottayray.guardian.core.internal.request;
 
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.cookie.CookieChange;
-import io.github.prottayray.guardian.core.internal.cookie.RunCookies;
 import io.github.prottayray.guardian.core.internal.expression.Expression;
 import io.github.prottayray.guardian.core.internal.expression.ExpressionException;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.RequestDecision;
-import io.github.prottayray.guardian.core.internal.run.Run;
+import io.github.prottayray.guardian.core.internal.run.RunLock;
+import io.github.prottayray.guardian.core.internal.run.RunLockException;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -27,20 +26,29 @@ public final class GuardedRequest {
 
     private final RequestDecision decision;
     private final IncomingRequest request;
-    private final RunCookies cookies;
+    private final RunStorage storage;
     private final Clock clock;
     private final RequestContext context;
 
-    GuardedRequest(RequestDecision decision, IncomingRequest request, RunCookies cookies, Clock clock) {
+    GuardedRequest(RequestDecision decision, IncomingRequest request, RunStorage storage, Clock clock) {
         this.decision = decision;
         this.request = request;
-        this.cookies = cookies;
+        this.storage = storage;
         this.clock = clock;
         this.context = new RequestContext(decision.executions().stream()
                 .map(result -> new RunContext(
-                        result.flow(), Objects.requireNonNull(result.execution()), result.isEnforced(), cookies))
+                        result.flow(),
+                        Objects.requireNonNull(result.execution()),
+                        result.isEnforced(),
+                        storage.contextSize()))
                 .toList());
         decision.problems().forEach(this::report);
+        if (decision.blockedWith().isPresent()) {
+            decision.results().stream()
+                    .map(FlowResult::lock)
+                    .filter(Objects::nonNull)
+                    .forEach(RunLock::release);
+        }
     }
 
     /** Why the request must not reach the application, or empty. */
@@ -84,18 +92,31 @@ public final class GuardedRequest {
         for (RunContext run : context.runs()) {
             try {
                 if (isDone(run, status, response)) {
-                    changes.add(moveOn(run));
+                    changes.add(storage.moveOn(run.flowId(), run.execution(), run.values(), clock));
                 }
+            } catch (RunLockException exception) {
+                LOG.error(
+                        "The run could not be saved after {}: {}. The user got the response of the application, and the"
+                                + " run is still where it was before",
+                        run.name(),
+                        exception.getMessage());
             } catch (RuntimeException exception) {
                 reportUnsaved(run, exception);
             }
+            run.release();
         }
         try {
-            return cookies.fit(request.cookies(), changes);
+            return storage.cookies().fit(request.cookies(), changes);
         } catch (RuntimeException exception) {
             context.runs().forEach(run -> reportUnsaved(run, exception));
             return List.of();
         }
+    }
+
+    /** Leaves all runs where they are, because the handler failed. Has no effect after {@link #complete}. */
+    public void abandon() {
+        context.close();
+        context.runs().forEach(RunContext::release);
     }
 
     private static void reportUnsaved(RunContext run, RuntimeException exception) {
@@ -115,11 +136,5 @@ public final class GuardedRequest {
             LOG.warn("The response check failed, so {} does not count as done. {}", run.name(), exception.getMessage());
             return false;
         }
-    }
-
-    private CookieChange moveOn(RunContext run) {
-        Instant now = clock.instant();
-        Optional<Run> next = run.execution().succeed(run.values(), now);
-        return next.map(state -> cookies.set(run.flowId(), state, now)).orElseGet(() -> cookies.remove(run.flowId()));
     }
 }

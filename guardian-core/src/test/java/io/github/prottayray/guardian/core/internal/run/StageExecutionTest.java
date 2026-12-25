@@ -30,7 +30,7 @@ class StageExecutionTest {
         Instant startedAt = NOW.minus(Duration.ofDays(30)).plusSeconds(10);
         Run run = new Run("id", 1, 2, 1, 0, false, startedAt, NOW, NOW.plusSeconds(60), NOW.plusSeconds(90), Map.of());
 
-        Run next = new StageExecution(version, version.stage(2).orElseThrow(), run, false)
+        Run next = new StageExecution(version, version.stage(2).orElseThrow(), run, null, false)
                 .succeed(Map.of(), NOW)
                 .orElseThrow();
 
