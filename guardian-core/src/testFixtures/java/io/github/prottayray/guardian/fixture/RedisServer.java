@@ -9,6 +9,8 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.containers.wait.strategy.WaitAllStrategy;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.DockerImageName;
 
@@ -38,6 +40,10 @@ public final class RedisServer implements AutoCloseable {
         GenericContainer<?> container = new GenericContainer<>(IMAGE)
                 .withCommand(command)
                 .withExposedPorts(PORT)
+                // Docker opens the port a moment before Redis answers there.
+                .waitingFor(new WaitAllStrategy()
+                        .withStrategy(Wait.forLogMessage(".*Ready to accept connections.*", 1))
+                        .withStrategy(Wait.forListeningPort()))
                 .withStartupTimeout(Duration.ofMinutes(2));
         container.start();
         return new RedisServer(container);
