@@ -112,7 +112,7 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 - `hmac-vectors.json` and `expression-examples.json` are copies of the files in guardian-server. Both sides test against them. `PatternSize` and its limit are copies too, because both sides have to refuse the same patterns.
 - `flow-examples.json` belongs to this repository, and guardian-server has a copy. It says what Guardian does with a request, so that trying out a flow in the console shows what the SDK does. `FlowExamplesTest` of the starter sends every request to a real server with the real filter. The one of `guardian-spring-boot-test` does the same with flow files, in memory and with a real Redis. After a change to the rules of a flow or to how a request is read, add or change a case, and tell the developers of guardian-server.
 
-- `docs/flow-file.md` is a contract with guardian-server, which will export such files. A change to it needs a new `formatVersion` when old files would mean something else.
+- `docs/flow-file.md` is a contract with guardian-server, which exports such files. A change to it needs a new `formatVersion` when old files would mean something else.
 
 ## Releases
 

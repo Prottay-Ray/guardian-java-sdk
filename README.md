@@ -110,7 +110,7 @@ testImplementation("io.github.prottay-ray:guardian-spring-boot-test:1.0.0-SNAPSH
 
 **Tests that are not about Guardian** need nothing else. The application starts without flows, and every request passes.
 
-**Tests of a flow** use a file with its published version, such as `src/test/resources/flows/booking.json`. [The flow file](docs/flow-file.md) has an example and all rules. The user of a test can begin in the middle of a flow:
+**Tests of a flow** use a file with its published version, such as `src/test/resources/flows/booking.json`. In the console, "Download for tests" in the menu of the version gives you this file. [The flow file](docs/flow-file.md) has an example and all rules. The user of a test can begin in the middle of a flow:
 
 ```java
 @SpringBootTest
