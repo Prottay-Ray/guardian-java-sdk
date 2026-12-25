@@ -111,9 +111,10 @@ final class GuardedServletRequest extends HttpServletRequestWrapper {
         return new HeldAsyncContext(context, response);
     }
 
+    // A server throws an exception when the request is not asynchronous, but MockMvc expects null then.
     @Override
-    public AsyncContext getAsyncContext() {
+    public @Nullable AsyncContext getAsyncContext() {
         AsyncContext context = super.getAsyncContext();
-        return response == null ? context : new HeldAsyncContext(context, response);
+        return response == null || context == null ? context : new HeldAsyncContext(context, response);
     }
 }
