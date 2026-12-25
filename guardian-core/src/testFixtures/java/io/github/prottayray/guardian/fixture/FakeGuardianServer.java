@@ -40,6 +40,7 @@ public final class FakeGuardianServer implements AutoCloseable {
     private static final int NOT_MODIFIED = 304;
     private static final int UNAUTHORIZED = 401;
     private static final int BAD_REQUEST = 400;
+    private static final int UNAVAILABLE = 503;
     private static final int MAX_VERSIONS = 100;
     private static final long ACCEPTED_CLOCK_DIFFERENCE_MS = 300_000;
 
@@ -51,6 +52,7 @@ public final class FakeGuardianServer implements AutoCloseable {
 
     private volatile List<SampleFlow> flowVersions = List.of();
     private volatile String contractVersion = "1";
+    private volatile boolean failsForVersions;
 
     private FakeGuardianServer(int port) throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
@@ -83,6 +85,11 @@ public final class FakeGuardianServer implements AutoCloseable {
 
     public void setContractVersion(String contractVersion) {
         this.contractVersion = contractVersion;
+    }
+
+    /** Delivers settings, but no versions. */
+    public void failForVersions(boolean fails) {
+        failsForVersions = fails;
     }
 
     /** Answers the next request differently. Several calls apply to one request after the other. */
@@ -150,6 +157,10 @@ public final class FakeGuardianServer implements AutoCloseable {
     }
 
     private void answerVersions(HttpExchange exchange) throws IOException {
+        if (failsForVersions) {
+            respondProblem(exchange, UNAVAILABLE, "DEPENDENCY_UNAVAILABLE");
+            return;
+        }
         String query = exchange.getRequestURI().getRawQuery();
         List<String> ids = List.of(query.substring("ids=".length()).split(","));
         if (ids.size() > MAX_VERSIONS) {

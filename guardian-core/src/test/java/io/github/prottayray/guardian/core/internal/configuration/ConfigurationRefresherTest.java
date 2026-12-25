@@ -297,6 +297,21 @@ class ConfigurationRefresherTest {
     }
 
     @Test
+    void whenVersionsCannotBeLoaded_thenLastConfigurationStaysComplete() throws ConfigurationLoadException {
+        start(Duration.ofSeconds(5), true);
+        Configuration before = refresher.current().orElseThrow();
+        server.failForVersions(true);
+        server.publish(SampleFlow.of(1, 11).with("enforcementMode", "\"MONITOR\""));
+
+        waitUntil(() -> !messages(Level.WARN).isEmpty());
+        // Not even the new mode applies, because it came together with a version that is missing.
+        assertThat(refresher.current()).containsSame(before);
+
+        server.failForVersions(false);
+        waitUntil(() -> loadedVersions().equals(Set.of(11L)));
+    }
+
+    @Test
     void whenVersionStaysMissing_thenLoadGivesUp() {
         for (int i = 0; i < 3; i++) {
             server.answerNext(exchange -> respondWithSettings(exchange, SampleFlow.of(1, 9)));
