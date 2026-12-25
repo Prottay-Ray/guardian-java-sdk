@@ -1,3 +1,4 @@
+import org.cyclonedx.gradle.CyclonedxDirectTask
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 buildscript {
@@ -7,13 +8,13 @@ buildscript {
 }
 
 plugins {
+    alias(libs.plugins.cyclonedx) apply false
     alias(libs.plugins.shadow) apply false
     alias(libs.plugins.spotless)
 }
 
 allprojects {
     group = "io.github.prottayray"
-    version = "1.0.0-SNAPSHOT"
 
     repositories {
         mavenCentral()
@@ -32,12 +33,17 @@ allprojects {
     }
 }
 
+// Everything for Maven Central, before it becomes one file.
+val centralFiles = layout.buildDirectory.dir("central/files")
+
 subprojects {
     apply(plugin = "java-library")
     apply(plugin = "java-test-fixtures")
     apply(plugin = "checkstyle")
     apply(plugin = "pmd")
     apply(plugin = "maven-publish")
+    apply(plugin = "signing")
+    apply(plugin = "org.cyclonedx.bom")
 
     configure<JavaPluginExtension> {
         toolchain {
@@ -109,9 +115,31 @@ subprojects {
         }
     }
 
+    // Says which libraries a module needs, and which ones are inside its jar.
+    val bom =
+        tasks.named<CyclonedxDirectTask>("cyclonedxDirectBom") {
+            includeConfigs = listOf("runtimeClasspath", "bundled")
+            // Different on every computer.
+            includeBuildSystem = false
+            includeBomSerialNumber = false
+            jsonOutput = layout.buildDirectory.file("reports/bom/${project.name}-cyclonedx.json")
+            xmlOutput.unsetConvention()
+        }
+
     configure<PublishingExtension> {
+        repositories {
+            maven {
+                name = "central"
+                url = uri(centralFiles)
+            }
+        }
         publications.register<MavenPublication>("maven") {
             from(components["java"])
+            artifact(bom.flatMap { it.jsonOutput }) {
+                classifier = "cyclonedx"
+                extension = "json"
+                builtBy(bom)
+            }
             pom {
                 name = project.name
                 description = provider { project.description }
@@ -125,15 +153,70 @@ subprojects {
                 developers {
                     developer {
                         id = "Prottay-Ray"
+                        name = "Prottay-Ray"
+                        url = "https://github.com/Prottay-Ray"
                     }
                 }
                 scm {
                     url = "https://github.com/Prottay-Ray/guardian-java-sdk"
                     connection = "scm:git:https://github.com/Prottay-Ray/guardian-java-sdk.git"
+                    developerConnection = "scm:git:ssh://git@github.com/Prottay-Ray/guardian-java-sdk.git"
                 }
             }
         }
     }
+
+    // Only a release has the key. The names of the variables are in docs/releasing.md.
+    configure<SigningExtension> {
+        val key = providers.environmentVariable("GUARDIAN_SIGNING_KEY").orNull
+        isRequired = key != null
+        if (key != null) {
+            useInMemoryPgpKeys(key, providers.environmentVariable("GUARDIAN_SIGNING_PASSWORD").orNull)
+            sign(the<PublishingExtension>().publications)
+        }
+    }
+
+    tasks.withType<PublishToMavenRepository>().configureEach {
+        dependsOn(rootProject.tasks.named("cleanCentralFiles"))
+    }
+}
+
+val cleanCentralFiles =
+    tasks.register<Delete>("cleanCentralFiles") {
+        // Files of an earlier version must not get into the bundle.
+        delete(centralFiles)
+    }
+
+val checkRelease =
+    tasks.register("checkRelease") {
+        description = "Fails when this version cannot be released."
+        val version = project.version.toString()
+        val hasKey = providers.environmentVariable("GUARDIAN_SIGNING_KEY").map { it.isNotBlank() }.orElse(false)
+        val changelog = providers.fileContents(layout.projectDirectory.file("CHANGELOG.md")).asText
+        doLast {
+            check(Regex("""\d+\.\d+\.\d+""").matches(version)) {
+                "$version cannot be released. Set the version of the release, such as -Pversion=1.0.0"
+            }
+            check("## [$version]" in changelog.get()) {
+                "CHANGELOG.md has no section [$version]. Rename the section [Unreleased]"
+            }
+            check(hasKey.get()) { "GUARDIAN_SIGNING_KEY is missing. docs/releasing.md says how to create the key" }
+        }
+    }
+
+cleanCentralFiles { mustRunAfter(checkRelease) }
+
+tasks.register<Zip>("centralBundle") {
+    group = "publishing"
+    description = "Creates the signed file for Maven Central. Uploads nothing."
+    dependsOn(checkRelease)
+    subprojects.forEach { dependsOn("${it.path}:publishMavenPublicationToCentralRepository") }
+    from(centralFiles) {
+        // Maven Central writes its own, and wants no checksums of signatures.
+        exclude("**/maven-metadata.xml*", "**/*.asc.*")
+    }
+    archiveFileName = "guardian-java-sdk-${project.version}.zip"
+    destinationDirectory = layout.buildDirectory.dir("central")
 }
 
 spotless {

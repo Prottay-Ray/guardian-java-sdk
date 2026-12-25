@@ -269,4 +269,4 @@ redis.clients.authentication:redis-authx-core:0.1.1-beta2=boot4TestCompileClassp
 tools.jackson.core:jackson-core:3.1.9=boot4TestCompileClasspath,boot4TestPmdAuxClasspath,boot4TestRuntimeClasspath
 tools.jackson.core:jackson-databind:3.1.9=boot4TestCompileClasspath,boot4TestPmdAuxClasspath,boot4TestRuntimeClasspath
 tools.jackson:jackson-bom:3.1.9=boot4TestCompileClasspath,boot4TestPmdAuxClasspath,boot4TestRuntimeClasspath
-empty=boot4TestAnnotationProcessor,testAnnotationProcessor,testFixturesAnnotationProcessor,testFixturesCompileClasspath
+empty=boot4TestAnnotationProcessor,cyclonedxBom,testAnnotationProcessor,testFixturesAnnotationProcessor,testFixturesCompileClasspath

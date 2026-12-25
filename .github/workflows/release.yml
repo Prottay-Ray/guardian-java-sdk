@@ -1,0 +1,63 @@
+name: Release
+
+# Somebody starts it by hand and chooses a tag. It never publishes: it only uploads a signed bundle, which waits at Maven
+# Central until the owner publishes it. docs/releasing.md has all steps.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # Without any secret, because it runs all tests and their libraries.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check that a tag such as v1.0.0 was chosen
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != tag || ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Choose a tag such as v1.0.0 below 'Use workflow from'"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # No cache in this workflow, because another one could have put something into it.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Run all checks, and the tests with Spring Boot 3.5 and 4
+        run: ./gradlew build -Pversion="${GITHUB_REF_NAME#v}"
+
+  upload:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Has the secrets, and asks the owner before it starts.
+    environment: maven-central
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Create the signed bundle
+        run: ./gradlew centralBundle -Pversion="${GITHUB_REF_NAME#v}"
+        env:
+          GUARDIAN_SIGNING_KEY: ${{ secrets.GUARDIAN_SIGNING_KEY }}
+          GUARDIAN_SIGNING_PASSWORD: ${{ secrets.GUARDIAN_SIGNING_PASSWORD }}
+      - name: Upload it to Maven Central, without publishing it
+        run: .github/scripts/upload-to-central.sh "build/central/guardian-java-sdk-${GITHUB_REF_NAME#v}.zip"
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}

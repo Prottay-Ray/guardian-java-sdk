@@ -47,6 +47,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [33](#33-telling-the-application-about-refused-requests) | How does an application react to a refused request? | Beans of `FlowRefusalListener`, in a thread of their own | Agreed |
 | [34](#34-many-requests-with-the-same-problem-in-the-log) | What if many requests are refused, or cause the same error? | 5 lines a minute for each problem, then their number | Changed |
 | [35](#35-tests-without-guardian-server) | How do people test their application with Guardian? | A module for tests, with flows from a file. Everything else is the real thing | Agreed |
+| [36](#36-publication) | How does a version get to Maven Central? | Somebody starts it by hand and publishes it by hand | Agreed |
 
 ## Configuration
 
@@ -916,6 +917,17 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 **Time:** a test lets time pass for one user, which makes everything that is stored for their run older. A clock that a test moves for the whole application would end the runs of all other tests that share the application context, so they could not run in parallel.
 
 **A run placed with `after` belongs to nobody,** as if the user had signed in later. The first stage with a user takes it, see [decision 23](#23-who-a-run-belongs-to). A value that the stage would not keep is refused, because the real run could not have it.
+
+### 36. Publication
+
+**Agreed:** the SDK is published to Maven Central, in three steps that somebody has to start: create a tag, start the workflow, and publish the checked bundle on the page of Maven Central. The workflow can never publish on its own, because a version on Maven Central cannot be taken back. [releasing.md](releasing.md) has the steps.
+
+- **The tests run in a job without secrets.** The job that has the key and the token runs only what creates and uploads the files. It uses no cache, because another workflow could have put something into it.
+- **Gradle's own plugins sign and write the files,** and a short script with `curl` uploads them. Plugins that do all of this exist, but they would be more code that sees the key.
+- **One plugin is new: CycloneDX.** It writes the SBOM, the list of all libraries, including those inside the jar of `guardian-core`, which no other file names. It runs only in the build, and nothing of it gets into the SDK.
+- `./gradlew centralBundle` creates the same files on any computer, so the whole way up to the upload can be tried without publishing.
+
+**Rejected:** publishing with every tag. A tag is quickly created by mistake.
 
 ## Changes needed on the server
 

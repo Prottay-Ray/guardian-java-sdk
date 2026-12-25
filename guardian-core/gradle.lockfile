@@ -87,4 +87,4 @@ org.slf4j:slf4j-api:2.0.19=testCompileClasspath,testFixturesCompileClasspath,tes
 org.slf4j:slf4j-simple:2.0.17=checkstyle
 org.testcontainers:testcontainers:2.0.5=testFixturesCompileClasspath,testFixturesPmdAuxClasspath,testFixturesRuntimeClasspath,testPmdAuxClasspath,testRuntimeClasspath
 org.xmlresolver:xmlresolver:5.3.3=checkstyle,pmd
-empty=annotationProcessor,shadow,testAnnotationProcessor,testFixturesAnnotationProcessor
+empty=annotationProcessor,cyclonedxBom,shadow,testAnnotationProcessor,testFixturesAnnotationProcessor

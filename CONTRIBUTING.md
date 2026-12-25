@@ -114,6 +114,10 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 
 - `docs/flow-file.md` is a contract with guardian-server, which will export such files. A change to it needs a new `formatVersion` when old files would mean something else.
 
+## Releases
+
+[docs/releasing.md](docs/releasing.md) has the steps. Only the owner releases, and the build never uploads anything by itself. Secrets come from the environment, never from a file or a Gradle property.
+
 ## Measurements
 
 `./gradlew measureRequests` measures how long Guardian takes for a request. Run it before and after a change to the filter, matchers, cookies or Redis, on a computer that is not busy, and update the table in [docs/operation.md](docs/operation.md#what-it-costs). It is not part of the build, because the result depends on the computer.
