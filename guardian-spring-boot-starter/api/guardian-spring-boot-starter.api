@@ -13,6 +13,19 @@ abstract public io.github.prottayray.guardian.spring.FlowContext
     abstract public <io.github.prottayray.guardian.spring.FlowContext.get(java.lang.String, java.lang.Class)> : java.util.Optional<T>
     abstract public <io.github.prottayray.guardian.spring.FlowContext.put(java.lang.String, java.lang.Object)> : void
     abstract public <io.github.prottayray.guardian.spring.FlowContext.runs()> : java.util.List<io.github.prottayray.guardian.spring.FlowRun>
+final public static io.github.prottayray.guardian.spring.FlowRefusal : java.lang.Record
+    final public <io.github.prottayray.guardian.spring.FlowRefusal.equals(java.lang.Object)> : boolean
+    final public <io.github.prottayray.guardian.spring.FlowRefusal.hashCode()> : int
+    final public <io.github.prottayray.guardian.spring.FlowRefusal.toString()> : java.lang.String
+    public <io.github.prottayray.guardian.spring.FlowRefusal.<init>(long, java.lang.String, java.lang.String, io.github.prottayray.guardian.spring.RefusalReason, boolean, java.time.Instant)> : void
+    public <io.github.prottayray.guardian.spring.FlowRefusal.blocked()> : boolean
+    public <io.github.prottayray.guardian.spring.FlowRefusal.flowId()> : long
+    public <io.github.prottayray.guardian.spring.FlowRefusal.flowName()> : java.lang.String
+    public <io.github.prottayray.guardian.spring.FlowRefusal.reason()> : io.github.prottayray.guardian.spring.RefusalReason
+    public <io.github.prottayray.guardian.spring.FlowRefusal.stageName()> : java.lang.String
+    public <io.github.prottayray.guardian.spring.FlowRefusal.time()> : java.time.Instant
+abstract public io.github.prottayray.guardian.spring.FlowRefusalListener
+    abstract public <io.github.prottayray.guardian.spring.FlowRefusalListener.onRefusal(io.github.prottayray.guardian.spring.FlowRefusal)> : void
 abstract public io.github.prottayray.guardian.spring.FlowRun
     abstract public <io.github.prottayray.guardian.spring.FlowRun.flowId()> : long
     abstract public <io.github.prottayray.guardian.spring.FlowRun.flowName()> : java.lang.String

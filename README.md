@@ -2,7 +2,7 @@
 
 The Java SDK for Guardian. It runs inside your backend services and makes sure that requests follow the flows you defined, such as *create booking → pay → confirm*. It also carries values, such as a booking ID, from one request to the next.
 
-> **Status, 25 December 2026: flows work, with both kinds of storage and with webhooks.** Steps 1 to 5 of the [order of work](#order-of-work) are built, and of step 6 the metrics and health. The SDK is not released. [docs/decisions.md](docs/decisions.md) explains the choices behind the SDK.
+> **Status, 25 December 2026: flows work, with both kinds of storage and with webhooks.** Steps 1 to 5 of the [order of work](#order-of-work) are built, and of step 6 the metrics, health and events. The SDK is not released. [docs/decisions.md](docs/decisions.md) explains the choices behind the SDK.
 
 ## Use it
 
@@ -182,6 +182,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 | How old are the flows? | `guardian_configuration_age_seconds`. It is infinite when there are none. After a start from saved flows, it counts from when they were saved |
 | Does refreshing work? | `guardian_configuration_refreshes_total`, with the result `succeeded` or `failed` and a reason such as `unreachable` or `rejected` |
 | Which versions cannot be used? | `guardian_unusable_versions` has the value 1 for each |
+| Did a `FlowRefusalListener` miss something? | `guardian_refusals_dropped_total` |
 
 These are the names in Prometheus. In Micrometer, they have dots, such as `guardian.requests`. Flows are in the labels `flow` and `flow_id`, and stages in `stage`. No label contains a value of a request, a user or a run.
 
@@ -212,6 +213,21 @@ For percentiles, set `management.metrics.distribution.percentiles-histogram.guar
 **Health.** `/actuator/health` has a part `guardian`. It is `UP`, or `UNKNOWN` when something needs attention, and its details say what. It is never `DOWN`, because Guardian must not take your application out of service. `management.health.guardian.enabled=false` removes it.
 
 **The log** has every reason for which requests are refused. When there are many, it has the first 5 of each kind in a minute, and then their number.
+
+**To react in your application,** for example to alert somebody, declare a bean:
+
+```java
+@Bean
+FlowRefusalListener alertOnRefusals() {
+    return refusal -> {
+        if (refusal.blocked()) {
+            alerts.send(refusal.flowName() + ": " + refusal.reason());
+        }
+    };
+}
+```
+
+It runs in a thread of its own, so it can neither delay nor break a request. Never tell the client the reason: it can show somebody who guesses that a value exists. When a listener is so slow that 1,000 refusals wait for it, it does not hear about more.
 
 ### Properties
 
@@ -440,7 +456,7 @@ Each step ends in something that works and is tested. [docs/decisions.md](docs/d
 3. **Requests with the cookie (built):** the filter, `CLIENT` storage in the encrypted cookie, keys, `FlowContext`, and a saved configuration in a file. All of it without Redis.
 4. **Requests with Redis (built):** `SERVER` storage, locks, changing between both storages, protection against old cookies, and behaviour when Redis is slow or down.
 5. **Lookups (built):** requests without a cookie, such as webhooks, find their run by a value in Redis.
-6. **Operation:** metrics and health (built), failure tests and user documentation.
+6. **Operation:** metrics, health and events (built), failure tests and user documentation.
 7. **Owner of a run:** optional, so that a run belongs to a signed-in user.
 8. **Proof:** two sample services that share one flow, against a real guardian-server.
 

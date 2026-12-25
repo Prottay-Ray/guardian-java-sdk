@@ -44,6 +44,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [30](#30-lookups) | A request has no cookie. How does it find its run, and what can somebody do who guesses? | By values that the application put into the context. A guess looks like no run, and never gets a cookie | Step 5 | Agreed |
 | [31](#31-metrics) | What do operators see, and under which names? | Metrics through Micrometer, with names of flows and stages but never values of a request | Step 6 | Agreed |
 | [32](#32-health) | Can Guardian make an application unhealthy? | Never. `UNKNOWN` says that something needs attention | Step 6 | Agreed |
+| [33](#33-telling-the-application-about-refused-requests) | How does an application react to a refused request? | Beans of `FlowRefusalListener`, in a thread of their own | Step 6 | Agreed |
 | [34](#34-many-refused-requests-in-the-log) | What if many requests are refused? | 5 lines a minute for each reason, then their number | Step 6 | Agreed |
 
 ## Configuration
@@ -795,6 +796,18 @@ The README lists the metrics. These choices are behind them:
 - Guardian does not add itself to the readiness group.
 
 **Rejected:** a status of its own, such as `DEGRADED`. Tools do not know it, and an application can have rules for the statuses that it knows.
+
+### 33. Telling the application about refused requests
+
+An application can declare beans of `FlowRefusalListener`, in the same way as a `BlockedRequestHandler`. Each hears about every refused request, also in `MONITOR`.
+
+- **One thread in the background calls them.** The request never waits, and an exception is only logged.
+- **Up to 1,000 refusals wait.** When a listener is slower than that, more are dropped, counted in `guardian_refusals_dropped_total` and logged once a minute at most. Without a limit, a slow listener would fill the memory.
+- **What it hears:** flow, stage, reason, time, and whether the request was blocked. It hears nothing of the request itself, because its values are private and the request may be over.
+- **The reason must not go to the client.** For a lookup it would tell that a guessed value exists.
+- When the application stops, refusals that still wait are dropped.
+
+**Rejected:** events of Spring. By default, a listener of an event runs in the thread that publishes it, and an application can change this for all of its events. The thread and the limit would then depend on settings that have nothing to do with Guardian.
 
 ### 34. Many refused requests in the log
 

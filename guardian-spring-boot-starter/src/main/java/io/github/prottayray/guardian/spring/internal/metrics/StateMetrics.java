@@ -6,6 +6,7 @@ import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRe
 import io.github.prottayray.guardian.core.internal.configuration.RefreshHistory;
 import io.github.prottayray.guardian.core.internal.redis.RedisState;
 import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.spring.internal.RefusalDispatcher;
 import io.micrometer.core.instrument.FunctionCounter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -81,5 +82,14 @@ public final class StateMetrics {
         Gauge.builder(name, stores, current -> current.state() == state ? 1 : 0)
                 .description(description)
                 .register(registry);
+    }
+
+    /** Shows how many refusals a slow listener missed. */
+    public void show(RefusalDispatcher dispatcher) {
+        if (dispatcher.hasListeners()) {
+            FunctionCounter.builder("guardian.refusals.dropped", dispatcher, RefusalDispatcher::dropped)
+                    .description("Refusals that no FlowRefusalListener heard about, because they are too slow")
+                    .register(registry);
+        }
     }
 }

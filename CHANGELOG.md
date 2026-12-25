@@ -19,5 +19,6 @@ The first release will be 1.0.0.
 - An application starts with the last flows while guardian-server is down. They are saved in the Redis of Guardian, or in the file in `guardian.configuration.file`
 - Metrics through Micrometer, when the application has it: what flows say about requests and why, the time that Guardian adds, Redis, and the age of the configuration
 - A part `guardian` in the health of the application. It never says `DOWN`, so Guardian cannot take an application out of service
+- `FlowRefusalListener` tells the application about refused requests
 - The log has a summary when many requests are refused for the same reason
 - Lookups: a request without a cookie, such as a webhook of a payment provider, finds its run by a value that the application stored. It never receives the cookie of the user

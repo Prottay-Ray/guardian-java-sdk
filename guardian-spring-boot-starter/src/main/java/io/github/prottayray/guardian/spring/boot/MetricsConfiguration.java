@@ -2,6 +2,7 @@ package io.github.prottayray.guardian.spring.boot;
 
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
 import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.spring.internal.RefusalDispatcher;
 import io.github.prottayray.guardian.spring.internal.metrics.DecisionMetrics;
 import io.github.prottayray.guardian.spring.internal.metrics.StateMetrics;
 import io.github.prottayray.guardian.spring.internal.metrics.TimeMetrics;
@@ -31,10 +32,12 @@ class MetricsConfiguration {
     // No other bean needs it, so an application with lazy beans would never create it.
     @Bean
     @Lazy(false)
-    StateMetrics guardianStateMetrics(MeterRegistry registry, ConfigurationRefresher refresher, RunStores stores) {
+    StateMetrics guardianStateMetrics(
+            MeterRegistry registry, ConfigurationRefresher refresher, RunStores stores, RefusalDispatcher dispatcher) {
         StateMetrics metrics = new StateMetrics(registry);
         metrics.show(refresher);
         metrics.show(stores);
+        metrics.show(dispatcher);
         return metrics;
     }
 }

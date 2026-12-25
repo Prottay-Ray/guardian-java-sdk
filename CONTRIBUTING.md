@@ -24,7 +24,7 @@ These rules keep the code easy to read and to change. The build enforces most of
 | Package in `io.github.prottayray.guardian.spring` | Contains |
 |---|---|
 | itself | What applications use, such as `FlowContext` |
-| `internal` | The filter and its wrappers for requests and responses |
+| `internal` | The filter and its wrappers for requests and responses, and what tells the application about refused requests |
 | `internal.metrics` | The metrics. Only this package and `MetricsConfiguration` know Micrometer, because applications without it do not have it |
 | `internal.health` | The health, once for each version of Spring Boot, because the types have other names |
 | `internal.redis` | The connection to Redis. Only this package and `RedisFactory` know Lettuce, because applications without Redis do not have it |
