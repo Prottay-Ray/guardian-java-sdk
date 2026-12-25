@@ -264,6 +264,16 @@ CEL reports an error when a request lacks a value that the expression reads.
 | `lookupParams` | No run found |
 | `indexParams` | The run moves on without an index, and the error is reported |
 
+**One matcher that fails is enough, however the run is found.** Nobody knows then which stage the request is, although another stage matches. One version decides, and all of its matchers for this service have to work:
+
+| The run comes from | The version that decides |
+|---|---|
+| The cookie | The one of the run |
+| A lookup | The one of the run. The answer is the one for a missing run, unless the version for new runs has the same problem ([decision 30](#30-lookups)) |
+| Nowhere, or a new run starts | The one for new runs |
+
+A matcher that fails only in another version changes nothing. Otherwise a mistake that a new version corrects would block requests until the last run of the old version has ended. In `DISABLED`, the flow is left out for such a request, and its run stays where it is.
+
 A matcher cannot block unrelated requests as long as it also tests the method or path: CEL evaluates `false && <error>` to `false`, in either order. A matcher that reads only the body can block them.
 
 The server warns about such a matcher.
@@ -800,7 +810,7 @@ An application must therefore only put values there that it created or received 
 
 A user who starts a flow again leaves the replaced run in Redis until it expires. So a value has to be new for every run, such as the ID of a payment attempt. A booking ID is not.
 
-**Somebody who guesses learns nothing.** These all get the same answer, 409 with `FLOW_RUN_NOT_FOUND`: no run, more than one run, a run in which another stage is next, one that is too early or too late, a failed request check, and a run that another request has locked. Only the log knows the difference. Each of them asks Redis the same number of times, so the time of the answer does not show it either, apart from the fraction of a millisecond in which Guardian checks the run. Redis has an HMAC of each value, so whoever can read Redis cannot try out values.
+**Somebody who guesses learns nothing.** These all get the same answer, 409 with `FLOW_RUN_NOT_FOUND`: no run, more than one run, a run in which another stage is next, one that is too early or too late, a failed request check, a request matcher that fails only in the version of the run, and a run that another request has locked. Only the log knows the difference. Each of them asks Redis the same number of times, so the time of the answer does not show it either, apart from the fraction of a millisecond in which Guardian checks the run. Redis has an HMAC of each value, so whoever can read Redis cannot try out values.
 
 **Somebody who guesses reaches nothing, as long as the application does its part.** When the value is right and it is the turn of the stage, Guardian has to let the request through, because it cannot know who sent it. So:
 

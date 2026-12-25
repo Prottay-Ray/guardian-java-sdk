@@ -30,3 +30,7 @@ The first release will be 1.0.0.
 ### Changed
 
 - The group is `io.github.prottay-ray` instead of `io.github.prottayray`, because Maven Central gives this name to the owner. Change it in your dependencies. The names of the modules and of the Java packages stay the same
+
+### Fixed
+
+- A request that finds its run with a lookup is blocked when the request matcher of another stage fails, for example because the body cannot be read. This was already so with a cookie, and when a run starts

@@ -1485,6 +1485,28 @@
       ]
     },
     {
+      "name": "one matcher that fails blocks the request, also when a lookup would find the run of another stage",
+      "flow": {
+        "stages": [
+          {"stageKey": "pay", "requestMatcher": "request.method == 'POST' && request.path == '/pay'", "resolutionPolicy": "INITIALIZE", "indexParams": "{'payment': [context.id]}", "storagePolicy": "SERVER"},
+          {"stageKey": "webhook", "requestMatcher": "request.method == 'POST' && request.path == '/webhook'", "resolutionPolicy": "IDENTIFIER_ONLY", "lookupParams": "{'payment': [request.query.id]}"},
+          {"stageKey": "refund", "requestMatcher": "request.method == 'POST' && request.path == '/webhook' && request.body.type == 'refund'", "resolutionPolicy": "IDENTIFIER_ONLY", "lookupParams": "{'payment': [request.query.id]}"}
+        ],
+        "connectors": [
+          {"from": "pay", "to": "webhook"},
+          {"from": "pay", "to": "refund"}
+        ]
+      },
+      "steps": [
+        {"request": {"method": "POST", "target": "/pay"}, "stores": {"id": "p1"}, "expected": {"outcome": "DONE", "stageKey": "pay"}},
+        {"sendsCookie": false, "request": {"method": "POST", "target": "/webhook?id=p1", "headers": [{"name": "Content-Type", "value": "application/json"}], "body": "{\"type\": "}, "expected": {"outcome": "BLOCKED", "blockedReason": "FLOW_VIOLATION", "rule": "MATCHER", "runAfter": {"stageKey": "pay", "stageCount": 1, "storagePolicy": "SERVER", "expiresAfterMs": 1800000, "context": {"id": "p1"}}}},
+        {"sendsCookie": false, "request": {"method": "POST", "target": "/webhook?id=p1", "headers": [{"name": "Content-Type", "value": "application/json"}], "body": "{}"}, "expected": {"outcome": "BLOCKED", "blockedReason": "FLOW_VIOLATION", "rule": "MATCHER", "runAfter": {"stageKey": "pay", "stageCount": 1, "storagePolicy": "SERVER", "expiresAfterMs": 1800000, "context": {"id": "p1"}}}},
+        {"sendsCookie": false, "request": {"method": "POST", "target": "/webhook?id=p2", "headers": [{"name": "Content-Type", "value": "application/json"}], "body": "{}"}, "expected": {"outcome": "BLOCKED", "blockedReason": "FLOW_VIOLATION", "rule": "MATCHER", "runAfter": {"stageKey": "pay", "stageCount": 1, "storagePolicy": "SERVER", "expiresAfterMs": 1800000, "context": {"id": "p1"}}}},
+        {"request": {"method": "POST", "target": "/webhook?id=p1", "headers": [{"name": "Content-Type", "value": "application/json"}], "body": "{}"}, "expected": {"outcome": "BLOCKED", "blockedReason": "FLOW_VIOLATION", "rule": "MATCHER", "runAfter": {"stageKey": "pay", "stageCount": 1, "storagePolicy": "SERVER", "expiresAfterMs": 1800000, "context": {"id": "p1"}}}},
+        {"sendsCookie": false, "request": {"method": "POST", "target": "/webhook?id=p1", "headers": [{"name": "Content-Type", "value": "application/json"}], "body": "{\"type\": \"payment\"}"}, "expected": {"outcome": "DONE", "stageKey": "webhook", "runAfter": null}}
+      ]
+    },
+    {
       "name": "a missing value makes a lookup find nothing, also for its other groups",
       "flow": {
         "stages": [

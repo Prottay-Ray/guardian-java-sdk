@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -49,12 +50,15 @@ class LookupTest {
         instance = world.newInstance();
     }
 
-    private GuardedRequest send(String stage, Map<String, String> cookies, Map<String, ?> body) {
+    private Optional<GuardedRequest> check(String stage, Map<String, String> cookies, Map<String, ?> body) {
         return instance.check(new IncomingRequest(
-                        Map.of("method", "POST", "path", "/" + stage, "body", body),
-                        new RequestCookies(Map.copyOf(cookies), 0),
-                        Caller.notAsked()))
-                .orElseThrow();
+                Map.of("method", "POST", "path", "/" + stage, "body", body),
+                new RequestCookies(Map.copyOf(cookies), 0),
+                Caller.notAsked()));
+    }
+
+    private GuardedRequest send(String stage, Map<String, String> cookies, Map<String, ?> body) {
+        return check(stage, cookies, body).orElseThrow();
     }
 
     private GuardedRequest webhook(Object id) {
@@ -351,6 +355,68 @@ class LookupTest {
         assertThat(unknown.blockedWith()).isEmpty();
         assertThat(unknown.canMoveRuns()).isFalse();
         assertThat(webhook("p-1").complete(200, Map.of())).isEmpty();
+    }
+
+    /** The stage "webhook" by its path alone, and "refund" on the same path only with a certain body. */
+    private static FlowBuilder paymentsWithRefund() {
+        return flow(1).stage("pay", "storagePolicy", "SERVER", "indexParams", PAYMENT)
+                .stage("webhook", "resolutionPolicy", "IDENTIFIER_ONLY", "lookupParams", WANTED)
+                .separateStage(
+                        "refund", "requestMatcher", "request.path == '/webhook' && request.body.type == 'refund'")
+                .connect(1, 3);
+    }
+
+    @Test
+    void whenAnotherMatcherFails_thenRequestIsBlockedWithAndWithoutRun() {
+        use(paymentsWithRefund());
+        Map<String, String> browser = pay("p-1");
+
+        // The body has no type, so nobody knows whether the request is a refund.
+        assertThat(webhook("p-1").blockedWith()).contains(Verdict.VIOLATION);
+        assertThat(webhook("p-2").blockedWith()).contains(Verdict.VIOLATION);
+        assertThat(send("webhook", browser, Map.of("id", "p-1")).blockedWith()).contains(Verdict.VIOLATION);
+
+        assertThat(send("webhook", NOBODY, Map.of("id", "p-1", "type", "payment"))
+                        .blockedWith())
+                .as("the run stayed, and nobody has its lock")
+                .isEmpty();
+    }
+
+    @Test
+    void whenMatcherFailsOnlyInTheVersionOfTheRun_thenItLooksLikeNoRun() {
+        use(paymentsWithRefund());
+        pay("p-1");
+        world.publish(
+                paymentsWithRefund().version(1, 2), payments("IDENTIFIER_ONLY").version(2, 2));
+        pay("p-2");
+
+        assertThat(callsFor(Map.of("id", "p-1"), Verdict.LOOKUP_REFUSED))
+                .isEqualTo(callsFor(Map.of("id", "unknown"), Verdict.RUN_NOT_FOUND));
+
+        assertThat(webhook("p-2").blockedWith())
+                .as("an older version does not matter to a newer run")
+                .isEmpty();
+        assertThat(send("webhook", NOBODY, Map.of("id", "p-1", "type", "payment"))
+                        .blockedWith())
+                .as("the lock ended")
+                .isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MONITOR", "DISABLED"})
+    void whenAnotherMatcherFailsAndFlowIsNotEnforced_thenRequestPassesAndTheRunStays(String mode) {
+        use(paymentsWithRefund().mode(mode));
+        Map<String, String> browser = pay("p-1");
+
+        Optional<GuardedRequest> lookedUp = check("webhook", NOBODY, Map.of("id", "p-1"));
+        Optional<GuardedRequest> withCookie = check("webhook", browser, Map.of("id", "p-1"));
+
+        assertThat(lookedUp.flatMap(GuardedRequest::blockedWith)).isEmpty();
+        assertThat(lookedUp.filter(GuardedRequest::canMoveRuns)).isEmpty();
+        assertThat(withCookie.filter(GuardedRequest::canMoveRuns)).isEmpty();
+        assertThat(send("webhook", NOBODY, Map.of("id", "p-1", "type", "payment"))
+                        .canMoveRuns())
+                .isTrue();
     }
 
     @Test

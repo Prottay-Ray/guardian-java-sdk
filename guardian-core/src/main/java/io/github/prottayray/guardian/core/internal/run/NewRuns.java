@@ -66,10 +66,10 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
     static Optional<FlowResult> matcherFailed(Flow flow, ExpressionException error) {
         return flow.enforcementMode() == EnforcementMode.DISABLED
                 ? Optional.empty()
-                : Optional.of(FlowResult.withoutRun(
-                        flow,
-                        StageCheck.verdictFor(error),
-                        new Problem(Rule.MATCHER, "a request matcher failed. " + error.getMessage()),
-                        null));
+                : Optional.of(FlowResult.withoutRun(flow, StageCheck.verdictFor(error), matcherProblem(error), null));
+    }
+
+    static Problem matcherProblem(ExpressionException error) {
+        return new Problem(Rule.MATCHER, "a request matcher failed. " + error.getMessage());
     }
 }

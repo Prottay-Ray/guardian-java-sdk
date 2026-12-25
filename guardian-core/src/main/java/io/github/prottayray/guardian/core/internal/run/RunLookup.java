@@ -63,7 +63,17 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
             lock.release();
             throw notFound("the run that its lookup found does not have the value any more");
         }
-        StageCandidates candidates = runCheck.candidates(answered.get(0).version(), run, lock, true);
+        FlowVersion version = answered.get(0).version();
+        ExpressionException error = matcher.find(version).error();
+        if (error != null) {
+            // As with a cookie, the version of the run decides. Another stage may be meant, so no stage is certain.
+            lock.release();
+            return runCheck.newRuns()
+                    .start(flow)
+                    .or(() -> Optional.of(
+                            FlowResult.withoutRun(flow, Verdict.LOOKUP_REFUSED, NewRuns.matcherProblem(error), null)));
+        }
+        StageCandidates candidates = runCheck.candidates(version, run, lock, true);
         List<Stage> stages = answered.stream().map(Question::stage).toList();
         Optional<FlowResult> result = runCheck.checkLocked(flow, candidates, stages, lock);
         return result.isEmpty() ? result : Optional.of(locks.lock(result.get().withoutHints()));
