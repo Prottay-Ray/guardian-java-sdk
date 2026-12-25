@@ -13,6 +13,14 @@ updates:
       - dependency-name: "dev.cel:*"
       # Stays old on purpose, to prove that an application can use its own version.
       - dependency-name: "com.google.protobuf:protobuf-java"
+      # The lowest version without known vulnerabilities, so that applications keep their own.
+      - dependency-name: "com.fasterxml.jackson.core:*"
+      # Raised by us because of vulnerabilities. OSV-Scanner says when they have to change again.
+      - dependency-name: "com.google.guava:guava"
+      - dependency-name: "org.apache.commons:commons-lang3"
+      - dependency-name: "org.apache.logging.log4j:log4j-api"
+      - dependency-name: "org.apache.tomcat.embed:*"
+      - dependency-name: "org.codehaus.plexus:plexus-utils"
       # One key in the catalog for each supported major version.
       - dependency-name: "org.springframework.boot:*"
         update-types: [version-update:semver-major]

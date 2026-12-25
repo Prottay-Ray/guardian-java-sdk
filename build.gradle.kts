@@ -80,11 +80,12 @@ subprojects {
         (options as StandardJavadocDocletOptions).addBooleanOption("Xdoclint:all,-missing", true)
     }
 
+    val toolchains = extensions.getByType<JavaToolchainService>()
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
         // CI also runs the tests with a newer Java than the one that compiles the code.
         providers.gradleProperty("testJavaVersion").orNull?.let { version ->
-            javaLauncher = the<JavaToolchainService>().launcherFor { languageVersion = JavaLanguageVersion.of(version) }
+            javaLauncher = toolchains.launcherFor { languageVersion = JavaLanguageVersion.of(version) }
         }
         testLogging {
             events("failed")
