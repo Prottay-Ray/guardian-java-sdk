@@ -1,0 +1,41 @@
+# Known vulnerabilities that the scan ignores, each with the reason and an end.
+
+[[PackageOverrides]]
+name = "org.springframework.boot:spring-boot-actuator-autoconfigure"
+version = "3.5.16"
+ecosystem = "Maven"
+vulnerability.ignore = true
+effectiveUntil = 2027-06-30
+reason = "No free update exists. Only the tests with Spring Boot 3.5 use it, and it is not part of what we publish."
+
+[[PackageOverrides]]
+name = "org.springframework.boot:spring-boot-autoconfigure"
+version = "3.5.16"
+ecosystem = "Maven"
+vulnerability.ignore = true
+effectiveUntil = 2027-06-30
+reason = "No free update exists. Only the tests with Spring Boot 3.5 use it, and it is not part of what we publish."
+
+[[PackageOverrides]]
+name = "org.springframework:spring-beans"
+version = "6.2.19"
+ecosystem = "Maven"
+vulnerability.ignore = true
+effectiveUntil = 2027-06-30
+reason = "No free update exists. Only the tests with Spring Boot 3.5 use it, and it is not part of what we publish."
+
+[[PackageOverrides]]
+name = "org.springframework:spring-web"
+version = "6.2.19"
+ecosystem = "Maven"
+vulnerability.ignore = true
+effectiveUntil = 2027-06-30
+reason = "No free update exists. Only the tests with Spring Boot 3.5 use it, and it is not part of what we publish."
+
+[[PackageOverrides]]
+name = "org.springframework:spring-webmvc"
+version = "6.2.19"
+ecosystem = "Maven"
+vulnerability.ignore = true
+effectiveUntil = 2027-06-30
+reason = "No free update exists. Only the tests with Spring Boot 3.5 use it, and it is not part of what we publish."

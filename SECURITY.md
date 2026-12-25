@@ -1,0 +1,24 @@
+# Security
+
+## Reporting a vulnerability
+
+Please report vulnerabilities privately, not in a public issue. Open the **Security** tab of this repository on GitHub and choose **Report a vulnerability**.
+
+Describe what an attacker can do, the version, and the steps to reproduce it. Leave out real secrets and personal data.
+
+We aim to answer within 5 working days. When the report is confirmed, we agree with you on a date to publish the fix and the advisory, and name you in it if you like.
+
+## Supported versions
+
+| Version | Security fixes |
+|---|---|
+| Newest minor version of the newest major version | Yes |
+| Everything older | No, please update |
+
+The SDK has not been released yet. Until 1.0.0, only the newest commit on `main` gets fixes.
+
+## What to know when using the SDK
+
+- **Libraries inside the jar:** `guardian-core` contains CEL and the libraries it needs, under other package names. Scanners may not see them. `META-INF/THIRD-PARTY-NOTICES.txt` lists them, we check them every week, and a vulnerability in one of them is handled like one in Guardian itself.
+- **Spring Boot 3.5** no longer gets free updates, and has known vulnerabilities that are only fixed in Spring Boot 4 or with commercial support. The SDK works with 3.5 and does not bring it along, but we recommend Spring Boot 4.
+- **Use HTTPS** for `guardian.server-url`. Requests are signed, but answers are not, so without encryption someone in the network could change the flows.
