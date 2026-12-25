@@ -40,7 +40,8 @@ These are the choices that the specification leaves open, and those that the ser
 | [26](#26-encryption-of-the-cookie) | How is the cookie encrypted? | JWE with `dir` and `A256CBC-HS512` | Step 3 | Agreed |
 | [27](#27-old-cookies) | What if somebody sends an old cookie again? | A visit number lets a run enter Redis only once from each cookie phase | Step 4 | Agreed |
 | [28](#28-failures-and-load) | What if Redis is slow, or an expression expensive? | Short limits, a pause after failures, and a limit for the work of an expression | Steps 2 to 4 | Changed |
-| [29](#29-coming-back-from-another-site) | A payment page sends the user back with a `POST`? | Find the run with a lookup, or redirect to a `GET` | Step 3 | Agreed |
+| [29](#29-coming-back-from-another-site) | A payment page sends the user back with a `POST`? | Find the run with a lookup, or redirect to a `GET` | Step 3 | Changed |
+| [30](#30-lookups) | A request has no cookie. How does it find its run, and what can somebody do who guesses? | By values that the application put into the context. A guess looks like no run, and never gets a cookie | Step 5 | Agreed |
 
 ## Configuration
 
@@ -697,16 +698,62 @@ A payment page often sends the user back with a `POST` from its own site. Browse
 
 | Run before the stage | Way |
 |---|---|
-| `SERVER`, recommended for payments | The stage uses `IDENTIFIER_ONLY` or `COOKIE_OR_IDENTIFIER`, and finds the run through the payment ID in the form. The response can set a new cookie, because the browser accepts it here |
+| `SERVER`, recommended for payments | The stage uses `IDENTIFIER_ONLY` or `COOKIE_OR_IDENTIFIER`, and finds the run through the payment ID in the form. The browser still has its cookie, it only did not send it. The cookie refers to the run in Redis, so the next request of the user works |
 | `CLIENT` | The address for the `POST` is not a stage. It answers with 303 to a `GET` of the application, and this `GET` is the stage. Browsers send `Lax` cookies with it. If the values of the form are needed, the application checks them first and passes on only an ID |
 
-- In both cases the application has to check the signature of the payment provider. A lookup only says which run is meant, not who is calling.
+- In both cases the application has to check the signature of the payment provider. A lookup only says which run is meant, not who is calling ([decision 30](#30-lookups)).
 - **The hint:** when a stage misses its cookie, and the browser says with `Sec-Fetch-Site: cross-site` that a `POST` came from another site, the log names this reason and both ways.
 
 **Rejected:**
 
 - `SameSite=None`, also as an option for one flow. Any other site could then send requests with the cookie of the user.
 - A page from Guardian that sends the form again from the own site. It would answer in place of the application, breaks with a strict content security policy, and has to handle personal data.
+
+### 30. Lookups
+
+A webhook of a payment provider has no cookie. It says which payment it is about, and Guardian has to find the run of this payment. The stage before it says with `indexParams` by which values its run can be found, and the stage of the webhook says with `lookupParams` which values it looks for.
+
+Anybody can send a request with a guessed value. A lookup must not make this useful.
+
+**Who may bind a value to a run: only the application.** `indexParams` reads the context and nothing else. Only a handler puts values there, and they count only after its stage succeeded, for the run that the request had locked. No request can bind a value on its own.
+
+An application must therefore only put values there that it created or received from the provider. If it copies a payment ID from a request without checking it, somebody can bind the payment of another user to their own run.
+
+**Two runs with the same value: nobody gets either.** The request is treated as if there was no run, and the log says that there was more than one.
+
+| Rejected | Why |
+|---|---|
+| The first run keeps the value | Whoever is first can lock out the real one |
+| The last run takes the value | Whoever is last can take over the webhook of another user |
+
+A user who starts a flow again leaves the replaced run in Redis until it expires. So a value has to be new for every run, such as the ID of a payment attempt. A booking ID is not.
+
+**Somebody who guesses learns nothing.** These all get the same answer, 409 with `FLOW_RUN_NOT_FOUND`: no run, more than one run, a run in which another stage is next, one that is too early or too late, a failed request check, and a run that another request has locked. Only the log knows the difference. Each of them asks Redis the same number of times, so the time of the answer does not show it either, apart from the fraction of a millisecond in which Guardian checks the run. Redis has an HMAC of each value, so whoever can read Redis cannot try out values.
+
+**Somebody who guesses reaches nothing, as long as the application does its part.** When the value is right and it is the turn of the stage, Guardian has to let the request through, because it cannot know who sent it. So:
+
+- **Check the signature of the caller before Guardian,** in Spring Security or in a filter with an earlier order. Then a guess never gets as far as a lookup. If the handler checks it instead, nothing happens to the run, because an answer from 400 on does not count. But the different answer tells that the value exists.
+- Use values that nobody can guess, as the IDs of payment providers are.
+
+**A lookup never gives anybody a cookie.** A webhook would receive the run of the user. This also applies when a browser sends the request, because Guardian cannot tell a browser of the user from any other. The browser of the user does not need a new cookie: it refers to the run in Redis, and always means its current state. After the last stage the cookie refers to nothing, which is the same as no cookie.
+
+A stage with a lookup that stores the run with `CLIENT` contradicts this, because the run would have to go to whoever sent the request. A version with such a stage cannot be used, and the log says what to change. **Rejected:** keep the run in Redis all the same. Nobody could see in the console where the run really is.
+
+**A request that finds nothing writes nothing.** The search is a script that only reads. A lock is taken only on a run that was found, and ends with the answer when the request is refused.
+
+**The cookie comes first.** `COOKIE_OR_IDENTIFIER` uses a lookup only when the browser sent no cookie of the flow. A cookie that is expired or unreadable is not replaced by a lookup. `IDENTIFIER_ONLY` never uses the cookie.
+
+**How the index works**
+
+- The key is `guardian:{environment}:{audience}:index:{hash}`. The hash is an HMAC of the version, the name of the group and the values with their types. The entry is a sorted set of run IDs with their expiry.
+- It is written by the same script that saves the run, so the two never differ. The script also removes the values of the stage before.
+- The entry is only a hint. After the run is locked, Guardian calculates its values again and compares them. A run that moved on in between does not count as found.
+- The values are not stored with the run. They follow from its context and its version, and neither changes.
+- An expression returns up to 10 groups with at least one value each. An empty text is an error, because many runs could have it.
+- When a lookup fails in one stage, the other stages and versions still look. All of them have to find the same run.
+- When Redis is not available, the answer is 503, whatever the value is.
+
+**The documentation has to say:** a webhook can be faster than the response of the stage that binds the value. It finds nothing then and gets 409. Payment providers send it again.
 
 ## Changes needed on the server
 
@@ -716,12 +763,13 @@ A payment page often sends the user back with a `POST` from its own site. Browse
 | 6 | Reject `request.route`. Reject a path that is compared with a text ending in `/`, and a method compared with `HEAD` | Done |
 | 7 | Warn about a matcher that tests neither the method nor the path | Done |
 | 8 | Reject lookups, index parameters and uses of `context` when context propagation is off | Done |
-| 14, 27 | Warn about a stage that finds its run with a lookup and stores it with `CLIENT`: a webhook would receive the cookie, and the user loses the run | Requested |
+| 14, 27 | Warn about a stage that finds its run with a lookup and stores it with `CLIENT`: a webhook would receive the cookie, and the user loses the run | Done, [decision 30](#30-lookups) asks for more |
 | 24 | Reject a TTL above 24 hours on a stage with `CLIENT` | Done |
-| 27 | Warn when a `CLIENT` stage leads to several stages and at least one of them uses `SERVER`: an old cookie can take the other branch too | Requested |
+| 27 | Warn when a `CLIENT` stage leads to several stages and at least one of them uses `SERVER`: an old cookie can take the other branch too | Done |
 | 4 | Deliver settings and versions separately, and only versions that runs can still have | Done |
 | | Rename `contextStoragePolicy` to `storagePolicy` | Done |
 | 28 | Reject a pattern of `matches()` that is not a text in the expression itself, so that the console shows the problem and not only the log of the application | Done |
+| 30 | Reject a stage that finds its run with a lookup and stores it with `CLIENT`, instead of only warning about it. The SDK cannot use such a version | Requested |
 
 ### Publication times
 
