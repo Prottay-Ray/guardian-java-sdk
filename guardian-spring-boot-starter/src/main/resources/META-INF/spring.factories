@@ -1,0 +1,3 @@
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+io.github.prottayray.guardian.spring.boot.ConfigurationLoadFailureAnalyzer,\
+io.github.prottayray.guardian.spring.boot.InvalidPropertiesFailureAnalyzer

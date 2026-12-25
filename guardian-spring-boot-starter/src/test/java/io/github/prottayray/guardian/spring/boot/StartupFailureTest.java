@@ -1,0 +1,115 @@
+package io.github.prottayray.guardian.spring.boot;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+
+import io.github.prottayray.guardian.fixture.FakeGuardianServer;
+import java.io.IOException;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Configuration;
+
+/** What somebody reads in the log when the application does not start. */
+@ExtendWith(OutputCaptureExtension.class)
+class StartupFailureTest {
+
+    private static final String WRONG_SECRET = "BBECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+
+    @Test
+    void whenNothingIsConfigured_thenEveryMissingPropertyIsNamed(CapturedOutput output) {
+        startApplication();
+
+        assertThat(output)
+                .contains("- guardian.server-url is missing. Set it to the address of guardian-server")
+                .contains("- guardian.service-name is missing. Set it, or spring.application.name,")
+                .contains("- guardian.credential-id is missing.")
+                .contains("- guardian.credential-secret is missing.")
+                .contains("set guardian.enabled=false");
+    }
+
+    @Test
+    void whenValuesAreWrong_thenMessageSaysWhatIsAllowed(CapturedOutput output) {
+        startApplication(
+                "guardian.server-url=https://admin:my-password@guardian.example.com",
+                "spring.application.name=Booking Service",
+                "guardian.credential-id=42",
+                "guardian.credential-secret=my-wrong-secret",
+                "guardian.configuration.refresh-interval=5m",
+                "guardian.configuration.request-timeout=0s",
+                "guardian.configuration.startup-timeout=-1s");
+
+        assertThat(output)
+                .contains("- guardian.server-url is not valid.")
+                .contains("- spring.application.name, the default of guardian.service-name, has the value \"Booking")
+                .contains("- guardian.credential-secret is not a secret of Guardian.")
+                .contains("- guardian.configuration.refresh-interval must be between 1s and 30s")
+                .contains("- guardian.configuration.request-timeout must be longer than 0s")
+                .contains("- guardian.configuration.startup-timeout must not be negative")
+                .doesNotContain("my-password")
+                .doesNotContain("my-wrong-secret");
+    }
+
+    @Test
+    void whenSecretIsRejected_thenMessageNamesThePropertiesToCheck(CapturedOutput output) throws IOException {
+        try (FakeGuardianServer server = FakeGuardianServer.start()) {
+            startApplication(
+                    "guardian.server-url=" + server.url(),
+                    "guardian.service-name=" + FakeGuardianServer.SERVICE_NAME,
+                    "guardian.credential-id=" + FakeGuardianServer.CREDENTIAL_ID,
+                    "guardian.credential-secret=" + WRONG_SECRET);
+        }
+
+        assertThat(output)
+                .contains("APPLICATION FAILED TO START")
+                .contains("answered with status 401 SDK_AUTHENTICATION_FAILED")
+                .contains("Check guardian.service-name, guardian.credential-id and guardian.credential-secret")
+                .doesNotContain(WRONG_SECRET);
+    }
+
+    @Test
+    void whenServerIsDown_thenMessageNamesItsAddress(CapturedOutput output) {
+        startApplication(
+                "guardian.server-url=http://127.0.0.1:1",
+                "guardian.service-name=booking-service",
+                "guardian.credential-id=42",
+                "guardian.credential-secret=" + WRONG_SECRET,
+                "guardian.configuration.startup-timeout=0s");
+
+        assertThat(output)
+                .contains("The connection to http://127.0.0.1:1 failed: nothing accepts connections there")
+                .contains("Check that guardian-server is running, that guardian.server-url is its address")
+                .doesNotContain("guardian.server-url uses http")
+                .doesNotContain(WRONG_SECRET);
+    }
+
+    @Test
+    void whenServerUrlUsesHttp_thenLogSaysWhyThisIsRisky(CapturedOutput output) {
+        startApplication(
+                "guardian.server-url=http://guardian.invalid",
+                "guardian.service-name=booking-service",
+                "guardian.credential-id=42",
+                "guardian.credential-secret=" + WRONG_SECRET,
+                "guardian.configuration.startup-timeout=0s");
+
+        assertThat(output)
+                .contains("guardian.server-url uses http.")
+                .contains("The connection to http://guardian.invalid failed: the host name is unknown");
+    }
+
+    private static void startApplication(String... properties) {
+        String[] arguments = Stream.concat(Stream.of("server.port=0"), Stream.of(properties))
+                .map(property -> "--" + property)
+                .toArray(String[]::new);
+        assertThat(catchThrowable(() -> SpringApplication.run(Application.class, arguments)))
+                .isNotNull();
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    static class Application {}
+}

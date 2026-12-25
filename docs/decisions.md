@@ -47,6 +47,8 @@ Java 8 was considered for wider adoption and rejected. The SDK's main libraries 
 
 **How:** one starter supports Spring Boot 3.5, the last 3.x version, and 4.x. It is compiled against 3.5, and every build compiles and runs its tests with both.
 
+Spring Boot 3.5 gets no more free updates: 3.5.16 is the last release, and some of its vulnerabilities are only fixed in Spring Boot 4 or with commercial support. The SDK keeps supporting it, because many companies still use it and the starter does not bring it along. We recommend Spring Boot 4.
+
 These parts differ between 3.5.16 and 4.2.1:
 
 | Part | Spring Boot 3.5 | Spring Boot 4.2 |
@@ -80,7 +82,7 @@ Generated Protobuf code does not run on an older library. So CEL would break eve
 
 - **Cost:** the jar has about 8 MB.
 - The moved classes are not part of the public API, and a test keeps them out of it.
-- The descriptions of the bundled libraries stay in `META-INF/maven`, so that scanners still find them. Our own scan covers them through the lock files.
+- `META-INF/THIRD-PARTY-NOTICES.txt` lists the bundled libraries. Scanners that only read package names do not see them, so our own scan covers them through the lock files.
 
 **Why Jackson 2 and only its parser:**
 
@@ -183,7 +185,7 @@ The empty map for no body matters too: `has(request.body.id)` is `false` for an 
 
 **What stays with the application,** and has to be in the documentation: `"5"` and `5.7` are accepted by Spring for a `Long`, but an expression sees text and a double. This rejects too much and never too little. Applications that make paths or JSON names case-insensitive, or that give a field several JSON names, have to consider this in their expressions.
 
-`request.route` does not exist, because the filter runs before Spring selects the handler. The server rejects it. A matcher that compares the path with a text that ends in `/`, or the method with `HEAD`, can never match, so the server should reject this too.
+`request.route` does not exist, because the filter runs before Spring selects the handler. The server rejects it. A matcher that compares the path with a text that ends in `/`, or the method with `HEAD`, can never match, so the server rejects this too.
 
 ### 7. Expression errors
 
@@ -403,9 +405,9 @@ A staging cookie must not work in production, and two teams that share a staging
 | From | Change | State |
 |---|---|---|
 | 5 | Deliver when a published version takes effect, see below | Requested |
-| 6 | Reject `request.route`. Reject a path that is compared with a text ending in `/`, and a method compared with `HEAD` | First part agreed, second part requested |
-| 7 | Warn about a matcher that tests neither the method nor the path | Agreed |
-| 8 | Reject lookups, index parameters and uses of `context` when context propagation is off | Agreed |
+| 6 | Reject `request.route`. Reject a path that is compared with a text ending in `/`, and a method compared with `HEAD` | Done |
+| 7 | Warn about a matcher that tests neither the method nor the path | Done |
+| 8 | Reject lookups, index parameters and uses of `context` when context propagation is off | Done |
 
 ### Publication times
 
