@@ -2,8 +2,8 @@
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
 # To regenerate this file, run: ./gradlew :guardian-core:dependencies --write-locks
-ch.qos.logback:logback-classic:1.5.38=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
-ch.qos.logback:logback-core:1.5.38=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+ch.qos.logback:logback-classic:1.6.10=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+ch.qos.logback:logback-core:1.6.10=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.fasterxml.jackson.core:jackson-core:2.18.13=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testFixturesCompileClasspath,testFixturesPmdAuxClasspath,testFixturesRuntimeClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.fasterxml.jackson:jackson-bom:2.18.13=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testFixturesCompileClasspath,testFixturesPmdAuxClasspath,testFixturesRuntimeClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.github.oowekyala.ooxml:nice-xml-messages:3.1=pmd

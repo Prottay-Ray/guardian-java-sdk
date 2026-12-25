@@ -13,8 +13,9 @@ updates:
       - dependency-name: "dev.cel:*"
       # Stays old on purpose, to prove that an application can use its own version.
       - dependency-name: "com.google.protobuf:protobuf-java"
-      # The lowest version without known vulnerabilities, so that applications keep their own.
+      # The lowest versions without known vulnerabilities, so that applications keep their own.
       - dependency-name: "com.fasterxml.jackson.core:*"
+      - dependency-name: "org.slf4j:slf4j-api"
       # Raised by us because of vulnerabilities. OSV-Scanner says when they have to change again.
       - dependency-name: "com.google.guava:guava"
       - dependency-name: "org.apache.commons:commons-lang3"
