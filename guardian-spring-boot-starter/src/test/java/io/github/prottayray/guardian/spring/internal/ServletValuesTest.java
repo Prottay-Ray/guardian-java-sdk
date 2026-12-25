@@ -3,6 +3,7 @@ package io.github.prottayray.guardian.spring.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.prottayray.guardian.core.internal.expression.UnreadableValueException;
+import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.spring.Browser;
 import io.github.prottayray.guardian.spring.TestApplication;
 import jakarta.servlet.Filter;
@@ -67,7 +68,10 @@ class ServletValuesTest {
         GuardedServletRequest request =
                 new GuardedServletRequest(new MockHttpServletRequest("POST", "/pay/a%2Fb/c"), LIMIT);
 
-        assertThat(ServletValues.of(request, "guardian-").values().get("path")).isEqualTo("/pay/a%2Fb/c");
+        assertThat(ServletValues.of(request, "guardian-", Caller.notAsked())
+                        .values()
+                        .get("path"))
+                .isEqualTo("/pay/a%2Fb/c");
     }
 
     @ParameterizedTest
@@ -176,7 +180,8 @@ class ServletValuesTest {
                 SEEN.clear();
                 Map<String, ?> values = ServletValues.of(
                                 new GuardedServletRequest((jakarta.servlet.http.HttpServletRequest) request, LIMIT),
-                                "guardian-")
+                                "guardian-",
+                                Caller.notAsked())
                         .values();
                 for (String name : List.of("method", "path", "headers", "query", "body")) {
                     try {

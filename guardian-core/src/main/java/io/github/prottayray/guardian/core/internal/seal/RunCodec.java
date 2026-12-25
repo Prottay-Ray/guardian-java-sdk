@@ -6,6 +6,7 @@ import io.github.prottayray.guardian.core.internal.json.JsonType;
 import io.github.prottayray.guardian.core.internal.json.JsonWriter;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.run.FoundRun;
+import io.github.prottayray.guardian.core.internal.run.Owner;
 import io.github.prottayray.guardian.core.internal.run.Run;
 import io.github.prottayray.guardian.core.internal.run.RunReference;
 import java.time.Instant;
@@ -36,6 +37,9 @@ final class RunCodec {
         json.put(Field.EXPIRES_AT, run.expiresAt().toEpochMilli());
         if (run.cookieStayEndsAt() != null) {
             json.put(Field.COOKIE_STAY_ENDS_AT, run.cookieStayEndsAt().toEpochMilli());
+        }
+        if (run.owner() != null) {
+            json.put(Field.OWNER, run.owner().fingerprint());
         }
         if (!run.context().isEmpty()) {
             json.put(Field.CONTEXT, run.context());
@@ -93,6 +97,7 @@ final class RunCodec {
                 json.optional(Field.COOKIE_STAY_ENDS_AT, JsonType.NUMBER)
                         .map(Instant::ofEpochMilli)
                         .orElse(null),
+                json.optional(Field.OWNER, JsonType.TEXT).map(Owner::new).orElse(null),
                 json.optional(Field.CONTEXT, JsonType.OBJECT)
                         .map(JsonObject::values)
                         .orElse(Map.of()));
@@ -127,6 +132,7 @@ final class RunCodec {
         private static final String LAST_TRANSITION_AT = "t";
         private static final String EXPIRES_AT = "x";
         private static final String COOKIE_STAY_ENDS_AT = "z";
+        private static final String OWNER = "o";
         private static final String CONTEXT = "c";
     }
 }

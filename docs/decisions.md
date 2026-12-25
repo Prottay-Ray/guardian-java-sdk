@@ -34,7 +34,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [20](#20-context-too-large) | The context does not fit in the cookie? | `put` fails at once. Context never moves to Redis on its own | Step 3 | Changed |
 | [21](#21-shared-keys) | Where do the cookie and index keys come from? | One configured key for each key ID. All others are derived from it | Step 3 | Changed |
 | [22](#22-types-in-lookups) | Is `12345` the same as `"12345"` in a lookup? | No | Step 5 | Accepted |
-| [23](#23-who-a-run-belongs-to) | Is a run tied to a signed-in user? | Optional. One property with Spring Security | Step 7 | Changed |
+| [23](#23-who-a-run-belongs-to) | Is a run tied to a signed-in user? | Optional. One property with Spring Security, or a bean. For everybody else, there is no run | Step 7 | Changed |
 | [24](#24-stage-ttl) | Is the stage TTL required? | Yes, except on the last stages. A run is in a cookie for 24 hours at most | Step 2 | Changed |
 | [25](#25-environments-and-audiences) | How are environments and audiences kept apart? | Separate keys and Redis data | Step 3 | Accepted |
 | [26](#26-encryption-of-the-cookie) | How is the cookie encrypted? | JWE with `dir` and `A256CBC-HS512` | Step 3 | Agreed |
@@ -521,18 +521,52 @@ One missing value makes the whole expression an error, also for its other groups
 
 ### 23. Who a run belongs to
 
-A run ID in an encrypted cookie does not prove who the user is, and an index match is not authentication.
+A run ID in an encrypted cookie does not prove who the user is, and an index match is not authentication. So a stolen cookie of one user works for another.
 
 **Agreed:** this is optional. Without it, runs belong to nobody.
 
 - With Spring Security, `guardian.run.owner=authenticated-user` uses the name of the signed-in user. No code is needed.
-- For everything else, an application provides a `SubjectProvider` bean.
+- For everything else, an application provides a `RunOwnerProvider` bean. The bean alone switches it on.
 
-The rules are the same for both:
+The rules are the same for both, and for both storages:
 
-- A run takes the first subject it sees, so a user can sign in halfway. With `CLIENT`, a cookie from before that still belongs to nobody. A flow that needs an owner should start after signing in.
-- After that, a request with another subject does not find the run.
-- A request without a subject is rejected when it comes with a cookie, and accepted when it comes through a lookup, because webhooks have no user.
+| The run belongs to | The request comes from | With the cookie | Through a lookup |
+|---|---|---|---|
+| Nobody | Nobody | Allowed, stays with nobody | Allowed, stays with nobody |
+| Nobody | A | Allowed, belongs to A when the stage is done | Allowed, stays with nobody |
+| A | A | Allowed | Allowed |
+| A | B | No run | No run |
+| A | Nobody | No run | Allowed |
+
+- **A run takes the first user whose stage is done,** so a user can sign in halfway. With `CLIENT`, a cookie from before that still belongs to nobody. A flow that needs an owner should start after signing in.
+- **A lookup never gives a run to anybody,** because an index match is not authentication. Otherwise somebody who guesses a value could take the run away from its user.
+- **A webhook has no user,** so a lookup without one is allowed. A signed-in user who finds the run of somebody else gets the same as for no run. Lookups exist for systems without a user. A user who has the value of another one either guessed it or received it from them, and neither makes it their run. A webhook that signs in as a technical user counts as another user, so its application needs a `RunOwnerProvider` that returns nobody for it.
+- **"No run" is the whole answer.** The client gets `FLOW_RUN_NOT_FOUND`, also while a request of the owner is being handled. When the request is the first stage, it starts a new run. Metrics, listeners and the log have the reason `OWNER`, and never the name.
+- **It holds in every mode.** The owner decides which run a request belongs to, not whether a stage may follow. So in `MONITOR` and `DISABLED` too, a request of B does not see the context of A and does not move the run. It is never blocked.
+- **Two users at the same moment:** a run in Redis is locked while its stage is handled, and it is saved with its owner under this lock. The second request is refused as busy, and afterwards it finds a run that belongs to somebody else. With `CLIENT` both have a copy of the cookie, and each copy gets its own owner.
+- **Signing out** makes the run unreachable until the same user signs in again.
+- When the application cannot say who sent a request, because its provider fails, the flow cannot be checked. That is `UNAVAILABLE`, and not "nobody".
+
+**How it is stored:** the first 16 bytes of the SHA-256 of the name, inside the encrypted run. The name itself would need more room in the cookie when it is long. It is compared in constant time. A run without an owner looks exactly as before, so the feature costs nothing when it is off.
+
+**What is accepted:** the owner of a run in Redis is only known after it was locked and decrypted. Somebody with a stolen cookie can therefore make the real user see `FLOW_RUN_BUSY` for a moment, as before.
+
+**Turning it on and off, and instances with both settings:**
+
+| Situation | What happens |
+|---|---|
+| Turned on | Runs from before belong to nobody. Each takes the first user whose stage is done |
+| Turned off | Runs keep their owner, but nobody compares it. When it is turned on again, they are protected again |
+| Both at the same time, such as during a deployment, or when one service of a flow forgot the setting | Instances without the setting keep the owner of a run unchanged and let everybody use it. The log of each warns once for each flow |
+
+Refusing runs with an owner where it is off was rejected: every deployment that turns it on would throw users out of their flows. An SDK from before this decision ignores the owner and drops it when it saves the run. So update all services first, and turn it on afterwards.
+
+**After Spring Security:** Guardian can only see a user whom Spring Security has found before. With `authenticated-user`, the application does not start when the filter of Spring Security is missing, switched off, or not before the one of Guardian. Otherwise everybody would be nobody. The owner is read once, before the handler. When an asynchronous request comes back, it is not read again.
+
+**Rejected:**
+
+- The session ID as the owner. It changes when a user signs in.
+- Reading the owner after the handler, so that a login request itself could be the stage that gives the run to a user. Handlers that change the user for other reasons would then give runs away.
 
 ### 24. Stage TTL
 

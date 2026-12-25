@@ -105,7 +105,7 @@ public interface RunStores extends AutoCloseable {
         }
 
         @Override
-        public RunLock open(long flowId, RunReference reference) throws RunLockException {
+        public RunLock open(long flowId, RunReference reference, Permission permission) throws RunLockException {
             throw notConfigured();
         }
 

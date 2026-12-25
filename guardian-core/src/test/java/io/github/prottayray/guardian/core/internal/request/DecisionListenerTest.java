@@ -19,6 +19,7 @@ import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.redis.RedisState;
 import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.Rule;
 import io.github.prottayray.guardian.core.internal.run.RunStore;
@@ -279,7 +280,8 @@ class DecisionListenerTest {
     private GuardedRequest send(String stage) {
         return guard.check(new IncomingRequest(
                         Map.of("method", "POST", "path", "/" + stage, "body", Map.of()),
-                        new RequestCookies(Map.copyOf(browser), 0)))
+                        new RequestCookies(Map.copyOf(browser), 0),
+                        Caller.notAsked()))
                 .orElseThrow();
     }
 

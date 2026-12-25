@@ -12,6 +12,7 @@ public final class RefusalReasons {
 
     private static final Map<Rule, RefusalReason> BY_RULE = Map.of(
             Rule.RUN, RefusalReason.NO_RUN,
+            Rule.OWNER, RefusalReason.OWNER,
             Rule.ORDER, RefusalReason.ORDER,
             Rule.REPETITION, RefusalReason.REPETITION,
             Rule.TOO_EARLY, RefusalReason.TOO_EARLY,

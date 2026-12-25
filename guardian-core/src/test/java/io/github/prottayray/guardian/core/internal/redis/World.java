@@ -15,6 +15,7 @@ import io.github.prottayray.guardian.core.internal.request.FlowGuard;
 import io.github.prottayray.guardian.core.internal.request.GuardedRequest;
 import io.github.prottayray.guardian.core.internal.request.IncomingRequest;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
+import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.RunStore;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.InMemoryRedis;
@@ -34,12 +35,12 @@ import java.util.Optional;
 final class World {
 
     private static final long START = Instant.parse("2026-12-25T12:00:00Z").toEpochMilli();
-    private static final LimitedLog LOG = new LimitedLog();
     private static final KeyRing KEYS = TestKeys.ring("k1");
 
     final InMemoryRedis redis = new InMemoryRedis(this::milliseconds);
     final TestConfiguration configuration;
-    private final LockRenewal renewal = new LockRenewal(LOG);
+    private final LimitedLog log = new LimitedLog();
+    private final LockRenewal renewal = new LockRenewal(log);
     private long passed;
 
     World(FlowBuilder... flows) {
@@ -107,15 +108,16 @@ final class World {
                 configuration,
                 new StorageSettings(KEYS, new CookieSettings(null, true, 4_096, 7_168), stores, 16_384),
                 new InstanceClock(clock),
-                new DecisionLog(LOG),
-                LOG);
+                new DecisionLog(log),
+                log);
     }
 
     /** Sends a request with these cookies. */
     static Optional<GuardedRequest> send(FlowGuard instance, Map<String, String> cookies, String stage) {
         return instance.check(new IncomingRequest(
                 Map.of("method", "POST", "path", "/" + stage, "body", Map.of()),
-                new RequestCookies(Map.copyOf(cookies), 0)));
+                new RequestCookies(Map.copyOf(cookies), 0),
+                Caller.notAsked()));
     }
 
     /** The cookies after a successful response. */

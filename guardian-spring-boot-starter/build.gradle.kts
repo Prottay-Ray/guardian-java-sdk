@@ -29,6 +29,8 @@ dependencies {
     compileOnly("jakarta.servlet:jakarta.servlet-api")
     // Only applications that keep runs in Redis need it.
     compileOnly("io.lettuce:lettuce-core")
+    // Only applications whose runs belong to the signed-in user need it.
+    compileOnly("org.springframework.security:spring-security-core")
     compileOnly(libs.jspecify)
     annotationProcessor(boot3)
     annotationProcessor("org.springframework.boot:spring-boot-autoconfigure-processor")
@@ -37,6 +39,7 @@ dependencies {
     testImplementation(boot3)
     testImplementation(testFixtures(project(":guardian-core")))
     testImplementation("org.springframework.boot:spring-boot-starter-actuator")
+    testImplementation("org.springframework.boot:spring-boot-starter-security")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-web")
     testImplementation("io.lettuce:lettuce-core")
@@ -64,6 +67,7 @@ dependencies {
     "boot4TestImplementation"(project(":guardian-core"))
     "boot4TestImplementation"(testFixtures(project(":guardian-core")))
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-actuator")
+    "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-security")
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-test")
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-webmvc")
     "boot4TestImplementation"("io.lettuce:lettuce-core")

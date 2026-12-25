@@ -4,6 +4,11 @@ package io.github.prottayray.guardian.spring;
 public enum RefusalReason {
     /** The request belongs to no run: the user has not started the flow, or the run has expired. */
     NO_RUN,
+    /**
+     * The run belongs to another user, or to a user while nobody is signed in. The client receives the same as for
+     * {@link #NO_RUN}, so it does not learn that the run exists.
+     */
+    OWNER,
     /** The stage cannot follow the one before it. */
     ORDER,
     /** The stage was done too often, or the one before it not often enough. */

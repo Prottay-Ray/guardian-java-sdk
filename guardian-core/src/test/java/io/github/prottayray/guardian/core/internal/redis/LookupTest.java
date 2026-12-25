@@ -7,6 +7,7 @@ import io.github.prottayray.guardian.core.internal.cookie.RequestCookies;
 import io.github.prottayray.guardian.core.internal.request.FlowGuard;
 import io.github.prottayray.guardian.core.internal.request.GuardedRequest;
 import io.github.prottayray.guardian.core.internal.request.IncomingRequest;
+import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.InMemoryRedis;
@@ -51,7 +52,8 @@ class LookupTest {
     private GuardedRequest send(String stage, Map<String, String> cookies, Map<String, ?> body) {
         return instance.check(new IncomingRequest(
                         Map.of("method", "POST", "path", "/" + stage, "body", body),
-                        new RequestCookies(Map.copyOf(cookies), 0)))
+                        new RequestCookies(Map.copyOf(cookies), 0),
+                        Caller.notAsked()))
                 .orElseThrow();
     }
 

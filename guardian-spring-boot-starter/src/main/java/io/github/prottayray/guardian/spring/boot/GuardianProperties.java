@@ -35,10 +35,26 @@ record GuardianProperties(
         @Nullable String instanceId,
         @DefaultValue Map<String, String> keys,
         @Nullable String activeKeyId,
+        @DefaultValue Run run,
         @DefaultValue Cookie cookie,
         @DefaultValue Body body,
         @DefaultValue Configuration configuration,
         @DefaultValue Redis redis) {
+
+    /**
+     * The runs of flows.
+     *
+     * @param owner To whom a run belongs, so that a stolen cookie is worthless for anybody else. authenticated-user is
+     *     the user whom Spring Security has signed in. Without it, a run belongs to everybody who has its cookie, or to
+     *     the user whom a RunOwnerProvider returns. All services of a flow need the same setting.
+     */
+    record Run(@Nullable Owner owner) {}
+
+    /** Who can own a run. */
+    enum Owner {
+        /** The user whom Spring Security has signed in. */
+        AUTHENTICATED_USER
+    }
 
     /**
      * The cookies that carry the runs of flows.

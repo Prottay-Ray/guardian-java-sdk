@@ -9,6 +9,7 @@ import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.RequestCheck;
 import io.github.prottayray.guardian.core.internal.run.RequestDecision;
+import io.github.prottayray.guardian.core.internal.run.RunOwners;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
 import java.time.Clock;
 import java.time.Instant;
@@ -56,6 +57,7 @@ public final class FlowGuard {
                 request.values(),
                 flowId -> storage.cookies().find(request.cookies(), flowId, now),
                 storage.store(),
+                new RunOwners(request.caller(), log),
                 now);
         List<FlowResult> results = new ArrayList<>();
         for (Flow flow : configuration.flows()) {

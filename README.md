@@ -73,7 +73,7 @@ A blocked request never reaches your code. The client receives a problem documen
 | Code | Status | Meaning |
 |---|---|---|
 | `FLOW_VIOLATION` | 409 | Wrong order, timing or repetition, or a failed check |
-| `FLOW_RUN_NOT_FOUND` | 409 | The user has not started the flow, or it has expired |
+| `FLOW_RUN_NOT_FOUND` | 409 | The user has not started the flow, it has expired, or it belongs to somebody else |
 | `FLOW_RUN_BUSY` | 409 | Another request of the same run is being handled |
 | `FLOW_BODY_TOO_LARGE` | 413 | The body is larger than `guardian.body.max-request-size`, and a check needs it |
 | `FLOW_UNAVAILABLE` | 503 | Guardian cannot check the request at the moment |
@@ -168,6 +168,33 @@ The number `5` does not match the text `"5"`. Convert it in the expression, for 
 
 **When a payment page sends the user back with a `POST`,** the browser leaves out the cookie. The same lookup helps there, with `COOKIE_OR_IDENTIFIER` or `IDENTIFIER_ONLY`.
 
+### Let a run belong to its user
+
+Without more settings, a run belongs to everybody who has its cookie. So a stolen cookie of one user works for another. When your users sign in, let their runs belong to them. **With Spring Security,** one property is enough:
+
+```properties
+guardian.run.owner=authenticated-user
+```
+
+**For everything else,** declare a bean instead of setting the property:
+
+```java
+@Bean
+RunOwnerProvider runOwnerProvider() {
+    return request -> Optional.ofNullable((String) request.getAttribute("userId"));
+}
+```
+
+- **A run takes the first user whose stage is done,** and never changes it. A flow can start before the user signs in. Until then, its run belongs to nobody, so start it after signing in when you can.
+- **Everybody else gets the same answer as without a run:** `FLOW_RUN_NOT_FOUND`. This includes the user after signing out, until they sign in again. The log and the metrics have the reason `owner`, but never the name.
+- **In `MONITOR`,** the request of somebody else passes, but `FlowContext` is empty for it.
+- **All services of a flow need the same setting and the same names.** One service without it lets everybody use the runs, and its log warns about that. If a user is `anna` in the session of one service and `4711` in the token of another, their run is not found. Then use a `RunOwnerProvider` that returns the same ID everywhere. You need one too when two identity providers can give the same name to different people.
+- **Webhooks have no user,** and a lookup without one is allowed. A lookup never gives a run to anybody. If your webhook signs in, for example with a password of the provider, it counts as another user. Then use a `RunOwnerProvider` that returns nothing for it.
+- **A path that Spring Security ignores has no user,** for example with `web.ignoring()`. Do not use such paths as stages of a flow whose users sign in.
+- **To turn it on,** first update all services to a version of the SDK that knows it, and then set it. Runs from before belong to nobody until their next stage, so no user is thrown out.
+
+The application does not start when `authenticated-user` cannot work, for example because the filter of Spring Security comes after the one of Guardian. [Decision 23](docs/decisions.md#23-who-a-run-belongs-to) has all rules.
+
 ### See what Guardian does
 
 With the actuator of Spring Boot, Guardian adds its metrics and health to those of your application. There is nothing to set up, and without the actuator nothing is missing.
@@ -191,6 +218,7 @@ The label `reason` of `guardian_requests_total`:
 | Reason | What was wrong |
 |---|---|
 | `no_run` | The user has not started the flow, or the run has expired |
+| `owner` | The run belongs to another user, or to a user while nobody is signed in |
 | `order`, `repetition` | The stage cannot come now, or not this often |
 | `too_early`, `too_late` | The time since the stage before |
 | `request_check` | The request check failed |
@@ -242,6 +270,7 @@ It runs in a thread of its own, so it can neither delay nor break a request. Nev
 | `guardian.audience-id` | none | Separates teams that share an environment. Production ignores it |
 | `guardian.instance-id` | host name and a random suffix | Name of this instance in the logs of guardian-server |
 | `guardian.enabled` | `true` | `false` switches Guardian off. The other properties are then not needed |
+| `guardian.run.owner` | none | `authenticated-user` lets a run belong to the user of Spring Security, see [above](#let-a-run-belong-to-its-user) |
 | `guardian.cookie.domain` | none | Shares the cookies between the hosts of a domain, see [above](#several-services-in-one-flow) |
 | `guardian.cookie.secure` | `true` | `false` allows cookies over plain HTTP. Use it only for development |
 | `guardian.cookie.max-total-size` | `4KB` | How large all cookies of Guardian can be together |
@@ -280,6 +309,7 @@ It runs in a thread of its own, so it can neither delay nor break a request. Nev
 | Redis fails while your code runs | The user gets your response. The stage does not count, and the log has an error. The user can repeat it |
 | A lookup finds more than one run, or index parameters fail | The request is treated as if it had no run. The log says why |
 | Redis restarts without its data | The users have to start their flows again |
+| A `RunOwnerProvider` throws an exception or returns null | An enforced flow answers 503. All others let the request pass. The log names the provider and the type of the exception, but not its message, because that could contain the user |
 | Guardian itself has a defect | An enforced flow answers 503. All others let the request pass. The log has an error |
 
 ### What it costs
@@ -447,7 +477,7 @@ The server only *warns* about two stages with the same matcher, about groups it 
 
 | Module | Contains | Still to come |
 |---|---|---|
-| `guardian-core` | Configuration, expressions, flow rules, runs in the cookie and in Redis, and lookups. No Spring and no Servlet API | The optional owner of a run |
+| `guardian-core` | Configuration, expressions, flow rules, runs in the cookie and in Redis, lookups, and the owner of a run. No Spring and no Servlet API | |
 | `guardian-spring-boot-starter` | Properties, auto-configuration, the request filter, `FlowContext`, the connection to Redis, metrics and health | |
 
 ## Order of work
@@ -460,7 +490,7 @@ Each step ends in something that works and is tested. [docs/decisions.md](docs/d
 4. **Requests with Redis (built):** `SERVER` storage, locks, changing between both storages, protection against old cookies, and behaviour when Redis is slow or down.
 5. **Lookups (built):** requests without a cookie, such as webhooks, find their run by a value in Redis.
 6. **Operation:** metrics, health and events (built), failure tests and user documentation.
-7. **Owner of a run:** optional, so that a run belongs to a signed-in user.
+7. **Owner of a run (built):** optional, so that a run belongs to a signed-in user.
 8. **Proof:** two sample services that share one flow, against a real guardian-server.
 
 ## Not in version 1

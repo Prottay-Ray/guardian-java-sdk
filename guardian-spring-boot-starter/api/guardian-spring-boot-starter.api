@@ -36,6 +36,7 @@ final public io.github.prottayray.guardian.spring.RefusalReason : java.lang.Enum
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.MATCHER> : io.github.prottayray.guardian.spring.RefusalReason
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.NO_RUN> : io.github.prottayray.guardian.spring.RefusalReason
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.ORDER> : io.github.prottayray.guardian.spring.RefusalReason
+    enum final public static <io.github.prottayray.guardian.spring.RefusalReason.OWNER> : io.github.prottayray.guardian.spring.RefusalReason
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.REPETITION> : io.github.prottayray.guardian.spring.RefusalReason
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.REQUEST_CHECK> : io.github.prottayray.guardian.spring.RefusalReason
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.TOO_EARLY> : io.github.prottayray.guardian.spring.RefusalReason
@@ -43,5 +44,7 @@ final public io.github.prottayray.guardian.spring.RefusalReason : java.lang.Enum
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.UNAVAILABLE> : io.github.prottayray.guardian.spring.RefusalReason
     public static <io.github.prottayray.guardian.spring.RefusalReason.valueOf(java.lang.String)> : io.github.prottayray.guardian.spring.RefusalReason
     public static <io.github.prottayray.guardian.spring.RefusalReason.values()> : [Lio.github.prottayray.guardian.spring.RefusalReason;
+abstract public io.github.prottayray.guardian.spring.RunOwnerProvider
+    abstract public <io.github.prottayray.guardian.spring.RunOwnerProvider.ownerOf(jakarta.servlet.http.HttpServletRequest)> : java.util.Optional<java.lang.String>
 public io.github.prottayray.guardian.spring.boot.GuardianAutoConfiguration
     public <io.github.prottayray.guardian.spring.boot.GuardianAutoConfiguration.<init>()> : void

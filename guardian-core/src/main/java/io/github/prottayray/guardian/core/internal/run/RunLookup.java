@@ -40,7 +40,8 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
         NewRuns newRuns = runCheck.newRuns();
         try {
             return find(flow, isCookieMissing)
-                    .or(() -> newRuns.missingRun(flow, "no stage is possible with the run that its lookup found"));
+                    .or(() -> newRuns.missingRun(
+                            flow, new Problem(Rule.RUN, "no stage is possible with the run that its lookup found")));
         } catch (RunLockException exception) {
             return newRuns.insteadOf(flow, exception, null);
         }
@@ -62,7 +63,7 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
             lock.release();
             throw notFound("the run that its lookup found does not have the value any more");
         }
-        StageCandidates candidates = new StageCandidates(answered.get(0).version(), run, lock, true);
+        StageCandidates candidates = runCheck.candidates(answered.get(0).version(), run, lock, true);
         List<Stage> stages = answered.stream().map(Question::stage).toList();
         Optional<FlowResult> result = runCheck.checkLocked(flow, candidates, stages, lock);
         return result.isEmpty() ? result : Optional.of(locks.lock(result.get().withoutHints()));
@@ -95,12 +96,20 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
         // Redis is asked for a run in any case. Otherwise the time of the answer shows whether a value exists.
         RunReference reference = found.size() == 1 ? found.get(0) : new RunReference(Run.newId(), 0);
         try {
-            return store.open(flow.id(), reference);
+            return store.open(flow.id(), reference, run -> runCheck.owners().problemWith(flow, run, true));
         } catch (RunLockException exception) {
-            Verdict verdict = exception.verdict() == Verdict.BUSY ? Verdict.LOOKUP_REFUSED : exception.verdict();
-            String problem = verdict == Verdict.RUN_NOT_FOUND ? describe(found) : exception.getMessage();
-            throw new RunLockException(verdict, String.valueOf(problem), exception);
+            throw withoutHints(exception, found);
         }
+    }
+
+    private static RunLockException withoutHints(RunLockException exception, List<RunReference> found) {
+        if (exception.problem().rule() == Rule.OWNER) {
+            // It looks like no run already.
+            return exception;
+        }
+        Verdict verdict = exception.verdict() == Verdict.BUSY ? Verdict.LOOKUP_REFUSED : exception.verdict();
+        String problem = verdict == Verdict.RUN_NOT_FOUND ? describe(found) : exception.getMessage();
+        return new RunLockException(verdict, String.valueOf(problem), exception);
     }
 
     private static String describe(List<RunReference> found) {

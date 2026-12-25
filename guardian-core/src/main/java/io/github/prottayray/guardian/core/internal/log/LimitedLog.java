@@ -1,6 +1,7 @@
 package io.github.prottayray.guardian.core.internal.log;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -26,6 +27,7 @@ public final class LimitedLog implements AutoCloseable {
     private static final String OTHER_KINDS = "Many different messages";
 
     private final Map<Kind, Long> lines = new ConcurrentHashMap<>();
+    private final Set<Kind> writtenOnce = ConcurrentHashMap.newKeySet();
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(task -> {
         Thread thread = new Thread(task, "guardian-log");
         thread.setDaemon(true);
@@ -45,6 +47,13 @@ public final class LimitedLog implements AutoCloseable {
 
     public void write(Logger logger, Level level, String kind, String text) {
         if (count(logger, level, kind) <= LINES_PER_MINUTE) {
+            logger.atLevel(level).log(text);
+        }
+    }
+
+    /** Writes a line that is always the same, and never again until the application starts again. */
+    public void writeOnce(Logger logger, Level level, String text) {
+        if (writtenOnce.size() < MAX_KINDS && writtenOnce.add(new Kind(logger, level, text))) {
             logger.atLevel(level).log(text);
         }
     }

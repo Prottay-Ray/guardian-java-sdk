@@ -11,17 +11,17 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /** Checks a request against the version for new runs. */
-record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, Instant now) {
+record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, RunOwners owners, Instant now) {
 
     /** Starts a run, or says why the request has none. Empty when nothing protects the request. */
-    Optional<FlowResult> startOr(Flow flow, String problem) {
+    Optional<FlowResult> startOr(Flow flow, Problem problem) {
         return start(flow).or(() -> missingRun(flow, problem));
     }
 
     /** Starts a run when there is none to continue. Any other problem with the run is the result. */
     Optional<FlowResult> insteadOf(Flow flow, RunLockException exception, @Nullable Stage stage) {
         return exception.verdict() == Verdict.RUN_NOT_FOUND
-                ? startOr(flow, String.valueOf(exception.getMessage()))
+                ? startOr(flow, exception.problem())
                 : Optional.of(StageLocks.cannotLock(flow, exception, stage));
     }
 
@@ -48,16 +48,19 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, I
         return matches.stages().stream()
                 .filter(Stage::startsRun)
                 .findFirst()
-                .map(stage -> new StageCheck(request, now).check(flow, StageExecution.first(version, stage)));
+                .map(stage -> new StageCheck(request, now)
+                        .check(
+                                flow,
+                                StageExecution.first(
+                                        version, stage, owners.caller().owner())));
     }
 
     /** Empty when the request is no stage of the version for new runs. Then nothing protects it any more. */
-    Optional<FlowResult> missingRun(Flow flow, String problem) {
+    Optional<FlowResult> missingRun(Flow flow, Problem problem) {
         return flow.versionForNewRuns(now).map(matcher::find).stream()
                 .flatMap(matches -> matches.stages().stream())
                 .findFirst()
-                .map(stage ->
-                        FlowResult.withoutRun(flow, Verdict.RUN_NOT_FOUND, new Problem(Rule.RUN, problem), stage));
+                .map(stage -> FlowResult.withoutRun(flow, Verdict.RUN_NOT_FOUND, problem, stage));
     }
 
     static Optional<FlowResult> matcherFailed(Flow flow, ExpressionException error) {

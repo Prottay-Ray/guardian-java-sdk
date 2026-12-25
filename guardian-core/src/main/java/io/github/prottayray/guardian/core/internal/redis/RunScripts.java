@@ -31,7 +31,7 @@ final class RunScripts {
     /**
      * Arguments: owner, milliseconds of the lock, and then either nothing for a new run, "open" for a run in Redis, or
      * "enter" with the visit number and the end of the stay in the cookie. Answers with the time of Redis, and for a
-     * run in Redis with its revision and content.
+     * run in Redis with its revision and content, also when another request has it.
      */
     static final Script LOCK = Script.of(KEEP + """
             local time = redis.call('TIME')
@@ -40,13 +40,11 @@ final class RunScripts {
                 or (redis.call('GET', KEYS[3]) or '0') ~= ARGV[4]) then
               return {'OUTDATED', now}
             end
-            local owner = redis.call('GET', KEYS[1])
-            if owner and string.sub(owner, 1, 1) ~= '+' then return {'BUSY', now} end
             local run = {}
-            if ARGV[3] == 'open' then
-              run = redis.call('HMGET', KEYS[2], 'revision', 'run')
-              if not run[1] or not run[2] then return {'MISSING', now} end
-            end
+            if ARGV[3] == 'open' then run = redis.call('HMGET', KEYS[2], 'revision', 'run') end
+            local owner = redis.call('GET', KEYS[1])
+            if owner and string.sub(owner, 1, 1) ~= '+' then return {'BUSY', now, run[1] or '', run[2] or ''} end
+            if ARGV[3] == 'open' and (not run[1] or not run[2]) then return {'MISSING', now} end
             redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
             keep(tonumber(ARGV[2]))
             return {'OK', now, run[1] or '', run[2] or ''}

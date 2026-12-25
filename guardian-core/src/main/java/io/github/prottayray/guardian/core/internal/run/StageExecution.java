@@ -16,6 +16,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param before the run so far, null when this stage starts one
  * @param lock the lock of the run, null when it is not in Redis before or after the stage
+ * @param owner to whom the run belongs after the stage, null for nobody
  * @param deviates whether the request breaks a rule that is not enforced
  * @param isLookedUp whether a lookup found the run. Then nobody knows who sent the request, so it gets no cookie
  */
@@ -24,20 +25,21 @@ public record StageExecution(
         Stage stage,
         @Nullable Run before,
         @Nullable RunLock lock,
+        @Nullable Owner owner,
         boolean deviates,
         boolean isLookedUp) {
 
     /** A stage that starts a run. */
-    public static StageExecution first(FlowVersion version, Stage stage) {
-        return new StageExecution(version, stage, null, null, false, false);
+    public static StageExecution first(FlowVersion version, Stage stage, @Nullable Owner owner) {
+        return new StageExecution(version, stage, null, null, owner, false, false);
     }
 
     public StageExecution with(RunLock newLock) {
-        return new StageExecution(version, stage, before, newLock, deviates, isLookedUp);
+        return new StageExecution(version, stage, before, newLock, owner, deviates, isLookedUp);
     }
 
     StageExecution deviating() {
-        return new StageExecution(version, stage, before, lock, true, isLookedUp);
+        return new StageExecution(version, stage, before, lock, owner, true, isLookedUp);
     }
 
     /** Whether the run still has to be locked, because this stage brings it to Redis. */
@@ -88,6 +90,7 @@ public record StageExecution(
                 now,
                 expiry(state, now, now),
                 isInRedis ? null : now.plus(LongestWay.inCookie(version, stage)),
+                owner,
                 context);
     }
 
@@ -104,6 +107,7 @@ public record StageExecution(
                 now,
                 expiry(state, run.startedAt(), now),
                 isInRedis ? null : cookieStayEndsAt(run, now),
+                owner,
                 context);
     }
 

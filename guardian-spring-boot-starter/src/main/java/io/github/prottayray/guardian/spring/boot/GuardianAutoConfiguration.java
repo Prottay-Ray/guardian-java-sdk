@@ -7,7 +7,9 @@ import io.github.prottayray.guardian.core.internal.request.FlowGuard;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
 import io.github.prottayray.guardian.spring.BlockedRequestHandler;
 import io.github.prottayray.guardian.spring.FlowContext;
+import io.github.prottayray.guardian.spring.internal.Callers;
 import io.github.prottayray.guardian.spring.internal.CurrentFlowContext;
+import io.github.prottayray.guardian.spring.internal.FilterSettings;
 import io.github.prottayray.guardian.spring.internal.GuardianFilter;
 import io.github.prottayray.guardian.spring.internal.ProblemResponse;
 import io.github.prottayray.guardian.spring.internal.TimeListener;
@@ -53,6 +55,7 @@ public class GuardianAutoConfiguration {
         DecisionConfiguration.class,
         RefreshConfiguration.class,
         StorageConfiguration.class,
+        OwnerConfiguration.class,
         MetricsConfiguration.class,
         SpringBoot3HealthConfiguration.class,
         SpringBoot4HealthConfiguration.class
@@ -94,12 +97,12 @@ public class GuardianAutoConfiguration {
                 FlowGuard guard,
                 GuardianSettings settings,
                 BlockedRequestHandler handler,
+                Callers callers,
                 ObjectProvider<TimeListener> times) {
             FilterRegistrationBean<GuardianFilter> registration = new FilterRegistrationBean<>(new GuardianFilter(
                     guard,
                     handler,
-                    settings.cookies(),
-                    settings.bodyLimits(),
+                    new FilterSettings(settings.cookies(), settings.bodyLimits(), callers),
                     times.getIfAvailable(() -> TimeListener.NONE)));
             registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC);
             registration.setOrder(AFTER_SPRING_SECURITY);

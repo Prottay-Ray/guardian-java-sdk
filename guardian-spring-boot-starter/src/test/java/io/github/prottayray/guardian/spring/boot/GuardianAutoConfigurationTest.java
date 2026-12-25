@@ -108,6 +108,21 @@ class GuardianAutoConfigurationTest {
     }
 
     @Test
+    void whenApplicationHasNoSpringSecurity_thenItIsOnlyMissedForOwners() {
+        WebApplicationContextRunner withoutSecurity =
+                guardianApplication().withClassLoader(new FilteredClassLoader("org.springframework.security"));
+
+        withoutSecurity.run(context -> assertThat(context).hasNotFailed());
+        withoutSecurity
+                .withPropertyValues("guardian.run.owner=authenticated-user")
+                .run(context -> assertThat(context)
+                        .getFailure()
+                        .rootCause()
+                        .hasMessageContaining(
+                                "guardian.run.owner is authenticated-user, but Spring Security is missing"));
+    }
+
+    @Test
     void whenApplicationHasNoActuatorAndNoMicrometer_thenGuardianWorksWithoutThem() {
         guardianApplication()
                 .withClassLoader(new FilteredClassLoader(

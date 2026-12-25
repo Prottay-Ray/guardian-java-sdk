@@ -4,6 +4,7 @@ import io.github.prottayray.guardian.core.internal.expression.ValueGroup;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Keeps runs in Redis. Each method except {@link #find} locks a run for one request, and fails at once when another request has it. What is
@@ -25,6 +26,17 @@ public interface RunStore {
      */
     List<RunReference> find(Map<Long, Set<ValueGroup>> wanted) throws RunLockException;
 
-    /** Locks a run in Redis and reads it. */
-    RunLock open(long flowId, RunReference reference) throws RunLockException;
+    /**
+     * Locks a run in Redis and reads it. When the request must not have the run, it is as if there was none, also while
+     * another request has it.
+     */
+    RunLock open(long flowId, RunReference reference, Permission permission) throws RunLockException;
+
+    /** Decides whether a request can have a run. */
+    @FunctionalInterface
+    interface Permission {
+
+        /** Says why not, or null. */
+        @Nullable Problem problemWith(Run run);
+    }
 }

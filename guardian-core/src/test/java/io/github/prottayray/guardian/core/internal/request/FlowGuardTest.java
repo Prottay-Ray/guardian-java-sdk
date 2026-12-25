@@ -13,6 +13,7 @@ import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.SampleFlow;
@@ -264,7 +265,8 @@ class FlowGuardTest {
                 log);
         last = guard.check(new IncomingRequest(
                         Map.of("method", "POST", "path", "/" + stage, "body", body),
-                        new RequestCookies(Map.copyOf(browser), 0)))
+                        new RequestCookies(Map.copyOf(browser), 0),
+                        Caller.notAsked()))
                 .orElseThrow();
         return last;
     }

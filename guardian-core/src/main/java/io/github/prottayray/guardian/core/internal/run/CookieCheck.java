@@ -48,11 +48,14 @@ record CookieCheck(
         try {
             Optional<FlowResult> result;
             if (run == null) {
-                RunLock lock = store.open(flow.id(), Objects.requireNonNull(found.reference()));
-                StageCandidates locked = new StageCandidates(version, Objects.requireNonNull(lock.run()), lock, false);
+                RunLock lock = store.open(
+                        flow.id(),
+                        Objects.requireNonNull(found.reference()),
+                        stored -> runCheck.owners().problemWith(flow, stored, false));
+                StageCandidates locked = runCheck.candidates(version, Objects.requireNonNull(lock.run()), lock, false);
                 result = runCheck.checkLocked(flow, locked, candidates, lock);
             } else {
-                result = runCheck.check(flow, new StageCandidates(version, run, null, false), candidates, now);
+                result = runCheck.check(flow, runCheck.candidates(version, run, null, false), candidates, now);
             }
             return result.isEmpty()
                     ? runCheck.newRuns().missingRun(flow, otherVersion(version))
@@ -63,7 +66,9 @@ record CookieCheck(
     }
 
     // Otherwise somebody could keep an old run to use a stage that was just added.
-    private static String otherVersion(FlowVersion version) {
-        return "its run is from the older version " + version.number() + ", in which this request is no later stage";
+    private static Problem otherVersion(FlowVersion version) {
+        return new Problem(
+                Rule.RUN,
+                "its run is from the older version " + version.number() + ", in which this request is no later stage");
     }
 }

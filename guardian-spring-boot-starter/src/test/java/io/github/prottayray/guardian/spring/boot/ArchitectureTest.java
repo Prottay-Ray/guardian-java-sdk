@@ -45,6 +45,21 @@ class ArchitectureTest {
     }
 
     @Test
+    void whenApplicationHasNoSpringSecurity_thenOnlyClassesForSignedInUsersNeedIt() {
+        noClasses()
+                .that()
+                .resideOutsideOfPackage("..internal.security..")
+                .and()
+                .doNotHaveSimpleName("SecurityFactory")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("org.springframework.security..")
+                .check(new ClassFileImporter()
+                        .withImportOption(new ImportOption.DoNotIncludeTests())
+                        .importPackages(ROOT));
+    }
+
+    @Test
     void whenApplicationHasNoMicrometer_thenOnlyClassesForMetricsNeedIt() {
         noClasses()
                 .that()

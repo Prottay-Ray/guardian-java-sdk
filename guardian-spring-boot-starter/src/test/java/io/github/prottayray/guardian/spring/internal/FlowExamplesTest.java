@@ -8,6 +8,7 @@ import io.github.prottayray.guardian.core.internal.configuration.ConfigurationSo
 import io.github.prottayray.guardian.core.internal.cookie.CookieChange;
 import io.github.prottayray.guardian.core.internal.expression.UnreadableValueException;
 import io.github.prottayray.guardian.core.internal.request.FlowGuard;
+import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.RunLockException;
 import io.github.prottayray.guardian.spring.Browser;
 import io.github.prottayray.guardian.spring.FlowContext;
@@ -155,7 +156,10 @@ class FlowExamplesTest {
         @Bean
         FilterRegistrationBean<Filter> handler(FlowContext context) {
             FilterRegistrationBean<Filter> registration = new FilterRegistrationBean<>((request, answer, chain) -> {
-                read(ServletValues.of(new GuardedServletRequest((HttpServletRequest) request, 1_000), "guardian-")
+                read(ServletValues.of(
+                                new GuardedServletRequest((HttpServletRequest) request, 1_000),
+                                "guardian-",
+                                Caller.notAsked())
                         .values());
                 stores.forEach(context::put);
                 HttpServletResponse http = (HttpServletResponse) answer;

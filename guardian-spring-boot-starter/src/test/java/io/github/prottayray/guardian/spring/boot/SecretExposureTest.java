@@ -54,6 +54,7 @@ class SecretExposureTest {
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry registry) {
+        registry.add("spring.autoconfigure.exclude", () -> TestApplication.SECURITY);
         registry.add("guardian.server-url", SERVER::url);
         registry.add("guardian.service-name", () -> FakeGuardianServer.SERVICE_NAME);
         registry.add("guardian.credential-id", () -> FakeGuardianServer.CREDENTIAL_ID);

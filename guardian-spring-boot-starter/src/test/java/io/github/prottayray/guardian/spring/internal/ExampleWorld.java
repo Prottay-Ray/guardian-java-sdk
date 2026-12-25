@@ -116,7 +116,7 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
         Run run = found.run();
         if (found.reference() != null) {
             try {
-                RunLock lock = stores.forScope(scope()).open(flowId, found.reference());
+                RunLock lock = stores.forScope(scope()).open(flowId, found.reference(), stored -> null);
                 run = lock.run();
                 lock.release();
             } catch (RunLockException exception) {
@@ -144,12 +144,13 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
                 .findFirst()
                 .orElseThrow();
         if ("CLIENT".equals(stage.state().storagePolicy().name())) {
-            Run run =
-                    StageExecution.first(version(), stage).succeed(context, now).orElseThrow();
+            Run run = StageExecution.first(version(), stage, null)
+                    .succeed(context, now)
+                    .orElseThrow();
             return cookies().set(flowId, run, now);
         }
         RunLock lock = stores.forScope(scope()).start(flowId);
-        StageExecution execution = StageExecution.first(version(), stage).with(lock);
+        StageExecution execution = StageExecution.first(version(), stage, null).with(lock);
         Run run = execution.succeed(context, now).orElseThrow();
         lock.save(run, true, execution.indexChange(run, log));
         return cookies().refer(flowId, new RunReference(run.id(), run.flowVersionId()), now, run.endsAt());

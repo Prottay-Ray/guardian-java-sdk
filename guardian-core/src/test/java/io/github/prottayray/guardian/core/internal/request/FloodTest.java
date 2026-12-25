@@ -12,6 +12,7 @@ import io.github.prottayray.guardian.core.internal.cookie.RequestCookies;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import java.time.Clock;
 import java.util.HashMap;
@@ -140,7 +141,8 @@ class FloodTest {
     private static GuardedRequest send(FlowGuard guard, Map<String, String> cookies) {
         return guard.check(new IncomingRequest(
                         Map.of("method", "POST", "path", "/book", "body", Map.of()),
-                        new RequestCookies(new HashMap<>(cookies), 0)))
+                        new RequestCookies(new HashMap<>(cookies), 0),
+                        Caller.notAsked()))
                 .orElseThrow();
     }
 }

@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
  * @param lastTransitionAt when the last stage succeeded
  * @param expiresAt until when the next stage has to succeed
  * @param cookieStayEndsAt when the run has to leave the cookie. No stage moves this time. Null for a run in Redis
+ * @param owner the user to whom the run belongs, null when it belongs to nobody
  * @param context values of the application
  */
 public record Run(
@@ -32,6 +33,7 @@ public record Run(
         Instant lastTransitionAt,
         Instant expiresAt,
         @Nullable Instant cookieStayEndsAt,
+        @Nullable Owner owner,
         Map<String, Object> context) {
 
     /** Clocks of instances can differ a little. The user gets the benefit of the doubt. */

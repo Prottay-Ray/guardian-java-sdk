@@ -29,6 +29,7 @@ These rules keep the code easy to read and to change. The build enforces most of
 | `internal.metrics` | The metrics. Only this package and `MetricsConfiguration` know Micrometer, because applications without it do not have it |
 | `internal.health` | The health, once for each version of Spring Boot, because the types have other names |
 | `internal.redis` | The connection to Redis. Only this package and `RedisFactory` know Lettuce, because applications without Redis do not have it |
+| `internal.security` | The user of Spring Security. Only this package and `SecurityFactory` know Spring Security, because applications without it do not have it |
 | `boot` | Properties and auto-configuration |
 
 `guardian-core/src/testFixtures` has what the tests of both modules share, such as `FakeGuardianServer`, which checks signatures like the real one.

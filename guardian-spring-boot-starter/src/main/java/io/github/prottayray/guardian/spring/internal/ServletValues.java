@@ -5,6 +5,7 @@ import io.github.prottayray.guardian.core.internal.expression.LazyValues;
 import io.github.prottayray.guardian.core.internal.expression.UnreadableValueException;
 import io.github.prottayray.guardian.core.internal.expression.UnreadableValueException.Problem;
 import io.github.prottayray.guardian.core.internal.request.IncomingRequest;
+import io.github.prottayray.guardian.core.internal.run.Caller;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,7 +30,7 @@ final class ServletValues {
 
     private ServletValues() {}
 
-    static IncomingRequest of(GuardedServletRequest request, String cookiePrefix) {
+    static IncomingRequest of(GuardedServletRequest request, String cookiePrefix, Caller caller) {
         Map<String, Object> values = new LazyValues(Map.of(
                 "method", () -> method(request),
                 "path", () -> path(request),
@@ -39,7 +40,7 @@ final class ServletValues {
                                 name -> Collections.list(request.getHeaders(name))),
                 "query", () -> parameters(request),
                 "body", () -> body(request)));
-        return new IncomingRequest(values, cookies(request, cookiePrefix));
+        return new IncomingRequest(values, cookies(request, cookiePrefix), caller);
     }
 
     // Spring answers HEAD with the handler for GET.

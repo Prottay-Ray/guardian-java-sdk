@@ -4,7 +4,7 @@ import io.github.prottayray.guardian.core.internal.expression.ValueGroup;
 import io.github.prottayray.guardian.core.internal.key.KeyPurpose;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
-import io.github.prottayray.guardian.core.internal.run.FoundRun;
+import io.github.prottayray.guardian.core.internal.run.Problem;
 import io.github.prottayray.guardian.core.internal.run.Run;
 import io.github.prottayray.guardian.core.internal.run.RunLock;
 import io.github.prottayray.guardian.core.internal.run.RunLockException;
@@ -46,7 +46,7 @@ final class RedisRunStore implements RunStore {
     @Override
     public RunLock start(long flowId) throws RunLockException {
         LockedRun lock = newLock(flowId, Run.newId());
-        begin(lock, List.of(""));
+        requireLocked(lock.begin(List.of("")));
         return lock;
     }
 
@@ -57,7 +57,7 @@ final class RedisRunStore implements RunStore {
         long stayEndsAt = Objects.requireNonNull(run.cookieStayEndsAt())
                 .plus(Run.CLOCK_TOLERANCE)
                 .toEpochMilli();
-        begin(lock, List.of("enter", Long.toString(run.visit()), Long.toString(stayEndsAt)));
+        requireLocked(lock.begin(List.of("enter", Long.toString(run.visit()), Long.toString(stayEndsAt))));
         lock.comesFromCookie(run);
         return lock;
     }
@@ -87,40 +87,62 @@ final class RedisRunStore implements RunStore {
     }
 
     @Override
-    public RunLock open(long flowId, RunReference reference) throws RunLockException {
+    public RunLock open(long flowId, RunReference reference, Permission permission) throws RunLockException {
         LockedRun lock = newLock(flowId, reference.runId());
-        List<String> answer = begin(lock, List.of("open"));
-        try {
-            Run run = read(flowId, answer.get(CONTENT));
-            if (run.id().equals(reference.runId()) && !run.isExpired(lock.now())) {
-                lock.comesFromRedis(run, answer.get(REVISION));
-                return lock;
-            }
-        } catch (UnreadableRunException exception) {
-            lock.release();
-            throw new RunLockException(Verdict.RUN_NOT_FOUND, "its run in Redis " + exception.getMessage(), exception);
+        List<String> answer = lock.begin(List.of("open"));
+        String content = RunScripts.BUSY.equals(answer.get(0)) ? answer.get(CONTENT) : "";
+        if (!content.isEmpty()) {
+            // Whoever cannot have the run must not learn that another request has it.
+            read(flowId, content, permission);
         }
-        lock.release();
-        throw new RunLockException(Verdict.RUN_NOT_FOUND, "its run in Redis has expired");
+        requireLocked(answer);
+        try {
+            Run run = read(flowId, answer.get(CONTENT), permission);
+            requireUsable(run, reference, lock);
+            lock.comesFromRedis(run, answer.get(REVISION));
+            return lock;
+        } catch (RunLockException exception) {
+            lock.release();
+            throw exception;
+        }
     }
 
-    private Run read(long flowId, String content) throws UnreadableRunException {
-        FoundRun found = seal.open(flowId, content);
-        if (found.run() == null) {
+    private static void requireUsable(Run run, RunReference reference, RunLock lock) throws RunLockException {
+        if (!run.id().equals(reference.runId()) || run.isExpired(lock.now())) {
+            throw new RunLockException(Verdict.RUN_NOT_FOUND, "its run in Redis has expired");
+        }
+    }
+
+    private Run read(long flowId, String content, Permission permission) throws RunLockException {
+        Run run;
+        try {
+            run = decrypt(flowId, content);
+        } catch (UnreadableRunException exception) {
+            throw new RunLockException(Verdict.RUN_NOT_FOUND, "its run in Redis " + exception.getMessage(), exception);
+        }
+        Problem problem = permission.problemWith(run);
+        if (problem != null) {
+            throw new RunLockException(problem);
+        }
+        return run;
+    }
+
+    private Run decrypt(long flowId, String content) throws UnreadableRunException {
+        Run run = seal.open(flowId, content).run();
+        if (run == null) {
             throw new UnreadableRunException("is only a reference");
         }
-        return found.run();
+        return run;
     }
 
     private LockedRun newLock(long flowId, String runId) {
         return new LockedRun(scripts, renewal, seal, new RunKeys(flowId, runId, prefix), indexKeys);
     }
 
-    private List<String> begin(LockedRun lock, List<String> how) throws RunLockException {
-        List<String> answer = lock.begin(how);
+    private static void requireLocked(List<String> answer) throws RunLockException {
         switch (answer.get(0)) {
             case RunScripts.OK -> {
-                return answer;
+                // The request has the run now.
             }
             case RunScripts.BUSY ->
                 throw new RunLockException(Verdict.BUSY, "another request of the same run is being handled");

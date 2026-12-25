@@ -6,6 +6,8 @@ public enum Rule {
     MATCHER,
     /** The request belongs to no run. */
     RUN,
+    /** The run belongs to another user. The client must not learn that it exists. */
+    OWNER,
     /** The run may not come here from the stage where it is. */
     ORDER,
     /** The stage was done too often, or the one before it not often enough. */

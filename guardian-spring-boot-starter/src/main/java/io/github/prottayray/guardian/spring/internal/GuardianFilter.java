@@ -24,21 +24,15 @@ public final class GuardianFilter extends OncePerRequestFilter {
 
     private final FlowGuard guard;
     private final BlockedRequestHandler blockedRequestHandler;
-    private final CookieSettings cookies;
-    private final BodyLimits limits;
+    private final FilterSettings settings;
     private final TimeListener times;
 
     public GuardianFilter(
-            FlowGuard guard,
-            BlockedRequestHandler blockedRequestHandler,
-            CookieSettings cookies,
-            BodyLimits limits,
-            TimeListener times) {
+            FlowGuard guard, BlockedRequestHandler blockedRequestHandler, FilterSettings settings, TimeListener times) {
         super();
         this.guard = guard;
         this.blockedRequestHandler = blockedRequestHandler;
-        this.cookies = cookies;
-        this.limits = limits;
+        this.settings = settings;
         this.times = times;
     }
 
@@ -56,7 +50,8 @@ public final class GuardianFilter extends OncePerRequestFilter {
             handle(exchange, request, response, chain);
             return;
         }
-        GuardedServletRequest wrapped = new GuardedServletRequest(request, limits.request());
+        GuardedServletRequest wrapped =
+                new GuardedServletRequest(request, settings.limits().request());
         GuardedRequest guarded = check(wrapped);
         // Without a wrapper when nobody needs one, so that nothing changes for other requests.
         HttpServletRequest next = wrapped.isBodyRead() ? wrapped : request;
@@ -69,7 +64,7 @@ public final class GuardianFilter extends OncePerRequestFilter {
         } else if (guarded.canMoveRuns()) {
             HeldResponse held = new HeldResponse(
                     response,
-                    limits.response(),
+                    settings.limits().response(),
                     (sent, isComplete) -> moveRuns(guarded, sent, isComplete),
                     guarded::abandon);
             wrapped.hold(held);
@@ -83,8 +78,11 @@ public final class GuardianFilter extends OncePerRequestFilter {
 
     private @Nullable GuardedRequest check(GuardedServletRequest request) {
         long begin = System.nanoTime();
-        GuardedRequest guarded =
-                guard.check(ServletValues.of(request, cookies.namePrefix())).orElse(null);
+        GuardedRequest guarded = guard.check(ServletValues.of(
+                        request,
+                        settings.cookies().namePrefix(),
+                        settings.callers().of(request)))
+                .orElse(null);
         times.worked(
                 guarded == null ? TimeListener.Step.MATCH : TimeListener.Step.CHECK,
                 System.nanoTime() - begin - request.nanosecondsOfReading());
@@ -119,6 +117,7 @@ public final class GuardianFilter extends OncePerRequestFilter {
     }
 
     private String toHeader(CookieChange change) {
+        CookieSettings cookies = settings.cookies();
         return ResponseCookie.from(change.name(), change.value())
                 .maxAge(change.maxAge())
                 .path("/")

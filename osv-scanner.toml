@@ -39,3 +39,19 @@ ecosystem = "Maven"
 vulnerability.ignore = true
 effectiveUntil = 2027-06-30
 reason = "No free update exists. Only the tests with Spring Boot 3.5 use it, and it is not part of what we publish."
+
+[[PackageOverrides]]
+name = "org.springframework.security:spring-security-core"
+version = "6.5.11"
+ecosystem = "Maven"
+vulnerability.ignore = true
+effectiveUntil = 2027-06-30
+reason = "No free update exists. Only the tests with Spring Boot 3.5 use it, and it is not part of what we publish."
+
+[[PackageOverrides]]
+name = "org.springframework.security:spring-security-web"
+version = "6.5.11"
+ecosystem = "Maven"
+vulnerability.ignore = true
+effectiveUntil = 2027-06-30
+reason = "No free update exists. Only the tests with Spring Boot 3.5 use it, and it is not part of what we publish."

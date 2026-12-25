@@ -10,10 +10,15 @@ import org.jspecify.annotations.Nullable;
 /**
  * What a request can do with a run.
  *
+ * @param owner to whom the run belongs after the stage, null for nobody
  * @param isLookedUp whether a lookup found the run, and not the cookie
  */
 record StageCandidates(
-        FlowVersion version, Run run, @Nullable RunLock lock, boolean isLookedUp) {
+        FlowVersion version,
+        Run run,
+        @Nullable RunLock lock,
+        @Nullable Owner owner,
+        boolean isLookedUp) {
 
     /** The stages that can follow now, and then the others. A first stage starts a new run when it cannot follow. */
     List<StageExecution> inOrder(List<Stage> stages) {
@@ -24,7 +29,7 @@ record StageCandidates(
         return Stream.concat(
                         stages.stream().filter(following::contains),
                         stages.stream().filter(stage -> !following.contains(stage) && !stage.startsRun()))
-                .map(stage -> new StageExecution(version, stage, run, lock, false, isLookedUp))
+                .map(stage -> new StageExecution(version, stage, run, lock, owner, false, isLookedUp))
                 .toList();
     }
 }

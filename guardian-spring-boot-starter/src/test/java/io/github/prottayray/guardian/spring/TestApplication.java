@@ -8,6 +8,7 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -17,6 +18,28 @@ import org.springframework.context.annotation.Import;
 
 /** An application with the starter, and a guardian-server that delivers some flows to it. */
 public final class TestApplication implements AutoCloseable {
+
+    /** Lets the application use Spring Security. */
+    public static final String WITH_SPRING_SECURITY = "spring.autoconfigure.exclude=";
+
+    /**
+     * What applications exclude that do not use Spring Security, although the tests have it. Both versions of Spring Boot
+     * have their own.
+     */
+    public static final String SECURITY = Stream.of(
+                    "org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration",
+                    "org.springframework.boot.autoconfigure.security.servlet.SecurityFilterAutoConfiguration",
+                    "org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration",
+                    "org.springframework.boot.actuate.autoconfigure.security.servlet"
+                            + ".ManagementWebSecurityAutoConfiguration",
+                    "org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration",
+                    "org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration",
+                    "org.springframework.boot.security.autoconfigure.actuate.web.servlet"
+                            + ".ManagementWebSecurityAutoConfiguration",
+                    "org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterAutoConfiguration",
+                    "org.springframework.boot.security.autoconfigure.web.servlet"
+                            + ".ServletWebSecurityAutoConfiguration")
+            .collect(Collectors.joining(","));
 
     private static final int KEY_BYTES = 32;
 
@@ -45,6 +68,7 @@ public final class TestApplication implements AutoCloseable {
                                     // On all addresses, the port could also belong to a server on only this one.
                                     "server.address=127.0.0.1",
                                     "server.port=0",
+                                    WITH_SPRING_SECURITY + SECURITY,
                                     "spring.application.name=" + FakeGuardianServer.SERVICE_NAME,
                                     "guardian.server-url=" + server.url(),
                                     "guardian.credential-id=" + FakeGuardianServer.CREDENTIAL_ID,
