@@ -57,6 +57,10 @@ public final class GuardedRequest {
     }
 
     /** Whether the response can move a run on. If not, nobody has to look at it. */
+        context.runs().stream()
+                .map(run -> run.execution().stage().validator().responseValidator())
+                .filter(Objects::nonNull)
+                .forEach(check -> check.readBodyNow(request.values()));
     public boolean canMoveRuns() {
         return !context.runs().isEmpty();
     }

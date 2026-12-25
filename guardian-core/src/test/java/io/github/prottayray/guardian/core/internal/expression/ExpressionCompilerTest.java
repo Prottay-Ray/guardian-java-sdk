@@ -13,9 +13,13 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Supplier;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class ExpressionCompilerTest {
@@ -38,6 +42,32 @@ class ExpressionCompilerTest {
         Object result = compiler.compile(ExpressionKind.REQUEST_MATCHER, source).evaluate(Map.of("request", request));
 
         assertThat(result).isEqualTo(true);
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "request.body.id == 1 && response.body.id == 1 | body",
+                "has(request.query.id) | query",
+                "request.body.ids.exists(id, id in request.query) | body query",
+                "request['body'].id == 1 | body query",
+                "request.path == '/x' && response.body.query == context.body | ''"
+            })
+    void whenBodyIsNeededLater_thenOnlyTheValuesThatCanComeFromItAreReadNow(String source, String expected)
+            throws ExpressionException {
+        Set<String> read = new TreeSet<>();
+        Map<String, Supplier<?>> sources = new HashMap<>();
+        for (String name : List.of("method", "path", "headers", "query", "body")) {
+            sources.put(name, () -> {
+                read.add(name);
+                throw new UnreadableValueException(UnreadableValueException.Problem.INVALID);
+            });
+        }
+
+        compiler.compile(ExpressionKind.RESPONSE_VALIDATOR, source).readBodyNow(new LazyValues(sources));
+
+        assertThat(String.join(" ", read)).isEqualTo(expected);
     }
 
     /** The file is a copy of the one in guardian-server, which tests against it too. */

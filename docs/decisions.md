@@ -387,6 +387,7 @@ The script begins with a delete. After that, Redis accepts the rest of it even w
 **Agreed:**
 
 - Read a request body only when an expression reads `request.body`, and keep up to 256 KiB. In `ENFORCE`, answer 413 for a larger one.
+- What a response check reads of the request body is read before the handler, because the handler uses the body up.
 - Hold back the response of a protected request up to 256 KiB, because the cookie has to be sent before the body. For a larger one, decide at that point. If the response check reads `response.body`, the stage is not done.
 - Support asynchronous handlers. Do not support endless responses on a stage. **Server-sent events** are an exception, because in `MONITOR` too they would otherwise never arrive: the first event ends the holding, and Guardian decides at that point.
 - Both limits are configurable: `guardian.body.max-request-size` and `guardian.body.max-response-size`.

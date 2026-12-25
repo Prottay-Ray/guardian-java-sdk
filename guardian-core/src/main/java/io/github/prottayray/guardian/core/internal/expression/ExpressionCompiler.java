@@ -43,7 +43,11 @@ public final class ExpressionCompiler {
             CelAbstractSyntaxTree tree = compilers.get(kind).compile(source).getAst();
             requireResult(kind, tree.getResultType());
             return new Expression(
-                    source, runtime.createProgram(tree), new WorkLimit(tree.getExpr()), QuickCheck.of(tree.getExpr()));
+                    source,
+                    runtime.createProgram(tree),
+                    new WorkLimit(tree.getExpr()),
+                    QuickCheck.of(tree.getExpr()),
+                    BodyUse.of(tree));
         } catch (CelValidationException exception) {
             String problems =
                     exception.getErrors().stream().map(CelIssue::getMessage).collect(Collectors.joining(", "));

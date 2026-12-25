@@ -12,10 +12,11 @@ import org.jspecify.annotations.Nullable;
  * Values of a request or a response that are read when an expression needs them, and only once. Only one thread at a
  * time may use it.
  */
-public final class LazyValues extends AbstractMap<String, Object> {
+public final class LazyValues extends AbstractMap<String, Object> implements BodyUse.Source {
 
     private final Map<String, Supplier<?>> sources;
     private final Map<String, Object> values = new HashMap<>();
+    private final Map<String, UnreadableValueException> problems = new HashMap<>();
 
     /**
      * Creates the values.
@@ -29,6 +30,10 @@ public final class LazyValues extends AbstractMap<String, Object> {
 
     @Override
     public @Nullable Object get(Object key) {
+        UnreadableValueException problem = problems.get(key);
+        if (problem != null) {
+            throw problem;
+        }
         Object value = values.get(key);
         Supplier<?> source = sources.get(key);
         if (value == null && source != null) {
@@ -36,6 +41,15 @@ public final class LazyValues extends AbstractMap<String, Object> {
             values.put((String) key, value);
         }
         return value;
+    }
+
+    @Override
+    public void readForLater(String name) {
+        try {
+            values.computeIfAbsent(name, missing -> sources.get(missing).get());
+        } catch (UnreadableValueException exception) {
+            problems.put(name, exception);
+        }
     }
 
     @Override

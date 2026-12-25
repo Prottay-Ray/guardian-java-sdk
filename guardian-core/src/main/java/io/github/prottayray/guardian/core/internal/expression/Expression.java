@@ -12,12 +12,14 @@ public final class Expression {
     private final CelRuntime.Program program;
     private final WorkLimit workLimit;
     private final QuickCheck quickCheck;
+    private final BodyUse bodyUse;
 
-    Expression(String source, CelRuntime.Program program, WorkLimit workLimit, QuickCheck quickCheck) {
+    Expression(String source, CelRuntime.Program program, WorkLimit workLimit, QuickCheck quickCheck, BodyUse bodyUse) {
         this.source = source;
         this.program = program;
         this.workLimit = workLimit;
         this.quickCheck = quickCheck;
+        this.bodyUse = bodyUse;
     }
 
     /**
@@ -26,6 +28,14 @@ public final class Expression {
      */
     public boolean isRuledOut(Map<?, ?> request) {
         return quickCheck.isFalse(request);
+    }
+
+    /** Reads what the expression needs of the body, for an evaluation after the application has read it. */
+    public void readBodyNow(Map<?, ?> request) {
+        // All other maps have their values already.
+        if (request instanceof BodyUse.Source source) {
+            bodyUse.readNow(source);
+        }
     }
 
     /**
