@@ -1,0 +1,96 @@
+package io.github.prottayray.guardian.core.internal.client;
+
+import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
+import java.net.ConnectException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.channels.ClosedChannelException;
+import java.nio.channels.UnresolvedAddressException;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.jspecify.annotations.Nullable;
+
+/** Sends signed requests to guardian-server and waits for the complete answer. */
+final class SignedHttpClient {
+
+    private static final String USER_AGENT = "guardian-java-sdk/"
+            + Objects.requireNonNullElse(SignedHttpClient.class.getPackage().getImplementationVersion(), "development");
+
+    private final ServerConnection connection;
+    private final RequestSigner signer;
+    private final Duration timeout;
+    private final Clock clock;
+    // A redirect is not followed, because the signature is only for the configured address.
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .build();
+
+    SignedHttpClient(ServerConnection connection, Duration timeout, Clock clock) {
+        this.connection = connection;
+        this.signer = new RequestSigner(connection);
+        this.timeout = timeout;
+        this.clock = clock;
+    }
+
+    HttpResponse<byte[]> get(String pathAndQuery, @Nullable String etag) throws ConfigurationLoadException {
+        URI uri = URI.create(connection.serverUrl() + pathAndQuery);
+        HttpRequest.Builder request = HttpRequest.newBuilder(uri)
+                .header("Accept", "application/json, application/problem+json")
+                .header("User-Agent", USER_AGENT);
+        signer.headers("GET", uri, "", clock.millis(), UUID.randomUUID().toString())
+                .forEach(request::header);
+        if (etag != null) {
+            request.header("If-None-Match", '"' + etag + '"');
+        }
+        return send(request.build());
+    }
+
+    private HttpResponse<byte[]> send(HttpRequest request) throws ConfigurationLoadException {
+        // The timeout of HttpRequest ends with the headers. This one also covers a body that stops halfway.
+        CompletableFuture<HttpResponse<byte[]>> response =
+                httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
+        try {
+            return response.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException exception) {
+            throw new ConfigurationLoadException(
+                    Reason.TIMEOUT,
+                    connection.serverUrl() + " did not answer completely within " + timeout.toMillis() + " ms",
+                    exception);
+        } catch (ExecutionException exception) {
+            throw new ConfigurationLoadException(
+                    Reason.UNREACHABLE,
+                    "The connection to " + connection.serverUrl() + " failed: " + describe(exception.getCause()),
+                    exception);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new ConfigurationLoadException(Reason.UNREACHABLE, "The application is stopping", exception);
+        } finally {
+            response.cancel(true);
+        }
+    }
+
+    // The JDK often gives the useful information only as the type of the innermost cause.
+    private static String describe(Throwable failure) {
+        Throwable cause = failure;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        if (cause instanceof UnresolvedAddressException) {
+            return "the host name is unknown";
+        }
+        if (failure instanceof ConnectException && cause instanceof ClosedChannelException) {
+            return "nothing accepts connections there";
+        }
+        String name = cause.getClass().getSimpleName();
+        return cause.getMessage() == null ? name : name + ", " + cause.getMessage();
+    }
+}
