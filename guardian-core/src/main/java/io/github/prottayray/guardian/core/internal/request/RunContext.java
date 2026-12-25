@@ -2,6 +2,7 @@ package io.github.prottayray.guardian.core.internal.request;
 
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.run.RunLock;
 import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import java.time.Instant;
@@ -10,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 
 /** The context of one run while the handler works with it. */
 public final class RunContext {
@@ -20,13 +22,15 @@ public final class RunContext {
     private final StageExecution execution;
     private final boolean enforced;
     private final ContextSize size;
+    private final LimitedLog log;
     private Map<String, Object> values;
 
-    RunContext(Flow flow, StageExecution execution, boolean enforced, ContextSize size) {
+    RunContext(Flow flow, StageExecution execution, boolean enforced, ContextSize size, LimitedLog log) {
         this.flow = flow;
         this.execution = execution;
         this.enforced = enforced;
         this.size = size;
+        this.log = log;
         this.values = execution.context();
     }
 
@@ -51,7 +55,7 @@ public final class RunContext {
             if (enforced) {
                 throw exception;
             }
-            LOG.error("{} of a flow that is not enforced: {}", name(), exception.getMessage());
+            log.write(LOG, Level.ERROR, name() + ", which is not enforced: " + exception.getMessage());
             return Optional.empty();
         }
     }

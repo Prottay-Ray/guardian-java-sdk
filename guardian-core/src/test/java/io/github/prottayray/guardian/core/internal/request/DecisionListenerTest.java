@@ -16,6 +16,7 @@ import io.github.prottayray.guardian.core.internal.cookie.CookieSettings;
 import io.github.prottayray.guardian.core.internal.cookie.RequestCookies;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.redis.RedisState;
 import io.github.prottayray.guardian.core.internal.redis.RunStores;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
@@ -45,7 +46,7 @@ class DecisionListenerTest {
     private final ListAppender<ILoggingEvent> lines = new ListAppender<>();
     private final Map<String, String> browser = new HashMap<>();
     private final List<String> heard = new ArrayList<>();
-    private final DecisionLog log = new DecisionLog();
+    private final LimitedLog log = new LimitedLog();
     private RunStores stores = RunStores.none();
     private FlowGuard guard;
 
@@ -197,6 +198,26 @@ class DecisionListenerTest {
     }
 
     @Test
+    void whenDefectHappensForEveryRequest_thenLogHasItsStackTraceOnlyOnce() {
+        Logger guardLogger = (Logger) LoggerFactory.getLogger(FlowGuard.class);
+        guardLogger.addAppender(lines);
+        stores = new BrokenStores();
+        use(NORMAL_SIZE, flow(1).stage("book", "storagePolicy", "SERVER").stage("pay"));
+
+        for (int i = 0; i < 100; i++) {
+            send("book");
+        }
+        guardLogger.detachAppender(lines);
+
+        assertThat(lines.list)
+                .filteredOn(line -> line.getFormattedMessage().startsWith("Checking a request"))
+                .hasSize(LimitedLog.LINES_PER_MINUTE);
+        assertThat(lines.list)
+                .filteredOn(line -> line.getThrowableProxy() != null)
+                .hasSize(1);
+    }
+
+    @Test
     void whenManyRequestsAreRefused_thenLogHasTheFirstOnesAndTheNumberOfOthers() {
         use(NORMAL_SIZE, flow(1).mode("MONITOR").stage("book").stage("pay").stage("confirm"));
         for (int i = 0; i < 100; i++) {
@@ -204,10 +225,10 @@ class DecisionListenerTest {
         }
         send("confirm");
 
-        assertThat(messages()).hasSize(DecisionLog.LINES_PER_MINUTE + 1);
+        assertThat(messages()).hasSize(LimitedLog.LINES_PER_MINUTE + 1);
         log.summarize();
         assertThat(messages())
-                .hasSize(DecisionLog.LINES_PER_MINUTE + 2)
+                .hasSize(LimitedLog.LINES_PER_MINUTE + 2)
                 .last()
                 .asString()
                 .startsWith("95 more times in the last minute: Flow \"Flow 1\" (1) would block a request for stage"
@@ -215,7 +236,7 @@ class DecisionListenerTest {
 
         log.summarize();
         send("pay");
-        assertThat(messages()).hasSize(DecisionLog.LINES_PER_MINUTE + 3);
+        assertThat(messages()).hasSize(LimitedLog.LINES_PER_MINUTE + 3);
     }
 
     @Test
@@ -229,7 +250,7 @@ class DecisionListenerTest {
         log.close();
 
         assertThat(messages())
-                .hasSize(DecisionLog.LINES_PER_MINUTE + 1)
+                .hasSize(LimitedLog.LINES_PER_MINUTE + 1)
                 .last()
                 .asString()
                 .startsWith("15 more times")
@@ -251,7 +272,8 @@ class DecisionListenerTest {
                 new StorageSettings(
                         TestKeys.ring("k1"), new CookieSettings(null, true, cookieSize, 7_168), stores, 16_384),
                 Clock.systemUTC(),
-                DecisionListener.all(List.of(first, new Recorder(), log)));
+                DecisionListener.all(List.of(first, new Recorder(), new DecisionLog(log))),
+                log);
     }
 
     private GuardedRequest send(String stage) {

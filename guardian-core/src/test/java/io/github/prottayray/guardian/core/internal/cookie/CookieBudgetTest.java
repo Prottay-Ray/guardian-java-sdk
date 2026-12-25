@@ -2,6 +2,7 @@ package io.github.prottayray.guardian.core.internal.cookie;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +55,8 @@ class CookieBudgetTest {
     }
 
     private static List<String> fit(Map<String, String> existing, long headersSize, CookieChange... changes) {
-        return CookieBudget.fit(SETTINGS, new RequestCookies(existing, headersSize), List.of(changes)).stream()
+        return CookieBudget.fit(SETTINGS, new RequestCookies(existing, headersSize), List.of(changes), new LimitedLog())
+                .stream()
                 .map(CookieChange::toString)
                 .toList();
     }

@@ -13,6 +13,7 @@ import io.github.prottayray.guardian.core.internal.key.InvalidKeyException;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.key.MasterKey;
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.redis.RunStores;
 import io.github.prottayray.guardian.core.internal.request.DecisionListener;
 import io.github.prottayray.guardian.core.internal.request.FlowGuard;
@@ -45,11 +46,12 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
     /** The outcome of the last request, in the words of the file. */
     final Map<String, Object> outcome = new LinkedHashMap<>();
 
+    private final LimitedLog log = new LimitedLog();
     private final KeyRing keys = randomKeys();
-    private final RunStores stores = RunStores.in(new InMemoryRedis(() -> now().toEpochMilli()), keys);
+    private final RunStores stores = RunStores.in(new InMemoryRedis(() -> now().toEpochMilli()), keys, log);
     private final InstantSource clock = this::now;
     final FlowGuard guard = new FlowGuard(
-            this, new StorageSettings(keys, COOKIES, stores, BIG_ENOUGH), clock.withZone(ZoneOffset.UTC), this);
+            this, new StorageSettings(keys, COOKIES, stores, BIG_ENOUGH), clock.withZone(ZoneOffset.UTC), this, log);
     private ConfigurationSource all;
     private Instant now = Instant.parse("2026-12-25T12:00:00Z");
     private long flowId;
@@ -149,7 +151,7 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
         RunLock lock = stores.forScope(scope()).start(flowId);
         StageExecution execution = StageExecution.first(version(), stage).with(lock);
         Run run = execution.succeed(context, now).orElseThrow();
-        lock.save(run, true, execution.indexChange(run));
+        lock.save(run, true, execution.indexChange(run, log));
         return cookies().refer(flowId, new RunReference(run.id(), run.flowVersionId()), now, run.endsAt());
     }
 

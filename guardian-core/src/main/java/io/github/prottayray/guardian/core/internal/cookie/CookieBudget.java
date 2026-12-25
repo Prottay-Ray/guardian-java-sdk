@@ -1,5 +1,6 @@
 package io.github.prottayray.guardian.core.internal.cookie;
 
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 
 /**
  * Keeps the headers of the next request small enough. A web server refuses a request with too many headers before
@@ -19,20 +21,23 @@ final class CookieBudget {
     private static final int SEPARATORS = "=; ".length();
 
     private final CookieSettings settings;
+    private final LimitedLog log;
     private final long sizeOfOtherHeaders;
     // The cookies of Guardian that the browser will have after this response.
     private final Map<String, String> cookies;
     private final Map<String, CookieChange> changes = new LinkedHashMap<>();
 
-    private CookieBudget(CookieSettings settings, RequestCookies request) {
+    private CookieBudget(CookieSettings settings, RequestCookies request, LimitedLog log) {
         this.settings = settings;
+        this.log = log;
         this.cookies = new HashMap<>(request.guardianCookies());
         this.sizeOfOtherHeaders = request.headersSize() - sizeOfAll();
     }
 
     /** Returns the changes that the response can make, with more removals if they are needed. */
-    static List<CookieChange> fit(CookieSettings settings, RequestCookies request, List<CookieChange> wanted) {
-        CookieBudget budget = new CookieBudget(settings, request);
+    static List<CookieChange> fit(
+            CookieSettings settings, RequestCookies request, List<CookieChange> wanted, LimitedLog log) {
+        CookieBudget budget = new CookieBudget(settings, request, log);
         wanted.forEach(budget::apply);
         List<CookieChange> added =
                 wanted.stream().filter(change -> !change.isRemoval()).toList();
@@ -67,11 +72,10 @@ final class CookieBudget {
             removed.add(largest);
         }
         if (!removed.isEmpty()) {
-            LOG.warn(
-                    "Removed the cookies {} to make room for {}. The user has to start these flows again. Keep less"
-                            + " context in flows that share a browser",
-                    removed,
-                    names);
+            String reason = " to make room for " + names + ". The user has to start these flows again. Keep less"
+                    + " context in flows that share a browser";
+            // A client can send cookies with any name.
+            log.write(LOG, Level.WARN, "Removed cookies" + reason, "Removed the cookies " + removed + reason);
         }
     }
 
@@ -85,18 +89,19 @@ final class CookieBudget {
             if (!isTooLarge()) {
                 return;
             }
-            LOG.error(
-                    "The cookie {} with {} characters was not set, so the user has to start the flow again. The next"
-                            + " request would have about {} characters of headers, and {} of them would be cookies of"
-                            + " Guardian. The limits are {} and {}. Keep less context, or make the cookies of the"
-                            + " application smaller. When the web server accepts longer headers, raise"
-                            + " guardian.cookie.max-request-headers-size",
-                    change.name(),
-                    change.value().length(),
-                    sizeOfOtherHeaders + sizeOfAll(),
-                    sizeOfAll(),
-                    settings.maxRequestHeadersSize(),
-                    settings.maxTotalSize());
+            String advice = ". Keep less context, or make the cookies of the application smaller. When the web server"
+                    + " accepts longer headers, raise guardian.cookie.max-request-headers-size";
+            String cookie = "The cookie " + change.name();
+            String result = " was not set, so the user has to start the flow again";
+            log.write(
+                    LOG,
+                    Level.ERROR,
+                    cookie + result + advice,
+                    cookie + " with " + change.value().length() + " characters" + result
+                            + ". The next request would have about " + (sizeOfOtherHeaders + sizeOfAll())
+                            + " characters of headers, and " + sizeOfAll()
+                            + " of them would be cookies of Guardian. The limits are "
+                            + settings.maxRequestHeadersSize() + " and " + settings.maxTotalSize() + advice);
             apply(CookieChange.remove(change.name()));
         }
     }

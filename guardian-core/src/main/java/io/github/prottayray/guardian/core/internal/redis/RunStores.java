@@ -5,6 +5,7 @@ import io.github.prottayray.guardian.core.internal.configuration.ConfigurationSt
 import io.github.prottayray.guardian.core.internal.expression.ValueGroup;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.run.Run;
 import io.github.prottayray.guardian.core.internal.run.RunLock;
 import io.github.prottayray.guardian.core.internal.run.RunLockException;
@@ -35,9 +36,9 @@ public interface RunStores extends AutoCloseable {
     void close();
 
     /** Keeps runs in Redis. */
-    static RunStores in(ScriptRunner runner, KeyRing keyRing) {
+    static RunStores in(ScriptRunner runner, KeyRing keyRing, LimitedLog log) {
         PausingScripts scripts = new PausingScripts(runner, System::nanoTime);
-        LockRenewal renewal = new LockRenewal().start();
+        LockRenewal renewal = new LockRenewal(log).start();
         return new RunStores() {
 
             @Override

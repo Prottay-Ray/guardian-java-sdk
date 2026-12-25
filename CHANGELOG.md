@@ -20,5 +20,5 @@ The first release will be 1.0.0.
 - Metrics through Micrometer, when the application has it: what flows say about requests and why, the time that Guardian adds, Redis, and the age of the configuration
 - A part `guardian` in the health of the application. It never says `DOWN`, so Guardian cannot take an application out of service
 - `FlowRefusalListener` tells the application about refused requests
-- The log has a summary when many requests are refused for the same reason
+- The log has a summary when many requests are refused for the same reason, or cause the same warning or error
 - Lookups: a request without a cookie, such as a webhook of a payment provider, finds its run by a value that the application stored. It never receives the cookie of the user

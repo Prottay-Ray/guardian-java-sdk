@@ -45,7 +45,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [31](#31-metrics) | What do operators see, and under which names? | Metrics through Micrometer, with names of flows and stages but never values of a request | Step 6 | Agreed |
 | [32](#32-health) | Can Guardian make an application unhealthy? | Never. `UNKNOWN` says that something needs attention | Step 6 | Agreed |
 | [33](#33-telling-the-application-about-refused-requests) | How does an application react to a refused request? | Beans of `FlowRefusalListener`, in a thread of their own | Step 6 | Agreed |
-| [34](#34-many-refused-requests-in-the-log) | What if many requests are refused? | 5 lines a minute for each reason, then their number | Step 6 | Agreed |
+| [34](#34-many-requests-with-the-same-problem-in-the-log) | What if many requests are refused, or cause the same error? | 5 lines a minute for each problem, then their number | Step 6 | Changed |
 
 ## Configuration
 
@@ -809,13 +809,19 @@ An application can declare beans of `FlowRefusalListener`, in the same way as a 
 
 **Rejected:** events of Spring. By default, a listener of an event runs in the thread that publishes it, and an application can change this for all of its events. The thread and the limit would then depend on settings that have nothing to do with Guardian.
 
-### 34. Many refused requests in the log
+### 34. Many requests with the same problem in the log
 
 A flow in `MONITOR` can refuse every request, for example when its first stage is missing. One line for each would fill the disk.
 
 For the same flow, stage and reason, the log has the first 5 requests of a minute in full, and then one line that says how many more there were. A new reason is always seen at once, however many others there are. The metrics have the exact numbers.
 
 This also applies in `ENFORCE`, where somebody could send blocked requests on purpose.
+
+**Changed:** the same limit holds for every other warning and error that a request can cause, such as a response check that fails, a value that does not fit, a run that cannot be saved, or a defect in Guardian.
+
+- What counts as the same problem never contains anything that a client can choose, or a number that is different every time. Otherwise every request would be a new problem.
+- After 1,000 different problems in a minute, all others count as one. No application has so many, so this only limits the harm of a mistake in the rule above.
+- Only the first line of a defect has the stack trace. The others name the exception and the line where it happened.
 
 **Rejected:** a sample, such as every hundredth request. A rare problem would then be missing.
 

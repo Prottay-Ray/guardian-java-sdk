@@ -212,7 +212,7 @@ For percentiles, set `management.metrics.distribution.percentiles-histogram.guar
 
 **Health.** `/actuator/health` has a part `guardian`. It is `UP`, or `UNKNOWN` when something needs attention, and its details say what. It is never `DOWN`, because Guardian must not take your application out of service. `management.health.guardian.enabled=false` removes it.
 
-**The log** has every reason for which requests are refused. When there are many, it has the first 5 of each kind in a minute, and then their number.
+**The log** has every reason for which requests are refused. When there are many, it has the first 5 of each kind in a minute, and then their number. The same holds for warnings and errors that requests cause, so nobody can fill your disk with requests.
 
 **To react in your application,** for example to alert somebody, declare a bean:
 

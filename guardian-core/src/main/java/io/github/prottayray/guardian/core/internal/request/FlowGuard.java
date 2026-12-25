@@ -5,6 +5,7 @@ import io.github.prottayray.guardian.core.internal.configuration.ConfigurationSo
 import io.github.prottayray.guardian.core.internal.configuration.EnforcementMode;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.RequestCheck;
 import io.github.prottayray.guardian.core.internal.run.RequestDecision;
@@ -27,13 +28,20 @@ public final class FlowGuard {
     private final StorageSettings settings;
     private final Clock clock;
     private final DecisionListener listener;
+    private final LimitedLog log;
     private volatile @Nullable ScopedStorage lastStorage;
 
-    public FlowGuard(ConfigurationSource source, StorageSettings settings, Clock clock, DecisionListener listener) {
+    public FlowGuard(
+            ConfigurationSource source,
+            StorageSettings settings,
+            Clock clock,
+            DecisionListener listener,
+            LimitedLog log) {
         this.source = source;
         this.settings = settings;
         this.clock = clock;
         this.listener = listener;
+        this.log = log;
     }
 
     /** Checks a request. Empty when it belongs to no flow, or when there is no configuration yet. */
@@ -58,16 +66,20 @@ public final class FlowGuard {
         }
         return results.isEmpty()
                 ? Optional.empty()
-                : Optional.of(new GuardedRequest(new RequestDecision(results), request, storage, clock, listener));
+                : Optional.of(new GuardedRequest(
+                        new RequestDecision(results), request, storage, clock, new Reports(listener, log)));
     }
 
     // A defect in Guardian affects only the flow in which it happens, and blocks only when it is enforced.
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
-    private static Optional<FlowResult> check(RequestCheck check, Flow flow) {
+    private Optional<FlowResult> check(RequestCheck check, Flow flow) {
         try {
             return check.check(flow);
         } catch (RuntimeException exception) {
-            LOG.error("Checking a request against flow \"{}\" ({}) failed", flow.name(), flow.id(), exception);
+            log.writeDefect(
+                    LOG,
+                    "Checking a request against flow \"" + flow.name() + "\" (" + flow.id() + ") failed",
+                    exception);
             return flow.enforcementMode() == EnforcementMode.DISABLED
                     ? Optional.empty()
                     : Optional.of(FlowResult.unavailable(flow, "Guardian has a defect"));

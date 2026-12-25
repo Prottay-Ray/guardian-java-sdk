@@ -3,6 +3,7 @@ package io.github.prottayray.guardian.core.internal.cookie;
 import io.github.prottayray.guardian.core.internal.key.KeyPurpose;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.run.FoundRun;
 import io.github.prottayray.guardian.core.internal.run.Run;
 import io.github.prottayray.guardian.core.internal.run.RunReference;
@@ -70,7 +71,7 @@ public final class RunCookies {
     }
 
     /** Makes sure that the headers of the next request do not get too long. */
-    public List<CookieChange> fit(RequestCookies request, List<CookieChange> changes) {
-        return CookieBudget.fit(settings, request, changes);
+    public List<CookieChange> fit(RequestCookies request, List<CookieChange> changes, LimitedLog log) {
+        return CookieBudget.fit(settings, request, changes, log);
     }
 }

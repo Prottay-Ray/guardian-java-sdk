@@ -1,11 +1,13 @@
 package io.github.prottayray.guardian.core.internal.request;
 
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 
 /**
  * The context of all runs of one request.
@@ -17,10 +19,12 @@ public final class RequestContext {
     private static final Logger LOG = LoggerFactory.getLogger(RequestContext.class);
 
     private final List<RunContext> runs;
+    private final LimitedLog log;
     private boolean closed;
 
-    RequestContext(List<RunContext> runs) {
+    RequestContext(List<RunContext> runs, LimitedLog log) {
         this.runs = List.copyOf(runs);
+        this.log = log;
     }
 
     public List<RunContext> runs() {
@@ -38,10 +42,16 @@ public final class RequestContext {
                 if (run.isEnforced()) {
                     throw exception;
                 }
-                LOG.error("A value was left out of a flow that is not enforced. {}", exception.getMessage());
+                String text = "A value was left out of a flow that is not enforced. " + exception.getMessage();
+                log.write(LOG, Level.ERROR, withoutNumbers(text), text);
             }
         }
         changes.forEach(RunContext::replace);
+    }
+
+    // The size of a value is almost never the same.
+    private static String withoutNumbers(String text) {
+        return text.replaceAll("=\\d+", "=n").replaceAll("\\d+ (characters|bytes)", "n $1");
     }
 
     private void requireOpen() {
@@ -80,7 +90,7 @@ public final class RequestContext {
             if (enforced) {
                 throw new IllegalStateException(problem);
             }
-            LOG.error(problem);
+            log.write(LOG, Level.ERROR, problem);
             return Optional.empty();
         }
         return owners.stream().findFirst().flatMap(run -> run.get(key, type));

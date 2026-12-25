@@ -10,6 +10,7 @@ These rules keep the code easy to read and to change. The build enforces most of
 |---|---|
 | `client` | Signed requests to guardian-server |
 | `json` | Reading JSON strictly |
+| `log` | Limits how often requests can write the same to the log |
 | `expression` | Compiling and running CEL expressions |
 | `configuration` | The compiled configuration, its refresh in the background, and the saved copy in a file |
 | `run` | The rules of a flow: which stage a request is, and whether it may happen now |
@@ -93,7 +94,7 @@ Classes log through SLF4J.
 | `WARN` | Guardian works, but not as it should |
 | `ERROR` | A flow that cannot be protected |
 
-A lasting problem is logged once, not at every refresh. Log IDs and names only. Never log secrets, keys, cookies, signatures, or values from requests.
+A lasting problem is logged once, not at every refresh. Everything that a request can cause goes through `LimitedLog`, so that nobody can fill the disk with requests. Log IDs and names only. Never log secrets, keys, cookies, signatures, or values from requests.
 
 ## Tests
 

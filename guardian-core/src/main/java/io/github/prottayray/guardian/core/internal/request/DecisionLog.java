@@ -1,48 +1,34 @@
 package io.github.prottayray.guardian.core.internal.request;
 
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.Problem;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 
-/**
- * Writes to the log which requests flows refuse. When many are refused for the same reason, it writes the first ones of
- * each minute, and then how many more there were. Otherwise they could fill the disk.
- */
-public final class DecisionLog implements DecisionListener, AutoCloseable {
-
-    static final int LINES_PER_MINUTE = 5;
+/** Writes to the log which requests flows refuse. */
+public final class DecisionLog implements DecisionListener {
 
     private static final Logger LOG = LoggerFactory.getLogger(DecisionLog.class);
 
-    // Stays small, because the number of stages is limited, and so is what can be wrong with a request.
-    private final Map<String, Long> refusals = new ConcurrentHashMap<>();
-    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(task -> {
-        Thread thread = new Thread(task, "guardian-log");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final LimitedLog log;
 
-    /** Writes a summary every minute from now on. */
-    public DecisionLog start() {
-        executor.scheduleAtFixedRate(this::summarize, 1, 1, TimeUnit.MINUTES);
-        return this;
+    public DecisionLog(LimitedLog log) {
+        this.log = log;
     }
 
     @Override
     public void refused(FlowResult result) {
         String request = describe(result);
         Problem problem = result.problem();
-        if (refusals.merge(request + ": " + kindOf(problem), 1L, Long::sum) <= LINES_PER_MINUTE) {
-            LOG.info("{}: {}", request, problem == null ? "" : problem.text());
-        }
+        log.write(
+                LOG,
+                Level.INFO,
+                request + ": " + kindOf(problem),
+                request + ": " + (problem == null ? "" : problem.text()));
     }
 
     // Names and IDs only, because the path and all values can be private.
@@ -63,21 +49,5 @@ public final class DecisionLog implements DecisionListener, AutoCloseable {
             case TOO_LATE -> "it came too late after the stage before";
             default -> problem.text();
         };
-    }
-
-    /** Writes how many refusals are missing in the log, and counts from the beginning again. */
-    void summarize() {
-        for (String kind : refusals.keySet()) {
-            Long count = refusals.remove(kind);
-            if (count != null && count > LINES_PER_MINUTE) {
-                LOG.info("{} more times in the last minute: {}", count - LINES_PER_MINUTE, kind);
-            }
-        }
-    }
-
-    @Override
-    public void close() {
-        executor.shutdownNow();
-        summarize();
     }
 }

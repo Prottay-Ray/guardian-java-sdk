@@ -11,6 +11,7 @@ import io.github.prottayray.guardian.core.internal.cookie.CookieSettings;
 import io.github.prottayray.guardian.core.internal.cookie.RequestCookies;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.redis.RunStores;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
@@ -30,6 +31,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class FlowGuardTest {
 
     private final Map<String, String> browser = new HashMap<>();
+    private final LimitedLog log = new LimitedLog();
     private final KeyRing keyRing = TestKeys.ring("k1");
     private TestConfiguration configuration;
     private GuardedRequest last;
@@ -258,7 +260,8 @@ class FlowGuardTest {
                 configuration,
                 new StorageSettings(keyRing, new CookieSettings(null, true, 4_096, 7_168), RunStores.none(), 16_384),
                 Clock.systemUTC(),
-                new DecisionLog());
+                new DecisionLog(log),
+                log);
         last = guard.check(new IncomingRequest(
                         Map.of("method", "POST", "path", "/" + stage, "body", body),
                         new RequestCookies(Map.copyOf(browser), 0)))

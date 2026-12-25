@@ -3,6 +3,7 @@ package io.github.prottayray.guardian.core.internal.run;
 import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.configuration.StoragePolicy;
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -70,8 +71,8 @@ public record StageExecution(
     }
 
     /** By which values lookups find the run from now on. */
-    public IndexChange indexChange(@Nullable Run next) {
-        return RunIndex.change(version, before, next);
+    public IndexChange indexChange(@Nullable Run next, LimitedLog log) {
+        return RunIndex.change(version, before, next, log);
     }
 
     private Run start(Stage.StoredState state, Map<String, Object> context, Instant now) {

@@ -1,9 +1,7 @@
 package io.github.prottayray.guardian.spring.boot;
 
-import io.github.prottayray.guardian.core.internal.client.ConfigurationClient;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
-import io.github.prottayray.guardian.core.internal.configuration.RefreshSettings;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.request.DecisionListener;
 import io.github.prottayray.guardian.core.internal.request.FlowGuard;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
@@ -53,6 +51,8 @@ public class GuardianAutoConfiguration {
     @EnableConfigurationProperties(GuardianProperties.class)
     @Import({
         DecisionConfiguration.class,
+        RefreshConfiguration.class,
+        StorageConfiguration.class,
         MetricsConfiguration.class,
         SpringBoot3HealthConfiguration.class,
         SpringBoot4HealthConfiguration.class
@@ -70,42 +70,6 @@ public class GuardianAutoConfiguration {
         }
 
         @Bean
-        RunStores guardianRunStores(
-                GuardianProperties properties,
-                GuardianSettings settings,
-                ObjectProvider<SslBundles> bundles,
-                ObjectProvider<TimeListener> times) {
-            return properties.redis().isConfigured()
-                    ? RedisFactory.create(
-                            properties.redis(),
-                            settings.keyRing(),
-                            bundles.getIfAvailable(),
-                            times.getIfAvailable(() -> TimeListener.NONE))
-                    : RunStores.none();
-        }
-
-        @Bean
-        ConfigurationRefresher guardianConfigurationRefresher(
-                GuardianProperties properties, GuardianSettings settings, RunStores stores) {
-            GuardianProperties.Configuration configuration = properties.configuration();
-            Clock clock = Clock.systemUTC();
-            return new ConfigurationRefresher(
-                    new ConfigurationClient(settings.connection(), configuration.requestTimeout(), clock),
-                    ConfigurationStores.create(configuration, settings, stores),
-                    new RefreshSettings(
-                            configuration.refreshInterval(),
-                            configuration.startupTimeout(),
-                            configuration.required(),
-                            properties.redis().isConfigured()),
-                    clock);
-        }
-
-        @Bean
-        ConfigurationLifecycle guardianConfigurationLifecycle(ConfigurationRefresher refresher) {
-            return new ConfigurationLifecycle(refresher);
-        }
-
-        @Bean
         @ConditionalOnMissingBean
         BlockedRequestHandler guardianBlockedRequestHandler() {
             return new ProblemResponse();
@@ -113,17 +77,16 @@ public class GuardianAutoConfiguration {
 
         @Bean
         FlowGuard guardianFlowGuard(
-                GuardianProperties properties,
                 ConfigurationRefresher refresher,
-                GuardianSettings settings,
-                RunStores stores,
-                ObjectProvider<DecisionListener> listeners) {
-            int maxContextInRedis = (int) properties.redis().maxContextSize().toBytes();
+                StorageSettings storage,
+                ObjectProvider<DecisionListener> listeners,
+                LimitedLog log) {
             return new FlowGuard(
                     refresher,
-                    new StorageSettings(settings.keyRing(), settings.cookies(), stores, maxContextInRedis),
+                    storage,
                     Clock.systemUTC(),
-                    DecisionListener.all(listeners.orderedStream().toList()));
+                    DecisionListener.all(listeners.orderedStream().toList()),
+                    log);
         }
 
         @Bean
