@@ -5,6 +5,12 @@ buildscript {
     configurations.classpath {
         resolutionStrategy.activateDependencyLocking()
     }
+    dependencies {
+        constraints {
+            // The version that the CycloneDX plugin brings along has a known vulnerability.
+            classpath("com.google.guava:guava:33.7.2-jre")
+        }
+    }
 }
 
 plugins {

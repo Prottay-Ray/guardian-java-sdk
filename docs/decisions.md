@@ -925,7 +925,7 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 
 - **The tests run in a job without secrets.** The job that has the key and the token runs only what creates and uploads the files. It uses no cache, because another workflow could have put something into it.
 - **Gradle's own plugins sign and write the files,** and a short script with `curl` uploads them. Plugins that do all of this exist, but they would be more code that sees the key.
-- **One plugin is new: CycloneDX.** It writes the SBOM, the list of all libraries, including those inside the jar of `guardian-core`, which no other file names. It runs only in the build, and nothing of it gets into the SDK.
+- **One plugin is new: CycloneDX.** It writes the SBOM, the list of all libraries, including those inside the jar of `guardian-core`, which no other file names. It runs only in the build, and nothing of it gets into the SDK. It brings about 50 libraries into the build that also signs, so their versions are locked, and checked for known vulnerabilities like all others.
 - `./gradlew centralBundle` creates the same files on any computer, so the whole way up to the upload can be tried without publishing.
 
 **Rejected:** publishing with every tag. A tag is quickly created by mistake.
