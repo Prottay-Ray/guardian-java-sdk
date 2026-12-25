@@ -42,6 +42,8 @@ public final class TestApplication implements AutoCloseable {
             Map<String, String> arguments = new LinkedHashMap<>();
             Stream.of(
                             Stream.of(
+                                    // On all addresses, the port could also belong to a server on only this one.
+                                    "server.address=127.0.0.1",
                                     "server.port=0",
                                     "spring.application.name=" + FakeGuardianServer.SERVICE_NAME,
                                     "guardian.server-url=" + server.url(),
@@ -70,7 +72,7 @@ public final class TestApplication implements AutoCloseable {
 
     /** Another user of the application. */
     public Browser newBrowser() {
-        return new Browser("http://localhost:" + context.getEnvironment().getProperty("local.server.port"));
+        return new Browser("http://127.0.0.1:" + context.getEnvironment().getProperty("local.server.port"));
     }
 
     /** A bean of the application. */
