@@ -1,0 +1,70 @@
+<?xml version="1.0"?>
+<ruleset name="guardian"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.github.io/schema/ruleset_2_0_0.xsd">
+
+    <description>Code smells, design limits and likely bugs in production code</description>
+
+    <rule ref="category/java/bestpractices.xml">
+        <!-- SLF4J's {} placeholders already skip formatting when a level is off. -->
+        <exclude name="GuardLogStatement"/>
+    </rule>
+
+    <rule ref="category/java/codestyle.xml">
+        <!-- The compiler already rejects reassignment where it matters, and final everywhere hides the logic. -->
+        <exclude name="LocalVariableCouldBeFinal"/>
+        <exclude name="MethodArgumentCouldBeFinal"/>
+        <!-- Early returns keep nesting low. -->
+        <exclude name="OnlyOneReturn"/>
+        <!-- Variables are declared where they are first needed. -->
+        <exclude name="LocalVariableDeclarationShouldBeAtStartOfBlock"/>
+        <!-- Package-private access is deliberate, and a constructor that does nothing adds nothing. -->
+        <exclude name="CommentDefaultAccessModifier"/>
+        <exclude name="AtLeastOneConstructor"/>
+        <exclude name="ShortVariable"/>
+        <exclude name="LongVariable"/>
+        <exclude name="ShortMethodName"/>
+        <exclude name="ShortClassName"/>
+    </rule>
+    <rule ref="category/java/codestyle.xml/ShortVariable">
+        <properties>
+            <property name="minimum" value="2"/>
+        </properties>
+    </rule>
+    <rule ref="category/java/codestyle.xml/LongVariable">
+        <properties>
+            <property name="minimum" value="40"/>
+        </properties>
+    </rule>
+
+    <rule ref="category/java/design.xml">
+        <!-- Cannot tell fluent APIs from reaching into other objects. -->
+        <exclude name="LawOfDemeter"/>
+        <exclude name="AbstractClassWithoutAnyMethod"/>
+        <!-- ArchitectureTest covers package dependencies. -->
+        <exclude name="LoosePackageCoupling"/>
+    </rule>
+
+    <rule ref="category/java/errorprone.xml">
+        <exclude name="AvoidLiteralsInIfCondition"/>
+        <!-- Accessors are named like those of records. -->
+        <exclude name="AvoidFieldNameMatchingMethodName"/>
+    </rule>
+    <rule ref="category/java/errorprone.xml/AvoidLiteralsInIfCondition">
+        <properties>
+            <property name="ignoreMagicNumbers" value="-1,0,1"/>
+        </properties>
+    </rule>
+
+    <rule ref="category/java/multithreading.xml">
+        <!-- Flags every local map, although none is shared between threads. -->
+        <exclude name="UseConcurrentHashMap"/>
+        <!-- Loading the configuration in the background is the purpose of the SDK. -->
+        <exclude name="DoNotUseThreads"/>
+        <!-- One thread replaces the configuration, and requests only read it. -->
+        <exclude name="AvoidUsingVolatile"/>
+    </rule>
+    <rule ref="category/java/performance.xml"/>
+    <rule ref="category/java/security.xml"/>
+</ruleset>

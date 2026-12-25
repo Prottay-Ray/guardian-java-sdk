@@ -1,0 +1,64 @@
+description = "Protects the requests of a Spring Boot application with Guardian flows"
+
+// The tests run with both supported versions of Spring Boot.
+val boot4Test =
+    sourceSets.create("boot4Test") {
+        java.srcDir("src/test/java")
+        resources.srcDir("src/test/resources")
+        compileClasspath += sourceSets.main.get().output
+        runtimeClasspath += sourceSets.main.get().output
+    }
+
+dependencies {
+    api(project(":guardian-core"))
+    implementation(libs.slf4j.api)
+
+    // An application always has its own version of Spring Boot, so the starter does not bring one along.
+    val boot3 = platform("org.springframework.boot:spring-boot-dependencies:${libs.versions.spring.boot3.get()}")
+    compileOnly(boot3)
+    compileOnly("org.springframework.boot:spring-boot-actuator")
+    compileOnly("org.springframework.boot:spring-boot-autoconfigure")
+    compileOnly(libs.jspecify)
+    annotationProcessor(boot3)
+    annotationProcessor("org.springframework.boot:spring-boot-autoconfigure-processor")
+    annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
+
+    testImplementation(boot3)
+    testImplementation(testFixtures(project(":guardian-core")))
+    testImplementation("org.springframework.boot:spring-boot-starter-actuator")
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-web")
+    // Old enough to break CEL, if it were not part of guardian-core under other package names.
+    testImplementation(libs.protobuf.old)
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
+    constraints {
+        // Spring Boot 3.5 gets no more free updates, and the versions it chose have known vulnerabilities.
+        compileOnly("com.fasterxml.jackson.core:jackson-core:2.21.10")
+        testImplementation("com.fasterxml.jackson.core:jackson-databind:2.21.10")
+        testImplementation("org.apache.logging.log4j:log4j-api:2.26.1")
+        testImplementation("org.apache.tomcat.embed:tomcat-embed-core:10.1.63")
+    }
+
+    val boot4 = platform("org.springframework.boot:spring-boot-dependencies:${libs.versions.spring.boot4.get()}")
+    "boot4TestImplementation"(boot4)
+    "boot4TestImplementation"(project(":guardian-core"))
+    "boot4TestImplementation"(testFixtures(project(":guardian-core")))
+    "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-actuator")
+    "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-test")
+    "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-webmvc")
+    "boot4TestImplementation"(libs.protobuf.old)
+    "boot4TestRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+}
+
+val boot4TestTask =
+    tasks.register<Test>("boot4Test") {
+        group = "verification"
+        description = "Runs the tests with Spring Boot 4."
+        testClassesDirs = boot4Test.output.classesDirs
+        classpath = boot4Test.runtimeClasspath
+    }
+
+tasks.check {
+    dependsOn(boot4TestTask)
+}

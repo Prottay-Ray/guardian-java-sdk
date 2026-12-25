@@ -1,0 +1,76 @@
+import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+
+plugins {
+    alias(libs.plugins.shadow)
+}
+
+description = "Configuration, expressions and flow rules of Guardian, without Spring"
+
+// Libraries that become part of the jar. docs/decisions.md, number 2, explains why.
+val bundled =
+    configurations.create("bundled") {
+        isCanBeConsumed = false
+    }
+
+configurations {
+    compileOnly { extendsFrom(bundled) }
+    testImplementation { extendsFrom(bundled) }
+    // The fixtures do not need the SDK, and the tests use its classes instead of the finished jar.
+    testFixturesApi { withDependencies { removeIf { it is ProjectDependency } } }
+}
+
+dependencies {
+    bundled(libs.cel.compiler)
+    bundled(libs.cel.runtime)
+
+    implementation(libs.jackson.core)
+    implementation(libs.slf4j.api)
+    compileOnly(libs.jspecify)
+
+    testFixturesApi(libs.archunit)
+    testFixturesImplementation(libs.jackson.core)
+
+    testImplementation(sourceSets.main.get().output)
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.assertj)
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.logback)
+    testRuntimeOnly(libs.junit.launcher)
+}
+
+val shadedPackage = "io.github.prottayray.guardian.core.internal.shaded"
+
+val shadowJar =
+    tasks.named<ShadowJar>("shadowJar") {
+        archiveClassifier = ""
+        configurations = listOf(bundled)
+        // Annotations that nothing reads at runtime.
+        dependencies {
+            exclude(dependency("com.google.auto.value:.*:.*"))
+            exclude(dependency("com.google.errorprone:.*:.*"))
+            exclude(dependency("com.google.j2objc:.*:.*"))
+            exclude(dependency("org.jspecify:.*:.*"))
+        }
+        listOf("cel.parser", "com.google.common", "com.google.protobuf", "com.google.re2j", "com.google.thirdparty")
+            .plus(listOf("dev.cel", "org.antlr"))
+            .forEach { relocate(it, "$shadedPackage.$it") }
+        exclude("META-INF/proguard/**", "google/**", "**/module-info.class")
+        mergeServiceFiles()
+    }
+
+tasks.jar {
+    archiveClassifier = "plain"
+}
+
+shadow {
+    addShadowVariantIntoJavaComponent = false
+}
+
+// Everyone who uses this module, including the starter, gets the jar with the bundled libraries.
+listOf(configurations.apiElements, configurations.runtimeElements).forEach { elements ->
+    elements {
+        outgoing.artifacts.clear()
+        outgoing.variants.clear()
+        outgoing.artifact(shadowJar)
+    }
+}

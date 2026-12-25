@@ -1,0 +1,92 @@
+# Working on guardian-java-sdk
+
+These rules keep the code easy to read and to change. The build enforces most of them. [README.md](README.md) explains what the SDK does, and [docs/decisions.md](docs/decisions.md) why it does it this way.
+
+## Structure
+
+`guardian-core` knows neither Spring nor the Servlet API. Its packages are under `io.github.prottayray.guardian.core.internal`.
+
+| Package | Contains |
+|---|---|
+| `client` | Signed requests to guardian-server |
+| `json` | Reading JSON strictly |
+| `expression` | Compiling and running CEL expressions |
+| `configuration` | The compiled configuration, and its refresh in the background |
+
+`guardian-spring-boot-starter` connects the core to an application: properties, auto-configuration, startup and shutdown. Its package is `io.github.prottayray.guardian.spring.boot`.
+
+`guardian-core/src/testFixtures` has what the tests of both modules share, such as `FakeGuardianServer`, which checks signatures like the real one.
+
+## Rules for a library
+
+The SDK runs inside applications that we do not know.
+
+- **The public API stays small.** Everything else is package-private or in a package called `internal`, which applications must not use. The files in `api/` list every public type and member. `ArchitectureTest` fails when they do not match the code, so that a change to the API is always a decision.
+- **No new dependencies without a decision.** Each one can clash with the version that the application needs. [Decision 2](docs/decisions.md#2-libraries-in-the-core) explains which ones there are and why CEL is inside the jar.
+- **No request waits for guardian-server.** Loading happens on one background thread, which ends with the application.
+- **Secrets never appear** in a log, an exception, `toString`, an actuator endpoint or a metric.
+- **Messages say what to change.** Someone who reads a failed start has never seen this code.
+
+## Build and checks
+
+```bash
+./gradlew build          # everything below, plus the tests
+./gradlew spotlessApply  # fix formatting
+```
+
+The build needs Java 17 and nothing else. It fails when any of these reports a problem:
+
+| Check | Enforces | Rules |
+|---|---|---|
+| Spotless | Formatting and unused imports | palantir-java-format, ktlint |
+| Checkstyle | Naming, size, complexity, magic numbers | `config/checkstyle/checkstyle.xml` |
+| PMD | Code smells and likely bugs | `config/pmd/ruleset.xml` |
+| ArchUnit | Dependencies between packages, the public API and test names | `ArchitectureTest` in each module |
+| `javac` | Compiler warnings | `-Xlint:all -Werror` |
+
+Fix findings rather than suppressing them. A suppression needs a comment with its reason.
+
+## Versions of Spring Boot and Java
+
+The starter is compiled against Spring Boot 3.5. Its tests are compiled and run twice, by the tasks `test` with Spring Boot 3.5 and `boot4Test` with Spring Boot 4. `check` runs both.
+
+CI also runs all tests with the newest Java that has long-term support:
+
+```bash
+./gradlew test boot4Test -PtestJavaVersion=25
+```
+
+## Dependencies
+
+The versions of all libraries are locked, so every build uses the same ones and [OSV-Scanner](https://google.github.io/osv-scanner/) can check them for known vulnerabilities, on every push and once a week. After changing a dependency, update the lock files:
+
+```bash
+./gradlew resolveAndLockAll --write-locks
+```
+
+- When a library brings along a version with a vulnerability, raise it with a constraint. When there is no fix, add an exception with a reason and an end date to `osv-scanner.toml`.
+- CEL has the same version as in guardian-server, so that both understand the same expressions. Change both together. A new library inside the jar also belongs in `THIRD-PARTY-NOTICES.txt`.
+- Dependabot suggests updates once a week. Run the command above on its branch when a lock file is not up to date. Actions are pinned to a commit.
+
+## Logging
+
+Classes log through SLF4J.
+
+| Level | Used for |
+|---|---|
+| `INFO` | A new configuration, and a server that answers again |
+| `WARN` | Guardian works, but not as it should |
+| `ERROR` | A flow that cannot be protected |
+
+A lasting problem is logged once, not at every refresh. Log IDs and names only. Never log secrets, signatures, or values from requests.
+
+## Tests
+
+- Test behaviour, including failures. A fixed bug gets a test that fails without the change.
+- The name of a test states a condition and an outcome: `whenSecretIsRejected_thenLoadFailsAtOnce`.
+- `hmac-vectors.json` is a copy of the file in guardian-server. Both sides test against it.
+
+## Changes
+
+- Commits do one thing each. The message says what changed for the reader and why, in plain English.
+- A document changes in the same commit as the code it describes. A changed decision goes to `docs/decisions.md` first. What matters to users also goes to the Unreleased section of [CHANGELOG.md](CHANGELOG.md).
