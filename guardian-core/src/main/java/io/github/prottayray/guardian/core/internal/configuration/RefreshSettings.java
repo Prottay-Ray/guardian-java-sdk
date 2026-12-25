@@ -1,0 +1,11 @@
+package io.github.prottayray.guardian.core.internal.configuration;
+
+import java.time.Duration;
+
+/**
+ * When the configuration is loaded.
+ *
+ * @param startupTimeout how long the first load is tried again before the application gives up
+ * @param requiredAtStartup false to start without a configuration when the first load fails
+ */
+public record RefreshSettings(Duration interval, Duration startupTimeout, boolean requiredAtStartup) {}

@@ -1,0 +1,64 @@
+package io.github.prottayray.guardian.core.internal.configuration;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+
+/** Collects the versions of one flow and decides which of them new runs use. */
+final class DeliveredFlow {
+
+    private final FlowSetting setting;
+    private final Map<Long, CompiledVersion> versions = new LinkedHashMap<>();
+
+    DeliveredFlow(FlowSetting setting) {
+        this.setting = setting;
+    }
+
+    void add(CompiledVersion version) {
+        versions.put(version.id(), version);
+    }
+
+    /**
+     * Creates the flow.
+     *
+     * @param lastUsed the version that new runs of this instance used so far, or null
+     */
+    Flow toFlow(@Nullable FlowVersion lastUsed) {
+        Map<Long, FlowVersion> usable = new LinkedHashMap<>();
+        versions.values().stream()
+                .filter(version -> version.version() != null)
+                .forEach(version -> usable.put(version.id(), version.version()));
+        FlowVersion previous = usable.get(setting.previousVersionId());
+        return new Flow(
+                setting,
+                usable,
+                new VersionsForNewRuns(previous, setting.effectiveAt(), published(usable, previous, lastUsed)));
+    }
+
+    private @Nullable FlowVersion published(
+            Map<Long, FlowVersion> usable, @Nullable FlowVersion previous, @Nullable FlowVersion lastUsed) {
+        // The server leaves out a published version that no longer has a stage in this service.
+        if (!versions.containsKey(setting.publishedVersionId())) {
+            return null;
+        }
+        return Optional.ofNullable(usable.get(setting.publishedVersionId()))
+                .or(() -> Optional.ofNullable(previous))
+                .or(() -> Optional.ofNullable(lastUsed).filter(version -> usable.containsKey(version.id())))
+                .orElse(null);
+    }
+
+    List<UnusableVersion> unusableVersions() {
+        return versions.values().stream()
+                .filter(version -> version.problem() != null)
+                .map(version -> new UnusableVersion(
+                        setting.flowId(),
+                        setting.flowName(),
+                        version.id(),
+                        version.number(),
+                        Objects.requireNonNull(version.problem())))
+                .toList();
+    }
+}

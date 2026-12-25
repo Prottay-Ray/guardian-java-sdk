@@ -1,0 +1,69 @@
+package io.github.prottayray.guardian.core.architecture;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
+
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import io.github.prottayray.guardian.fixture.PublicApi;
+import org.junit.jupiter.api.Test;
+import org.junit.platform.commons.annotation.Testable;
+
+class ArchitectureTest {
+
+    private static final String ROOT = "io.github.prottayray.guardian.core";
+    private static final JavaClasses PRODUCTION_CODE = new ClassFileImporter()
+            .withImportOption(new ImportOption.DoNotIncludeTests())
+            .importPackages(ROOT);
+
+    @Test
+    void whenPublicApiChanges_thenItIsOnPurpose() {
+        PublicApi.requireUnchanged("guardian-core", ROOT);
+    }
+
+    @Test
+    void whenCoreIsUsed_thenItNeedsNoFramework() {
+        noClasses()
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage("org.springframework..", "jakarta..", "javax.servlet..")
+                .check(PRODUCTION_CODE);
+    }
+
+    @Test
+    void whenLibraryIsUsed_thenOnlyOnePackageKnowsIt() {
+        noClasses()
+                .that()
+                .resideOutsideOfPackage("..internal.expression..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage("dev.cel..", "com.google..")
+                .check(PRODUCTION_CODE);
+        noClasses()
+                .that()
+                .resideOutsideOfPackage("..internal.json..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("com.fasterxml..")
+                .check(PRODUCTION_CODE);
+    }
+
+    @Test
+    void whenPackagesDependOnEachOther_thenThereIsNoCircle() {
+        slices().matching(ROOT + ".internal.(*)..").should().beFreeOfCycles().check(PRODUCTION_CODE);
+    }
+
+    @Test
+    void whenTestIsWritten_thenItsNameStatesConditionAndOutcome() {
+        methods()
+                .that()
+                .areMetaAnnotatedWith(Testable.class)
+                .should()
+                .haveNameMatching("when[A-Z][a-zA-Z0-9]*_then[A-Z][a-zA-Z0-9]*")
+                .check(new ClassFileImporter()
+                        .withImportOption(new ImportOption.OnlyIncludeTests())
+                        .importPackages(ROOT));
+    }
+}
