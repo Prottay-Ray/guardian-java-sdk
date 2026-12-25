@@ -2,6 +2,7 @@ package io.github.prottayray.guardian.core.internal.expression;
 
 import dev.cel.runtime.CelEvaluationException;
 import dev.cel.runtime.CelRuntime;
+import java.util.HashMap;
 import java.util.Map;
 
 /** A compiled expression. Threads can share it. */
@@ -9,10 +10,12 @@ public final class Expression {
 
     private final String source;
     private final CelRuntime.Program program;
+    private final WorkLimit workLimit;
 
-    Expression(String source, CelRuntime.Program program) {
+    Expression(String source, CelRuntime.Program program, WorkLimit workLimit) {
         this.source = source;
         this.program = program;
+        this.workLimit = workLimit;
     }
 
     /**
@@ -23,11 +26,34 @@ public final class Expression {
     // The message of CEL can contain values of the request, so its exception is not kept as the cause.
     @SuppressWarnings("PMD.PreserveStackTrace")
     public Object evaluate(Map<String, ?> variables) throws ExpressionException {
+        Map<String, Object> views = new HashMap<>();
+        variables.forEach((name, value) -> views.put(name, ValueView.of(value)));
+        WorkLimit.Counter counter = workLimit.newCounter();
         try {
-            return program.eval(variables);
+            Object result = program.trace(views, counter);
+            requireWithinLimit(counter);
+            return result;
         } catch (CelEvaluationException exception) {
-            throw new ExpressionException("The expression failed with " + exception.getErrorCode());
+            requireWithinLimit(counter);
+            throw toException(exception);
         }
+    }
+
+    private static void requireWithinLimit(WorkLimit.Counter counter) throws ExpressionException {
+        if (counter.isExceeded()) {
+            throw new ExpressionException("The expression needs too much work for a value of this size");
+        }
+    }
+
+    private static ExpressionException toException(CelEvaluationException exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof UnreadableValueException unreadable) {
+                return unreadable.problem() == UnreadableValueException.Problem.TOO_LARGE
+                        ? ExpressionException.bodyTooLarge()
+                        : new ExpressionException("The expression reads a body or a number that cannot be read");
+            }
+        }
+        return new ExpressionException("The expression failed with " + exception.getErrorCode());
     }
 
     @Override

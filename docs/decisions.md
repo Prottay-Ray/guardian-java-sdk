@@ -6,7 +6,7 @@ These are the choices that the specification leaves open, and those that the ser
 |---|---|
 | Accepted | Agreed as first recommended |
 | Changed | Agreed, but differently from the first recommendation, or more precisely |
-| Proposed | Written down with its reasons, and waits for a review before it is built |
+| Agreed | Written down with its reasons, and agreed in a review |
 
 ## Overview
 
@@ -30,17 +30,17 @@ These are the choices that the specification leaves open, and those that the ser
 | [16](#16-body-size-and-streaming) | How much of a body is kept in memory? | 256 KiB, only when needed | Step 3 | Changed |
 | [17](#17-place-in-the-filter-chain) | Before or after Spring Security? | After | Step 3 | Accepted |
 | [18](#18-starting-a-flow-again) | A browser starts the same flow twice? | One cookie for each flow. The new run replaces the old one | Step 3 | Changed |
-| [19](#19-lost-responses) | The browser never received the new cookie? | With `CLIENT` the old cookie still works. With `SERVER` the reference stays valid | Step 3 | Proposed |
+| [19](#19-lost-responses) | The browser never received the new cookie? | With `CLIENT` the old cookie still works. With `SERVER` the reference stays valid | Step 3 | Agreed |
 | [20](#20-context-too-large) | The context does not fit in the cookie? | `put` fails at once. Context never moves to Redis on its own | Step 3 | Changed |
 | [21](#21-shared-keys) | Where do the cookie and index keys come from? | One configured key for each key ID. All others are derived from it | Step 3 | Changed |
 | [22](#22-types-in-lookups) | Is `12345` the same as `"12345"` in a lookup? | No | Step 5 | Accepted |
 | [23](#23-who-a-run-belongs-to) | Is a run tied to a signed-in user? | Optional. One property with Spring Security | Step 5 | Changed |
 | [24](#24-stage-ttl) | Is the stage TTL required? | Yes, except on the last stages. A run is in a cookie for 24 hours at most | Step 2 | Changed |
 | [25](#25-environments-and-audiences) | How are environments and audiences kept apart? | Separate keys and Redis data | Step 3 | Accepted |
-| [26](#26-encryption-of-the-cookie) | How is the cookie encrypted? | JWE with `dir` and `A256CBC-HS512` | Step 3 | Proposed |
-| [27](#27-old-cookies) | What if somebody sends an old cookie again? | A visit number lets a run enter Redis only once from each cookie phase | Step 4 | Proposed |
-| [28](#28-failures-and-load) | What if Redis is slow, or an expression expensive? | Short limits, a pause after failures, and a connection of its own | Steps 2 to 4 | Proposed |
-| [29](#29-coming-back-from-another-site) | A payment page sends the user back with a `POST`? | Find the run with a lookup, or redirect to a `GET` | Step 3 | Proposed |
+| [26](#26-encryption-of-the-cookie) | How is the cookie encrypted? | JWE with `dir` and `A256CBC-HS512` | Step 3 | Agreed |
+| [27](#27-old-cookies) | What if somebody sends an old cookie again? | A visit number lets a run enter Redis only once from each cookie phase | Step 4 | Agreed |
+| [28](#28-failures-and-load) | What if Redis is slow, or an expression expensive? | Short limits, a pause after failures, and a limit for the work of an expression | Steps 2 to 4 | Changed |
+| [29](#29-coming-back-from-another-site) | A payment page sends the user back with a `POST`? | Find the run with a lookup, or redirect to a `GET` | Step 3 | Agreed |
 
 ## Configuration
 
@@ -138,9 +138,9 @@ A rejected signature never falls back to the saved copy: a revoked credential ha
 
 A run that already uses the broken version cannot be checked. In `ENFORCE` its requests get 503 `FLOW_UNAVAILABLE`.
 
-**Redis is optional.** Without `guardian.redis.url`, everything that only uses `CLIENT` works, and nothing is reported. A stage needs Redis when its run can be there before or after it, or when it uses a lookup. If such a stage of this service is delivered without Redis being configured:
+**Redis is optional.** Without properties for `guardian.redis`, everything that only uses `CLIENT` works, and nothing is reported. A stage needs Redis when its run can be there before or after it, or when it uses a lookup. If such a stage of this service is delivered without Redis being configured:
 
-- The log has an error that names the flow, the stages and `guardian.redis.url`.
+- The log has an error that names the flow, the stages and the missing properties.
 - In `ENFORCE`, these stages answer 503 `FLOW_UNAVAILABLE`, as if Redis were down. All other stages and flows work.
 - New runs do **not** use the version before it. Its rules would be older, but the mistake is in the configuration of this application.
 
@@ -165,8 +165,6 @@ A flow can span services. If service A starts a run on version 2 before service 
 - The clocks of the application servers do not matter. The SDK takes the difference between `effectiveAt` and `deliveredAt`, which both come from the server, and measures it from the moment it received the answer.
 
 **Cost:** publishing a new version takes a minute to have an effect. The server knows the time, so the console can show it.
-
-**Needed from the server** (see [the end](#changes-needed-on-the-server)). Until it delivers these fields, a published version is used at once.
 
 ## Rules of a flow
 
@@ -416,11 +414,23 @@ So after a payment, the run should stay in `SERVER`. *Verify payment* → `CLIEN
 - `put` belongs before an irreversible step such as a payment, because the exception ends the handler. The documentation says so.
 - In `MONITOR` and `DISABLED` nothing is thrown ([decision 13](#13-context-in-application-code)).
 
-**All cookies together:** Tomcat answers 400 when the headers of a request have more than 8 KB, before any filter runs. Every request of that user then fails, and Guardian cannot repair it. All cookies of Guardian therefore have at most 6,000 characters together. When a new one would exceed this, the response removes the cookies of other flows, the largest first, until it fits, and logs a warning. The user has to start those flows again.
+**All cookies together:** a web server refuses a request whose headers are too long, before any filter runs. Tomcat does so from 8 KB. Every request of that user then fails, and Guardian cannot repair it. A flow that has to be started again is bad, but an application that a user cannot reach any more is far worse. Two limits therefore apply before a cookie is set:
+
+| Limit | Default | Property |
+|---|---|---|
+| All cookies of Guardian together, names and values | 4,096 characters | `guardian.cookie.max-total-size` |
+| All headers of the next request | 7 KB | `guardian.cookie.max-request-headers-size` |
+
+The headers of the next request are estimated from those of the current one: with the new cookie in place of the old one, and without the cookies that the response removes.
+
+1. When the new cookie does not fit, the response removes the cookies of other flows, the largest first, until it does. A warning in the log names the flows. The user has to start them again.
+2. When it still does not fit, the cookie is not set, and the old one of this flow is removed. An error in the log says how long the headers are, and what to do: keep less context, use `SERVER`, or make the cookies of the application smaller.
+
+This is the same in every mode, because in `MONITOR` too the application has to stay reachable.
 
 **Rejected:** let `put` fail in this case. It would depend on what else the user did in the last 24 hours, so no developer would see it in a test, and the user could do nothing about it.
 
-The limit cannot hold when several responses arrive at the same time, or for cookies of the application itself. Flows that share a browser should therefore keep their context small or use `SERVER`, whose reference has about 400 characters.
+The limits cannot hold when several responses arrive at the same time, or when the application sets cookies of its own later. Flows that share a browser should therefore keep their context small or use `SERVER`, whose reference has about 400 characters.
 
 ### 21. Shared keys
 
@@ -506,7 +516,7 @@ A staging cookie must not work in production, and two teams that share a staging
 
 With `CLIENT` the cookie is the only place of a run, so everything depends on it.
 
-**Proposed:** a JWE (RFC 7516) with `"alg":"dir"` and `"enc":"A256CBC-HS512"`, made and read by Nimbus JOSE JWT.
+**Agreed:** a JWE (RFC 7516) with `"alg":"dir"` and `"enc":"A256CBC-HS512"`, made and read by Nimbus JOSE JWT.
 
 | | `dir` + `A256GCM` | `A256KW` + `A256GCM` | A derived key for each cookie + `A256GCM` | **`dir` + `A256CBC-HS512`** |
 |---|---|---|---|---|
@@ -541,7 +551,7 @@ Nobody can stop a browser from sending an old cookie again. The rule is: **a sta
 
 There is also a practical gap: a run that expires in Redis cannot leave a marker behind, because nothing runs at that moment.
 
-**Proposed:** count the visits to Redis instead of comparing revisions, and give every cookie phase a fixed end.
+**Agreed:** count the visits to Redis instead of comparing revisions, and give every cookie phase a fixed end.
 
 - A run has a **visit number**. It starts at 0 and rises by one each time the run moves from the cookie to Redis. A cookie contains the number at the time it was written.
 - A **cookie phase** begins when the run starts with `CLIENT` or moves from Redis to the cookie. Its end is fixed at that moment and copied into every later cookie of the phase: the longest way through the `CLIENT` stages from there, added up from their TTLs, and at most 24 hours. A loop counts as 24 hours.
@@ -556,7 +566,7 @@ Both are checked before the handler, together with taking the lock. The script t
 
 **Why this is enough:** all copies of a cookie phase have the same visit number and the same end. The first one that enters Redis raises the number, so no other one can follow. The marker stays until the phase has ended, and after that rule 1 refuses them. A cookie from after Redis has at least the number 1. When its marker is missing, Redis has lost data, and the cookie is refused.
 
-The same program tried about 6,500 random flows of up to five stages. The marker of the specification failed in about 1,150 of them, and the visit number in none. The search was limited in depth and time, and handlers were slow only in `CLIENT` stages, so this is strong evidence and not a proof. It becomes a test in step 4.
+The same program tried about 6,500 random flows of up to five stages. The marker of the specification failed in about 1,150 of them, and the visit number in none. The search was limited in depth and time, and handlers were slow only in `CLIENT` stages, so this is strong evidence and not a proof. In step 4 the search becomes a test that stays in the repository, and it also covers slow handlers in `SERVER` stages and clocks that differ.
 
 A flow needs a marker only when a `CLIENT` stage can lead to a `SERVER` stage.
 
@@ -576,7 +586,7 @@ Guardian must never be the reason why an application is down. The table in secti
 
 **Redis:**
 
-- **Its own connection,** from `guardian.redis.url`. Guardian never uses `spring.data.redis` of the application on its own, so neither can use up the connections of the other.
+- **Its own connection.** Guardian never uses `spring.data.redis` of the application on its own, so neither can use up the connections of the other. The properties below `guardian.redis` have the same names as those of Spring below `spring.data.redis`: `url`, `host`, `port`, `username`, `password`, `ssl` and `sentinel`. TLS, a user with a password and Sentinel are supported. Redis Cluster is not part of version 1.
 - **Short limits:** 1 second to connect and 200 milliseconds for a command.
 - **A pause:** after 5 failures in a row, Guardian does not ask Redis for 5 seconds, and stages that need it are treated as if it were down. Then one request tries again. During the pause nothing waits.
 - One script does everything before the handler and one everything after it, so a request waits a few times and not for every step.
@@ -593,9 +603,34 @@ Guardian must never be the reason why an application is down. The table in secti
 
 So the caller, who chooses the body, could keep a CPU busy when a flow has such an expression. Regular expressions themselves are safe: their time grows only with the length of the text.
 
-- The body has at most 256 KiB, and all loops of an expression together at most 10,000 rounds, as today.
-- **An expression has 100 milliseconds.** CEL has no such limit, but it reads the request through maps and lists that Guardian provides. They check the time at each access and end the evaluation. This is not built yet. Step 2 has to show that it works. Otherwise the limits become 64 KiB and 1,000 rounds.
-- An expression that takes too long has failed, with the rules of [decision 7](#7-expression-errors).
+**An expression has a limit for its work, not for its time.** The same request always gets the same answer, on a slow computer too.
+
+| What is counted | Work |
+|---|---|
+| A text that an operation or a function gets | 1 for each character, and 8 more |
+| Any other value, and each value inside a list or map | 8 |
+| A text for `matches()` | The same, times the number of steps in the compiled pattern |
+
+- The limit is 7 million. It is checked after each step of an expression, and always before a text goes to a regular expression.
+- Only values that are used count, and not the way to them: `request.body.id` costs as much as the ID.
+- An expression that exceeds the limit has failed, with the rules of [decision 7](#7-expression-errors). The message in the log says so.
+
+The most expensive expressions that we found, each with a body of 256 KiB, on one computer:
+
+| Expression | Time |
+|---|---|
+| Regular expression with a pattern of 26 steps over the whole text | Up to 105 ms, from the slowest pattern that we found |
+| Searching the text 26 times | 23 ms |
+| Comparing long lists again and again | 60 ms |
+| 9,000 texts that cannot be converted with `int()` | 144 ms |
+
+**What the counter does not see,** and what limits it instead:
+
+| Not seen | Limit |
+|---|---|
+| A pattern that comes from the request can be far more expensive than its length | The pattern of `matches()` must be a text in the expression itself. A version with another one cannot be used |
+| Failing conversions, as in the last row, cost more than their length | All loops of an expression together have at most 10,000 rounds |
+| Building the values from JSON, before the expression runs | The body has at most 256 KiB |
 
 **A defect in Guardian:** the filter catches every unexpected exception of its own, and never one of the application. In `MONITOR` and `DISABLED` the request continues. In `ENFORCE` it is answered with 503, only when it belongs to a stage. Once the handler has run, its response is returned in every mode.
 
@@ -603,7 +638,7 @@ So the caller, who chooses the body, could keep a CPU busy when a flow has such 
 
 A payment page often sends the user back with a `POST` from its own site. Browsers leave out `SameSite=Lax` cookies then. The stage would find no run, and usually the session of the application is missing too.
 
-**Proposed:** two ways, and a hint for whoever forgot about it.
+**Agreed:** two ways, and a hint for whoever forgot about it.
 
 | Run before the stage | Way |
 |---|---|
@@ -622,19 +657,19 @@ A payment page often sends the user back with a `POST` from its own site. Browse
 
 | From | Change | State |
 |---|---|---|
-| 5 | Deliver when a published version takes effect, see below | Requested |
+| 5 | Deliver when a published version takes effect, see below | Done |
 | 6 | Reject `request.route`. Reject a path that is compared with a text ending in `/`, and a method compared with `HEAD` | Done |
 | 7 | Warn about a matcher that tests neither the method nor the path | Done |
 | 8 | Reject lookups, index parameters and uses of `context` when context propagation is off | Done |
-
 | 14, 27 | Warn about a stage that finds its run with a lookup and stores it with `CLIENT`: a webhook would receive the cookie, and the user loses the run | Requested |
-| 24 | Reject a TTL above 24 hours on a stage with `CLIENT` | Requested |
+| 24 | Reject a TTL above 24 hours on a stage with `CLIENT` | Done |
 | 27 | Warn when a `CLIENT` stage leads to several stages and at least one of them uses `SERVER`: an old cookie can take the other branch too | Requested |
-| | Rename `contextStoragePolicy` to `storagePolicy`. The SDK reads it in one place, and both have to change together | Announced |
+| | Rename `contextStoragePolicy` to `storagePolicy` | Done |
+| 28 | Reject a pattern of `matches()` that is not a text in the expression itself, so that the console shows the problem and not only the log of the application | Requested |
 
 ### Publication times
 
-Three new fields in the answer of `GET /sdk/v1/flow-versions`. All times are from the clock of the server, as ISO 8601 text in UTC.
+Three fields in the answer of `GET /sdk/v1/flow-versions`. All times are from the clock of the server, as ISO 8601 text in UTC.
 
 | Field | Type | Meaning |
 |---|---|---|

@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 /** Checks and compiles expressions with the same CEL version, functions and macros as guardian-server. */
 public final class ExpressionCompiler {
 
-    // A request can contain long lists. Without a limit, nested loops over them could keep a CPU busy.
+    // A second limit next to WorkLimit, which ends loops that read almost nothing.
     private static final int MAX_LOOP_ITERATIONS = 10_000;
     private static final CelOptions OPTIONS =
             CelOptions.current().comprehensionMaxIterations(MAX_LOOP_ITERATIONS).build();
@@ -42,7 +42,7 @@ public final class ExpressionCompiler {
         try {
             CelAbstractSyntaxTree tree = compilers.get(kind).compile(source).getAst();
             requireResult(kind, tree.getResultType());
-            return new Expression(source, runtime.createProgram(tree));
+            return new Expression(source, runtime.createProgram(tree), new WorkLimit(tree.getExpr()));
         } catch (CelValidationException exception) {
             String problems =
                     exception.getErrors().stream().map(CelIssue::getMessage).collect(Collectors.joining(", "));
