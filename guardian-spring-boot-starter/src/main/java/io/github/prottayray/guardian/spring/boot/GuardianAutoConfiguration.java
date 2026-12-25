@@ -12,6 +12,7 @@ import io.github.prottayray.guardian.spring.FlowContext;
 import io.github.prottayray.guardian.spring.internal.CurrentFlowContext;
 import io.github.prottayray.guardian.spring.internal.GuardianFilter;
 import io.github.prottayray.guardian.spring.internal.ProblemResponse;
+import io.github.prottayray.guardian.spring.internal.TimeListener;
 import jakarta.servlet.DispatcherType;
 import java.time.Clock;
 import org.springframework.beans.factory.ObjectProvider;
@@ -30,7 +31,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 /** Sets up Guardian in a Servlet application. */
-@AutoConfiguration
+@AutoConfiguration(
+        afterName = {
+            // They create the registry for metrics. Spring Boot 4 moved it.
+            "org.springframework.boot.actuate.autoconfigure.metrics.CompositeMeterRegistryAutoConfiguration",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.CompositeMeterRegistryAutoConfiguration"
+        })
 public class GuardianAutoConfiguration {
 
     /** Always there, so that code which uses it also runs without Guardian. */
@@ -45,7 +51,12 @@ public class GuardianAutoConfiguration {
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     @ConditionalOnProperty(name = "guardian.enabled", matchIfMissing = true)
     @EnableConfigurationProperties(GuardianProperties.class)
-    @Import(DecisionConfiguration.class)
+    @Import({
+        DecisionConfiguration.class,
+        MetricsConfiguration.class,
+        SpringBoot3HealthConfiguration.class,
+        SpringBoot4HealthConfiguration.class
+    })
     static class ProtectionConfiguration {
 
         // Spring Security has the order -100. Requests that it refuses never come to Guardian.
@@ -60,9 +71,16 @@ public class GuardianAutoConfiguration {
 
         @Bean
         RunStores guardianRunStores(
-                GuardianProperties properties, GuardianSettings settings, ObjectProvider<SslBundles> bundles) {
+                GuardianProperties properties,
+                GuardianSettings settings,
+                ObjectProvider<SslBundles> bundles,
+                ObjectProvider<TimeListener> times) {
             return properties.redis().isConfigured()
-                    ? RedisFactory.create(properties.redis(), settings.keyRing(), bundles.getIfAvailable())
+                    ? RedisFactory.create(
+                            properties.redis(),
+                            settings.keyRing(),
+                            bundles.getIfAvailable(),
+                            times.getIfAvailable(() -> TimeListener.NONE))
                     : RunStores.none();
         }
 
@@ -110,9 +128,16 @@ public class GuardianAutoConfiguration {
 
         @Bean
         FilterRegistrationBean<GuardianFilter> guardianFilter(
-                FlowGuard guard, GuardianSettings settings, BlockedRequestHandler handler) {
-            FilterRegistrationBean<GuardianFilter> registration = new FilterRegistrationBean<>(
-                    new GuardianFilter(guard, handler, settings.cookies(), settings.bodyLimits()));
+                FlowGuard guard,
+                GuardianSettings settings,
+                BlockedRequestHandler handler,
+                ObjectProvider<TimeListener> times) {
+            FilterRegistrationBean<GuardianFilter> registration = new FilterRegistrationBean<>(new GuardianFilter(
+                    guard,
+                    handler,
+                    settings.cookies(),
+                    settings.bodyLimits(),
+                    times.getIfAvailable(() -> TimeListener.NONE)));
             registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC);
             registration.setOrder(AFTER_SPRING_SECURITY);
             return registration;

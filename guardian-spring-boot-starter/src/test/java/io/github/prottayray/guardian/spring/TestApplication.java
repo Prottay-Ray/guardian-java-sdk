@@ -80,6 +80,11 @@ public final class TestApplication implements AutoCloseable {
         return context.getBean(name, type);
     }
 
+    /** Stops guardian-server, but not the application. */
+    public void stopServer() {
+        server.close();
+    }
+
     @Override
     public void close() {
         context.close();

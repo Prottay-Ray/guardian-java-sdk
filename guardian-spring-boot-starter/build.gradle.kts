@@ -17,7 +17,14 @@ dependencies {
     val boot3 = platform("org.springframework.boot:spring-boot-dependencies:${libs.versions.spring.boot3.get()}")
     compileOnly(boot3)
     compileOnly("org.springframework.boot:spring-boot-actuator")
+    compileOnly("org.springframework.boot:spring-boot-actuator-autoconfigure")
     compileOnly("org.springframework.boot:spring-boot-autoconfigure")
+    // Spring Boot 4 has other types for health than 3.5. Everything else that the starter needs is the same.
+    compileOnly(libs.spring.boot4.health) { isTransitive = false }
+    // The compiler reads its annotations on the types for health.
+    compileOnly("com.fasterxml.jackson.core:jackson-annotations")
+    // Only applications that have metrics need it.
+    compileOnly("io.micrometer:micrometer-core")
     compileOnly("org.springframework:spring-web")
     compileOnly("jakarta.servlet:jakarta.servlet-api")
     // Only applications that keep runs in Redis need it.
@@ -33,6 +40,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-web")
     testImplementation("io.lettuce:lettuce-core")
+    testImplementation(libs.micrometer.prometheus)
     // Old enough to break CEL, if it were not part of guardian-core under other package names.
     testImplementation(libs.protobuf.old)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -59,6 +67,7 @@ dependencies {
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-test")
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-webmvc")
     "boot4TestImplementation"("io.lettuce:lettuce-core")
+    "boot4TestImplementation"(libs.micrometer.prometheus)
     "boot4TestImplementation"(libs.protobuf.old)
     "boot4TestRuntimeOnly"("org.junit.platform:junit-platform-launcher")
 }

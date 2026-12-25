@@ -1,0 +1,270 @@
+package io.github.prottayray.guardian.spring;
+
+import static io.github.prottayray.guardian.fixture.FlowBuilder.flow;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.prottayray.guardian.fixture.BrokenNetwork;
+import io.github.prottayray.guardian.fixture.RedisServer;
+import io.github.prottayray.guardian.fixture.SampleFlow;
+import java.io.IOException;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** What an operator sees of Guardian in the monitoring of the application. */
+class MetricsAndHealthTest {
+
+    private static final String REQUESTS = "guardian_requests_total";
+    private static final String STAGES = "guardian_stages_total";
+    private static final String OVERHEAD = "guardian_overhead_seconds_count";
+    private static final String CALLS = "guardian_redis_calls_seconds_count";
+    private static final String UP = "\"status\":\"UP\"";
+    private static final String UNKNOWN = "\"status\":\"UNKNOWN\"";
+
+    private static final List<SampleFlow> FLOWS = List.of(
+            flow(1).stage("bookings")
+                    .stage("payments", "requestValidator", "!has(request.body.id) || request.body.id == 1")
+                    .stage("status")
+                    .build(),
+            flow(2).mode("MONITOR")
+                    .stage("monitored-bookings")
+                    .stage("monitored-payments")
+                    .build(),
+            flow(3).mode("DISABLED")
+                    .stage("disabled-bookings")
+                    .stage("disabled-payments")
+                    .build());
+
+    @Test
+    void whenRequestsAreAllowedAndRefused_thenEachFlowAndStageIsCountedWithTheReason() {
+        try (TestApplication application = TestApplication.start(FLOWS, Monitoring.PROPERTIES)) {
+            Browser user = application.newBrowser();
+            user.post("/payments");
+            user.post("/bookings");
+            user.post("/status?status=200&state=a");
+            user.post("/payments", "{\"id\": 2}");
+            user.post("/payments", "{\"id\": 1}");
+            user.post("/monitored-payments");
+            user.post("/disabled-bookings");
+
+            Monitoring monitoring = new Monitoring(application);
+            assertRequests(monitoring, "payments", "blocked", "no_run");
+            assertRequests(monitoring, "payments", "blocked", "request_check");
+            assertRequests(monitoring, "payments", "allowed", "none");
+            assertRequests(monitoring, "status", "blocked", "order");
+            assertRequests(monitoring, "monitored-payments", "would_block", "no_run");
+            assertRequests(monitoring, "disabled-bookings", "not_checked", "none");
+            assertThat(monitoring.metric(REQUESTS, "flow=\"Flow 2\"", "flow_id=\"2\""))
+                    .isEqualTo(1);
+        }
+    }
+
+    private static void assertRequests(Monitoring monitoring, String stage, String result, String reason) {
+        assertThat(monitoring.metric(
+                        REQUESTS, "stage=\"" + stage + "\"", "result=\"" + result + "\"", "reason=\"" + reason + "\""))
+                .as(stage + " " + result + " " + reason)
+                .isEqualTo(1);
+    }
+
+    @Test
+    void whenStagesAreHandled_thenResultAndOverheadAreMeasured() {
+        try (TestApplication application = TestApplication.start(FLOWS, Monitoring.PROPERTIES)) {
+            Browser user = application.newBrowser();
+            user.post("/bookings");
+            user.post("/payments");
+            user.post("/status?status=500&state=a");
+            user.post("/bookings");
+            user.post("/status?status=200&state=a");
+            user.post("/echo");
+
+            Monitoring monitoring = new Monitoring(application);
+            assertThat(monitoring.metric(STAGES, "stage=\"bookings\"", "result=\"done\""))
+                    .isEqualTo(2);
+            assertThat(monitoring.metric(STAGES, "stage=\"status\"", "result=\"not_done\""))
+                    .isEqualTo(1);
+            // The requests for the metrics belong to no flow either.
+            assertThat(monitoring.metric(OVERHEAD, "step=\"match\"")).isGreaterThan(1);
+            assertThat(monitoring.metric(OVERHEAD, "step=\"check\"")).isEqualTo(5);
+            assertThat(monitoring.metric(OVERHEAD, "step=\"save\"")).isEqualTo(4);
+            assertThat(monitoring.metrics()).noneMatch(line -> line.startsWith("guardian_redis_available"));
+        }
+    }
+
+    @Test
+    void whenHandlerIsSlow_thenItsTimeIsNotOverhead() {
+        List<SampleFlow> flows = List.of(flow(1).stage("slow").stage("end").build());
+        try (TestApplication application = TestApplication.start(flows, SlowHandler.class, Monitoring.PROPERTIES)) {
+            Monitoring monitoring = new Monitoring(application);
+
+            application.newBrowser().post("/slow");
+
+            assertThat(monitoring.metric("guardian_overhead_seconds_sum", "step=\"check\"")
+                            + monitoring.metric("guardian_overhead_seconds_sum", "step=\"save\""))
+                    .isPositive()
+                    .isLessThan(SlowHandler.SECONDS);
+        }
+    }
+
+    @Test
+    void whenGuardianServerStops_thenAgeAndFailuresGrowAndHealthNeverSaysDown() {
+        try (TestApplication application =
+                TestApplication.start(FLOWS, Monitoring.with("guardian.configuration.refresh-interval=1s"))) {
+            Monitoring monitoring = new Monitoring(application);
+            String refreshes = "guardian_configuration_refreshes_total";
+            assertThat(monitoring.metric(refreshes, "result=\"succeeded\"")).isPositive();
+            assertThat(monitoring.get("health/guardian").body())
+                    .contains(UP, "\"configuration\":\"LOADED\"", "\"environment\":\"Development\"", "\"flows\":3");
+
+            application.stopServer();
+
+            Monitoring.waitUntil(() -> monitoring.metric(refreshes, "result=\"failed\"", "reason=\"unreachable\"") > 1);
+            Monitoring.waitUntil(() -> monitoring.metric("guardian_configuration_age_seconds") > 2);
+            assertThat(monitoring.metric("guardian_configuration_age_seconds")).isLessThan(60);
+            assertThat(monitoring.get("health/guardian").statusCode()).isEqualTo(200);
+            assertThat(monitoring.get("health/guardian").body())
+                    .contains(UNKNOWN, "\"refreshFailed\":\"UNREACHABLE\"")
+                    .doesNotContain("127.0.0.1");
+            assertApplicationStaysInService(monitoring);
+        }
+    }
+
+    @Test
+    void whenThereIsNoConfiguration_thenItsAgeIsInfiniteAndHealthSaysSo() {
+        try (TestApplication application = TestApplication.start(
+                FLOWS,
+                Monitoring.with(
+                        "guardian.server-url=http://127.0.0.1:1",
+                        "guardian.configuration.startup-timeout=0s",
+                        "guardian.configuration.required=false"))) {
+            Monitoring monitoring = new Monitoring(application);
+
+            assertThat(monitoring.metric("guardian_configuration_age_seconds")).isInfinite();
+            assertThat(monitoring.get("health/guardian").body()).contains(UNKNOWN, "\"configuration\":\"MISSING\"");
+            assertApplicationStaysInService(monitoring);
+        }
+    }
+
+    @Test
+    void whenVersionCannotBeUsed_thenMetricAndHealthNameIt() {
+        List<SampleFlow> flows = List.of(flow(1).version(12, 12)
+                .stage("bookings", "requestValidator", "'a'.matches(request.path)")
+                .stage("payments")
+                .build());
+        try (TestApplication application = TestApplication.start(flows, Monitoring.PROPERTIES)) {
+            Monitoring monitoring = new Monitoring(application);
+
+            assertThat(monitoring.metric("guardian_unusable_versions", "flow=\"Flow 1\"", "version=\"12\""))
+                    .isEqualTo(1);
+            assertThat(monitoring.get("health/guardian").body()).contains(UNKNOWN, "version 12 of flow");
+        }
+    }
+
+    @Test
+    void whenFlowNeedsRedisThatIsNotConfigured_thenHealthNamesTheFlow() {
+        List<SampleFlow> flows = List.of(flow(1).stage("bookings", "storagePolicy", "SERVER")
+                .stage("payments")
+                .build());
+        try (TestApplication application = TestApplication.start(flows, Monitoring.PROPERTIES)) {
+            assertThat(new Monitoring(application).get("health/guardian").body())
+                    .contains(UNKNOWN, "\"redis\":\"NOT_CONFIGURED\"", "\"flowsWithoutRedis\":[");
+        }
+    }
+
+    @Test
+    void whenRedisStopsAndComesBack_thenMetricsAndHealthFollow() throws IOException {
+        try (RedisServer redis = RedisServer.start();
+                BrokenNetwork network = new BrokenNetwork(redis.host(), redis.port());
+                TestApplication application = startWithRedis("redis://127.0.0.1:" + network.port())) {
+            Monitoring monitoring = new Monitoring(application);
+            application.newBrowser().post("/bookings");
+            assertThat(monitoring.metric(CALLS, "result=\"succeeded\"")).isPositive();
+            assertRedis(monitoring, "AVAILABLE", 1, 0);
+            assertThat(monitoring.get("health/guardian").body()).contains(UP);
+
+            CutWhileHandling.cut = network::cut;
+            assertThat(application.newBrowser().post("/cut").statusCode()).isEqualTo(200);
+            for (int i = 0; i < 5; i++) {
+                application.newBrowser().post("/bookings");
+            }
+
+            assertThat(monitoring.metric(STAGES, "stage=\"cut\"", "result=\"not_saved\""))
+                    .isEqualTo(1);
+            assertThat(monitoring.metric(CALLS, "result=\"failed\"")).isPositive();
+            assertThat(monitoring.metric(REQUESTS, "stage=\"bookings\"", "reason=\"unavailable\""))
+                    .isEqualTo(5);
+            assertRedis(monitoring, "PAUSED", 0, 1);
+            assertApplicationStaysInService(monitoring);
+
+            network.repair();
+            Monitoring.waitUntil(
+                    () -> application.newBrowser().post("/bookings").statusCode() == 200);
+            assertRedis(monitoring, "AVAILABLE", 1, 0);
+        }
+    }
+
+    @Test
+    void whenRedisWasNeverThere_thenHealthSaysSoWithoutTheAddress() {
+        try (TestApplication application = startWithRedis("redis://:secret-password@127.0.0.1:1")) {
+            Monitoring monitoring = new Monitoring(application);
+
+            assertRedis(monitoring, "DISCONNECTED", 0, 0);
+            assertThat(monitoring.get("health").body())
+                    .contains(UNKNOWN)
+                    .doesNotContain("secret-password", "127.0.0.1");
+            assertApplicationStaysInService(monitoring);
+        }
+    }
+
+    private static TestApplication startWithRedis(String url) {
+        return TestApplication.start(
+                List.of(
+                        flow(1).stage("bookings", "storagePolicy", "SERVER")
+                                .stage("payments")
+                                .build(),
+                        flow(2).stage("cut", "storagePolicy", "SERVER")
+                                .stage("echo")
+                                .build()),
+                CutWhileHandling.class,
+                Monitoring.with("guardian.redis.url=" + url, "guardian.redis.timeout=2s"));
+    }
+
+    private static void assertRedis(Monitoring monitoring, String state, double available, double paused) {
+        assertThat(monitoring.metric("guardian_redis_available")).isEqualTo(available);
+        assertThat(monitoring.metric("guardian_redis_paused")).isEqualTo(paused);
+        assertThat(monitoring.get("health/guardian").body()).contains("\"redis\":\"" + state + "\"");
+    }
+
+    private static void assertApplicationStaysInService(Monitoring monitoring) {
+        for (String endpoint : List.of("health", "health/readiness", "health/liveness")) {
+            assertThat(monitoring.get(endpoint).statusCode()).as(endpoint).isEqualTo(200);
+            assertThat(monitoring.get(endpoint).body()).as(endpoint).startsWith("{");
+        }
+    }
+
+    /** Takes its time. */
+    @RestController
+    static class SlowHandler {
+
+        private static final double SECONDS = 1;
+
+        @PostMapping("/slow")
+        String handle() throws InterruptedException {
+            Thread.sleep(1_000);
+            return "Done";
+        }
+    }
+
+    /** Loses the connection to Redis after Guardian has let the request pass. */
+    @RestController
+    static class CutWhileHandling {
+
+        private static Runnable cut = () -> {};
+
+        @PostMapping("/cut")
+        String handle() {
+            cut.run();
+            return "Done";
+        }
+    }
+}

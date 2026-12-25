@@ -17,5 +17,18 @@ abstract public io.github.prottayray.guardian.spring.FlowRun
     abstract public <io.github.prottayray.guardian.spring.FlowRun.flowId()> : long
     abstract public <io.github.prottayray.guardian.spring.FlowRun.flowName()> : java.lang.String
     abstract public <io.github.prottayray.guardian.spring.FlowRun.get(java.lang.String, java.lang.Class)> : java.util.Optional<T>
+final public io.github.prottayray.guardian.spring.RefusalReason : java.lang.Enum
+    enum final public static <io.github.prottayray.guardian.spring.RefusalReason.BODY_TOO_LARGE> : io.github.prottayray.guardian.spring.RefusalReason
+    enum final public static <io.github.prottayray.guardian.spring.RefusalReason.BUSY> : io.github.prottayray.guardian.spring.RefusalReason
+    enum final public static <io.github.prottayray.guardian.spring.RefusalReason.MATCHER> : io.github.prottayray.guardian.spring.RefusalReason
+    enum final public static <io.github.prottayray.guardian.spring.RefusalReason.NO_RUN> : io.github.prottayray.guardian.spring.RefusalReason
+    enum final public static <io.github.prottayray.guardian.spring.RefusalReason.ORDER> : io.github.prottayray.guardian.spring.RefusalReason
+    enum final public static <io.github.prottayray.guardian.spring.RefusalReason.REPETITION> : io.github.prottayray.guardian.spring.RefusalReason
+    enum final public static <io.github.prottayray.guardian.spring.RefusalReason.REQUEST_CHECK> : io.github.prottayray.guardian.spring.RefusalReason
+    enum final public static <io.github.prottayray.guardian.spring.RefusalReason.TOO_EARLY> : io.github.prottayray.guardian.spring.RefusalReason
+    enum final public static <io.github.prottayray.guardian.spring.RefusalReason.TOO_LATE> : io.github.prottayray.guardian.spring.RefusalReason
+    enum final public static <io.github.prottayray.guardian.spring.RefusalReason.UNAVAILABLE> : io.github.prottayray.guardian.spring.RefusalReason
+    public static <io.github.prottayray.guardian.spring.RefusalReason.valueOf(java.lang.String)> : io.github.prottayray.guardian.spring.RefusalReason
+    public static <io.github.prottayray.guardian.spring.RefusalReason.values()> : [Lio.github.prottayray.guardian.spring.RefusalReason;
 public io.github.prottayray.guardian.spring.boot.GuardianAutoConfiguration
     public <io.github.prottayray.guardian.spring.boot.GuardianAutoConfiguration.<init>()> : void

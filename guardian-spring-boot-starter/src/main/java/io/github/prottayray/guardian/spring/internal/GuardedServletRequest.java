@@ -25,6 +25,7 @@ final class GuardedServletRequest extends HttpServletRequestWrapper {
     private @Nullable ServletInputStream stream;
     private @Nullable BufferedReader reader;
     private @Nullable HeldResponse response;
+    private long nanosecondsOfReading;
 
     GuardedServletRequest(HttpServletRequest request, int bodyLimit) {
         super(request);
@@ -41,17 +42,25 @@ final class GuardedServletRequest extends HttpServletRequestWrapper {
             throw new UnreadableValueException(Problem.TOO_LARGE);
         }
         if (start == null) {
+            long begin = System.nanoTime();
             try {
                 start = super.getInputStream().readNBytes(bodyLimit + 1);
             } catch (IOException exception) {
                 start = new byte[0];
                 throw new UnreadableValueException(Problem.INVALID, exception);
+            } finally {
+                nanosecondsOfReading = System.nanoTime() - begin;
             }
         }
         if (start.length > bodyLimit) {
             throw new UnreadableValueException(Problem.TOO_LARGE);
         }
         return start.clone();
+    }
+
+    /** How long the client took to send the body. The application would have waited for it too. */
+    long nanosecondsOfReading() {
+        return nanosecondsOfReading;
     }
 
     boolean isBodyRead() {

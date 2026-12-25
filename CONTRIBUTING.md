@@ -25,6 +25,8 @@ These rules keep the code easy to read and to change. The build enforces most of
 |---|---|
 | itself | What applications use, such as `FlowContext` |
 | `internal` | The filter and its wrappers for requests and responses |
+| `internal.metrics` | The metrics. Only this package and `MetricsConfiguration` know Micrometer, because applications without it do not have it |
+| `internal.health` | The health, once for each version of Spring Boot, because the types have other names |
 | `internal.redis` | The connection to Redis. Only this package and `RedisFactory` know Lettuce, because applications without Redis do not have it |
 | `boot` | Properties and auto-configuration |
 

@@ -32,6 +32,10 @@ protobuf-old = "com.google.protobuf:protobuf-java:3.25.8"
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 testcontainers = { module = "org.testcontainers:testcontainers", version.ref = "testcontainers" }
 
+# Has no version of its own, because each Spring Boot brings one.
+micrometer-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
+spring-boot4-health = { module = "org.springframework.boot:spring-boot-health", version.ref = "spring-boot4" }
+
 [plugins]
 shadow = "com.gradleup.shadow:9.6.1"
 spotless = "com.diffplug.spotless:8.12.0"

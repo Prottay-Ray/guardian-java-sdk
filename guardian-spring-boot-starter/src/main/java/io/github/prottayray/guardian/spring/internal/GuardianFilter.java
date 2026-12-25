@@ -12,6 +12,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -25,14 +26,20 @@ public final class GuardianFilter extends OncePerRequestFilter {
     private final BlockedRequestHandler blockedRequestHandler;
     private final CookieSettings cookies;
     private final BodyLimits limits;
+    private final TimeListener times;
 
     public GuardianFilter(
-            FlowGuard guard, BlockedRequestHandler blockedRequestHandler, CookieSettings cookies, BodyLimits limits) {
+            FlowGuard guard,
+            BlockedRequestHandler blockedRequestHandler,
+            CookieSettings cookies,
+            BodyLimits limits,
+            TimeListener times) {
         super();
         this.guard = guard;
         this.blockedRequestHandler = blockedRequestHandler;
         this.cookies = cookies;
         this.limits = limits;
+        this.times = times;
     }
 
     /** The end of an asynchronous request comes back here. */
@@ -50,8 +57,7 @@ public final class GuardianFilter extends OncePerRequestFilter {
             return;
         }
         GuardedServletRequest wrapped = new GuardedServletRequest(request, limits.request());
-        GuardedRequest guarded =
-                guard.check(ServletValues.of(wrapped, cookies.namePrefix())).orElse(null);
+        GuardedRequest guarded = check(wrapped);
         // Without a wrapper when nobody needs one, so that nothing changes for other requests.
         HttpServletRequest next = wrapped.isBodyRead() ? wrapped : request;
         if (guarded == null) {
@@ -75,6 +81,16 @@ public final class GuardianFilter extends OncePerRequestFilter {
         }
     }
 
+    private @Nullable GuardedRequest check(GuardedServletRequest request) {
+        long begin = System.nanoTime();
+        GuardedRequest guarded =
+                guard.check(ServletValues.of(request, cookies.namePrefix())).orElse(null);
+        times.worked(
+                guarded == null ? TimeListener.Step.MATCH : TimeListener.Step.CHECK,
+                System.nanoTime() - begin - request.nanosecondsOfReading());
+        return guarded;
+    }
+
     private static void handle(
             Exchange exchange, HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -96,8 +112,10 @@ public final class GuardianFilter extends OncePerRequestFilter {
     }
 
     private void moveRuns(GuardedRequest guarded, HeldResponse response, boolean isComplete) {
+        long begin = System.nanoTime();
         guarded.complete(response.getStatus(), ResponseValues.of(response, isComplete))
                 .forEach(change -> response.addHeader(HttpHeaders.SET_COOKIE, toHeader(change)));
+        times.worked(TimeListener.Step.SAVE, System.nanoTime() - begin);
     }
 
     private String toHeader(CookieChange change) {

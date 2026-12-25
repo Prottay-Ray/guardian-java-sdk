@@ -1,0 +1,40 @@
+package io.github.prottayray.guardian.spring.boot;
+
+import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
+import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.spring.internal.metrics.DecisionMetrics;
+import io.github.prottayray.guardian.spring.internal.metrics.StateMetrics;
+import io.github.prottayray.guardian.spring.internal.metrics.TimeMetrics;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
+
+/** Adds the metrics of Guardian to those of the application, when it has some. */
+@Configuration(proxyBeanMethods = false)
+@ConditionalOnClass(MeterRegistry.class)
+@ConditionalOnSingleCandidate(MeterRegistry.class)
+class MetricsConfiguration {
+
+    @Bean
+    DecisionMetrics guardianDecisionMetrics(MeterRegistry registry) {
+        return new DecisionMetrics(registry);
+    }
+
+    @Bean
+    TimeMetrics guardianTimeMetrics(MeterRegistry registry) {
+        return new TimeMetrics(registry);
+    }
+
+    // No other bean needs it, so an application with lazy beans would never create it.
+    @Bean
+    @Lazy(false)
+    StateMetrics guardianStateMetrics(MeterRegistry registry, ConfigurationRefresher refresher, RunStores stores) {
+        StateMetrics metrics = new StateMetrics(registry);
+        metrics.show(refresher);
+        metrics.show(stores);
+        return metrics;
+    }
+}

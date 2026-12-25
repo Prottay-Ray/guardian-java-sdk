@@ -42,6 +42,8 @@ These are the choices that the specification leaves open, and those that the ser
 | [28](#28-failures-and-load) | What if Redis is slow, or an expression expensive? | Short limits, a pause after failures, and a limit for the work of an expression | Steps 2 to 4 | Changed |
 | [29](#29-coming-back-from-another-site) | A payment page sends the user back with a `POST`? | Find the run with a lookup, or redirect to a `GET` | Step 3 | Changed |
 | [30](#30-lookups) | A request has no cookie. How does it find its run, and what can somebody do who guesses? | By values that the application put into the context. A guess looks like no run, and never gets a cookie | Step 5 | Agreed |
+| [31](#31-metrics) | What do operators see, and under which names? | Metrics through Micrometer, with names of flows and stages but never values of a request | Step 6 | Agreed |
+| [32](#32-health) | Can Guardian make an application unhealthy? | Never. `UNKNOWN` says that something needs attention | Step 6 | Agreed |
 | [34](#34-many-refused-requests-in-the-log) | What if many requests are refused? | 5 lines a minute for each reason, then their number | Step 6 | Agreed |
 
 ## Configuration
@@ -758,11 +760,47 @@ A stage with a lookup that stores the run with `CLIENT` contradicts this, becaus
 
 ## Operation
 
+### 31. Metrics
+
+**Micrometer stays optional.** The starter does not bring it along. It counts when the application has one `MeterRegistry`, as every application with the actuator does. Only the package `internal.metrics` knows Micrometer.
+
+The README lists the metrics. These choices are behind them:
+
+- **Names begin with `guardian_`,** as those of guardian-server do, and results are words such as `succeeded` and `failed`.
+- **Labels only have values from a limited set:** the name and ID of a flow, the name of a stage, and fixed words. The name is there for people, and the ID because two flows can have the same name. The ID of a stage is left out: it is another one in every version, so each version would begin new time series.
+- **`guardian_requests_total` counts what each flow says.** A request that belongs to two flows counts twice. When the first allows it and the second blocks it, both are right about their flow. When a request has a run in one flow and only looks like a stage of another, the other says nothing, as in the log.
+- **The reason is the real one, also for a lookup.** The client never sees it, see [decision 30](#30-lookups).
+- **`DISABLED` is `not_checked`.** "Allowed" would claim that somebody looked.
+- **`guardian_overhead_seconds` has the steps before and after the handler separately.** They run at different times and sometimes in different threads. Waiting for the client to send the body is left out, because the application would wait for it too. Waiting for Redis is part of it.
+- **The age of the configuration is infinite when there is none,** so that an alert for an old configuration also covers a missing one.
+- **`guardian_redis_paused` stays 1 until a request gets an answer from Redis again.** Between the attempts, Guardian does not know whether Redis is back.
+
+**A metric never harms a request.** An error of Micrometer while counting a decision is logged once.
+
+**Rejected:** observations or traces for each check. They cost more than the check itself.
+
+### 32. Health
+
+**Guardian never reports `DOWN` or `OUT_OF_SERVICE`.** Many load balancers and platforms take an instance away when `/actuator/health` says so. Nothing would get better by that: all instances share the same guardian-server and Redis, so all of them would go at once. And most requests still work, because only stages with `SERVER` need Redis, and the last flows stay in use without guardian-server.
+
+| Status | When |
+|---|---|
+| `UP` | The flows are up to date, all versions can be used, and Redis is there if it is configured or needed |
+| `UNKNOWN` | Anything of this is not true. The details say what |
+
+`UNKNOWN` is answered with 200, and any other part of the application that is `UP` outweighs it. Whoever wants an alarm uses the metrics.
+
+- The details have the state of the configuration and of Redis, and the names of flows. They have no address, because it could contain a password or show the inside of a network.
+- The check only reads what Guardian knows already. It never waits for Redis or guardian-server.
+- Guardian does not add itself to the readiness group.
+
+**Rejected:** a status of its own, such as `DEGRADED`. Tools do not know it, and an application can have rules for the statuses that it knows.
+
 ### 34. Many refused requests in the log
 
 A flow in `MONITOR` can refuse every request, for example when its first stage is missing. One line for each would fill the disk.
 
-For the same flow, stage and reason, the log has the first 5 requests of a minute in full, and then one line that says how many more there were. A new reason is always seen at once, however many others there are.
+For the same flow, stage and reason, the log has the first 5 requests of a minute in full, and then one line that says how many more there were. A new reason is always seen at once, however many others there are. The metrics have the exact numbers.
 
 This also applies in `ENFORCE`, where somebody could send blocked requests on purpose.
 

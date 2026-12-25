@@ -1,0 +1,85 @@
+package io.github.prottayray.guardian.spring.internal.metrics;
+
+import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
+import io.github.prottayray.guardian.core.internal.configuration.Configuration;
+import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
+import io.github.prottayray.guardian.core.internal.configuration.RefreshHistory;
+import io.github.prottayray.guardian.core.internal.redis.RedisState;
+import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.micrometer.core.instrument.FunctionCounter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.MultiGauge;
+import io.micrometer.core.instrument.TimeGauge;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+import java.util.function.ToDoubleFunction;
+
+/** Shows the state of the configuration and of Redis. */
+public final class StateMetrics {
+
+    private static final double MILLISECONDS = 1_000.0;
+
+    private final MeterRegistry registry;
+
+    public StateMetrics(MeterRegistry registry) {
+        this.registry = registry;
+    }
+
+    /** Shows how old the configuration is, how refreshing goes, and which versions cannot be used. */
+    public void show(ConfigurationRefresher refresher) {
+        RefreshHistory history = refresher.history();
+        TimeGauge.builder("guardian.configuration.age", history, TimeUnit.SECONDS, StateMetrics::age)
+                .description("Time since the configuration was up to date. Infinite when there is none")
+                .register(registry);
+        showRefreshes(history, "succeeded", "none", RefreshHistory::successes);
+        for (Reason reason : Reason.values()) {
+            showRefreshes(history, "failed", reason.name().toLowerCase(Locale.ROOT), failed -> failed.failures(reason));
+        }
+        MultiGauge unusable = MultiGauge.builder("guardian.unusable.versions")
+                .description("1 for each version that this application received but cannot use")
+                .register(registry);
+        refresher.tell(configuration -> showUnusable(unusable, configuration));
+    }
+
+    private static double age(RefreshHistory history) {
+        return history.upToDateAt()
+                .map(time -> Duration.between(time, Instant.now()).toMillis() / MILLISECONDS)
+                .orElse(Double.POSITIVE_INFINITY);
+    }
+
+    private void showRefreshes(
+            RefreshHistory history, String result, String reason, ToDoubleFunction<RefreshHistory> count) {
+        FunctionCounter.builder("guardian.configuration.refreshes", history, count)
+                .description("How often this application asked guardian-server for changes")
+                .tags("result", result, "reason", reason)
+                .register(registry);
+    }
+
+    private static void showUnusable(MultiGauge gauge, Configuration configuration) {
+        gauge.register(
+                configuration.unusableVersions().stream()
+                        .map(version -> MultiGauge.Row.of(
+                                FlowTags.of(version.flowId(), version.flowName())
+                                        .and("version", Long.toString(version.versionNumber())),
+                                1))
+                        .toList(),
+                true);
+    }
+
+    /** Shows whether Redis can be used. */
+    public void show(RunStores stores) {
+        if (stores.state() != RedisState.NOT_CONFIGURED) {
+            showState("guardian.redis.available", "1 when Guardian can use Redis", stores, RedisState.AVAILABLE);
+            showState("guardian.redis.paused", "1 while Guardian pauses after failures", stores, RedisState.PAUSED);
+        }
+    }
+
+    private void showState(String name, String description, RunStores stores, RedisState state) {
+        Gauge.builder(name, stores, current -> current.state() == state ? 1 : 0)
+                .description(description)
+                .register(registry);
+    }
+}

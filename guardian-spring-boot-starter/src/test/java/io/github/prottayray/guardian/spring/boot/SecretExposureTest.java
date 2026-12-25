@@ -31,6 +31,7 @@ import org.springframework.test.context.DynamicPropertySource;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             "management.endpoints.web.exposure.include=*",
+            "management.endpoint.health.show-details=always",
             "management.endpoint.env.show-values=always",
             "management.endpoint.configprops.show-values=always",
             "logging.level.root=debug"
@@ -80,7 +81,9 @@ class SecretExposureTest {
                 "env/guardian.redis.sentinel.password",
                 "configprops",
                 "configprops/guardian",
-                "beans"
+                "beans",
+                "health",
+                "metrics"
             })
     void whenEndpointShowsAllValues_thenSecretIsHidden(String endpoint) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/" + endpoint))

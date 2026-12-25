@@ -45,6 +45,21 @@ class ArchitectureTest {
     }
 
     @Test
+    void whenApplicationHasNoMicrometer_thenOnlyClassesForMetricsNeedIt() {
+        noClasses()
+                .that()
+                .resideOutsideOfPackage("..internal.metrics..")
+                .and()
+                .doNotHaveSimpleName("MetricsConfiguration")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("io.micrometer..")
+                .check(new ClassFileImporter()
+                        .withImportOption(new ImportOption.DoNotIncludeTests())
+                        .importPackages(ROOT));
+    }
+
+    @Test
     void whenTestIsWritten_thenItsNameStatesConditionAndOutcome() {
         methods()
                 .that()

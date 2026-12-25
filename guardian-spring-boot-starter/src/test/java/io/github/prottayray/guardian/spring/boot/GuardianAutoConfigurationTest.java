@@ -7,11 +7,13 @@ import io.github.prottayray.guardian.fixture.FakeGuardianServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import io.github.prottayray.guardian.spring.FlowContext;
 import io.github.prottayray.guardian.spring.TestApplication;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -103,6 +105,51 @@ class GuardianAutoConfigurationTest {
                         .getFailure()
                         .rootCause()
                         .hasMessageContaining("Add the dependency io.lettuce:lettuce-core"));
+    }
+
+    @Test
+    void whenApplicationHasNoActuatorAndNoMicrometer_thenGuardianWorksWithoutThem() {
+        guardianApplication()
+                .withClassLoader(new FilteredClassLoader(
+                        "io.micrometer",
+                        "org.springframework.boot.actuate",
+                        "org.springframework.boot.health",
+                        "org.springframework.boot.micrometer"))
+                .run(context -> assertThat(context)
+                        .hasNotFailed()
+                        .hasBean("guardianFilter")
+                        .doesNotHaveBean("guardianDecisionMetrics")
+                        .doesNotHaveBean("guardianHealthIndicator"));
+    }
+
+    @Test
+    void whenApplicationHasMicrometerButNoRegistry_thenNothingIsMeasured() {
+        guardianApplication()
+                .run(context -> assertThat(context)
+                        .hasNotFailed()
+                        .hasBean("guardianHealthIndicator")
+                        .doesNotHaveBean("guardianDecisionMetrics"));
+    }
+
+    @Test
+    void whenApplicationHasOnlyRegistryWithLazyBeans_thenStateIsStillShown() {
+        guardianApplication()
+                .withInitializer(context ->
+                        context.addBeanFactoryPostProcessor(new LazyInitializationBeanFactoryPostProcessor()))
+                .withBean(SimpleMeterRegistry.class)
+                .run(context -> assertThat(context.getBean(SimpleMeterRegistry.class)
+                                .get("guardian.configuration.refreshes")
+                                .tag("result", "succeeded")
+                                .functionCounter()
+                                .count())
+                        .isPositive());
+    }
+
+    @Test
+    void whenHealthIndicatorIsSwitchedOff_thenItIsNotThere() {
+        guardianApplication()
+                .withPropertyValues("management.health.guardian.enabled=false")
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean("guardianHealthIndicator"));
     }
 
     private WebApplicationContextRunner guardianApplication() {

@@ -2,7 +2,7 @@
 
 The Java SDK for Guardian. It runs inside your backend services and makes sure that requests follow the flows you defined, such as *create booking → pay → confirm*. It also carries values, such as a booking ID, from one request to the next.
 
-> **Status, 25 December 2026: flows work, with both kinds of storage and with webhooks.** Steps 1 to 5 of the [order of work](#order-of-work) are built. Metrics and health are missing. The SDK is not released. [docs/decisions.md](docs/decisions.md) explains the choices behind the SDK.
+> **Status, 25 December 2026: flows work, with both kinds of storage and with webhooks.** Steps 1 to 5 of the [order of work](#order-of-work) are built, and of step 6 the metrics and health. The SDK is not released. [docs/decisions.md](docs/decisions.md) explains the choices behind the SDK.
 
 ## Use it
 
@@ -87,7 +87,7 @@ BlockedRequestHandler blockedRequestHandler() {
 }
 ```
 
-The reason in detail is only in the log. The log names flows and stages, and never contains values of a request.
+The reason in detail is only in the log and the [metrics](#see-what-guardian-does). They name flows and stages, and never contain values of a request.
 
 ### Several services in one flow
 
@@ -167,6 +167,51 @@ A caller that guesses gets the same answer whether the value exists or not: 409 
 The number `5` does not match the text `"5"`. Convert it in the expression, for example with `string(context.paymentId)`. [Decision 30](docs/decisions.md#30-lookups) has all rules.
 
 **When a payment page sends the user back with a `POST`,** the browser leaves out the cookie. The same lookup helps there, with `COOKIE_OR_IDENTIFIER` or `IDENTIFIER_ONLY`.
+
+### See what Guardian does
+
+With the actuator of Spring Boot, Guardian adds its metrics and health to those of your application. There is nothing to set up, and without the actuator nothing is missing.
+
+| Question | Metric |
+|---|---|
+| How many requests does a flow let through, block, or would it block, and why? | `guardian_requests_total`, with the result `allowed`, `blocked`, `would_block` in `MONITOR`, or `not_checked` in `DISABLED` |
+| Do stages succeed, and are their runs saved? | `guardian_stages_total`, with the result `done`, `not_done` when the application failed, or `not_saved` |
+| How much time does Guardian add? | `guardian_overhead_seconds`, with the step `match` for requests of no flow, `check` before your code and `save` after it. The time of your code is not in it, nor the time that a client takes to send the body |
+| Does Redis answer, and how fast? | `guardian_redis_calls_seconds`, with the result `succeeded` or `failed` |
+| Can Guardian use Redis? | `guardian_redis_available` is 1. `guardian_redis_paused` is 1 from the fifth failure in a row until Redis answers a request again |
+| How old are the flows? | `guardian_configuration_age_seconds`. It is infinite when there are none. After a start from saved flows, it counts from when they were saved |
+| Does refreshing work? | `guardian_configuration_refreshes_total`, with the result `succeeded` or `failed` and a reason such as `unreachable` or `rejected` |
+| Which versions cannot be used? | `guardian_unusable_versions` has the value 1 for each |
+
+These are the names in Prometheus. In Micrometer, they have dots, such as `guardian.requests`. Flows are in the labels `flow` and `flow_id`, and stages in `stage`. No label contains a value of a request, a user or a run.
+
+The label `reason` of `guardian_requests_total`:
+
+| Reason | What was wrong |
+|---|---|
+| `no_run` | The user has not started the flow, or the run has expired |
+| `order`, `repetition` | The stage cannot come now, or not this often |
+| `too_early`, `too_late` | The time since the stage before |
+| `request_check` | The request check failed |
+| `matcher` | A request matcher failed, so nobody knows which stage it is |
+| `body_too_large` | An expression needs a body that is larger than `guardian.body.max-request-size` |
+| `busy` | Another request of the same run is being handled |
+| `unavailable` | Guardian cannot check the request, for example because Redis does not answer |
+
+**Before you change a flow from `MONITOR` to `ENFORCE`,** look at `would_block`. These requests would fail. Alerts that are worth having:
+
+```text
+guardian_configuration_age_seconds > 600
+guardian_redis_available == 0
+guardian_unusable_versions > 0
+increase(guardian_stages_total{result="not_saved"}[10m]) > 0
+```
+
+For percentiles, set `management.metrics.distribution.percentiles-histogram.guardian.overhead=true`.
+
+**Health.** `/actuator/health` has a part `guardian`. It is `UP`, or `UNKNOWN` when something needs attention, and its details say what. It is never `DOWN`, because Guardian must not take your application out of service. `management.health.guardian.enabled=false` removes it.
+
+**The log** has every reason for which requests are refused. When there are many, it has the first 5 of each kind in a minute, and then their number.
 
 ### Properties
 
@@ -384,7 +429,7 @@ The server only *warns* about two stages with the same matcher, about groups it 
 | Module | Contains | Still to come |
 |---|---|---|
 | `guardian-core` | Configuration, expressions, flow rules, runs in the cookie and in Redis, and lookups. No Spring and no Servlet API | The optional owner of a run |
-| `guardian-spring-boot-starter` | Properties, auto-configuration, the request filter, `FlowContext` and the connection to Redis | Metrics and health |
+| `guardian-spring-boot-starter` | Properties, auto-configuration, the request filter, `FlowContext`, the connection to Redis, metrics and health | |
 
 ## Order of work
 
@@ -395,7 +440,7 @@ Each step ends in something that works and is tested. [docs/decisions.md](docs/d
 3. **Requests with the cookie (built):** the filter, `CLIENT` storage in the encrypted cookie, keys, `FlowContext`, and a saved configuration in a file. All of it without Redis.
 4. **Requests with Redis (built):** `SERVER` storage, locks, changing between both storages, protection against old cookies, and behaviour when Redis is slow or down.
 5. **Lookups (built):** requests without a cookie, such as webhooks, find their run by a value in Redis.
-6. **Operation:** metrics, health, failure tests and user documentation.
+6. **Operation:** metrics and health (built), failure tests and user documentation.
 7. **Owner of a run:** optional, so that a run belongs to a signed-in user.
 8. **Proof:** two sample services that share one flow, against a real guardian-server.
 

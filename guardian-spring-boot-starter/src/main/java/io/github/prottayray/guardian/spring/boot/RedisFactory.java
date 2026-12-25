@@ -2,8 +2,10 @@ package io.github.prottayray.guardian.spring.boot;
 
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.spring.internal.TimeListener;
 import io.github.prottayray.guardian.spring.internal.redis.LettuceScripts;
 import io.github.prottayray.guardian.spring.internal.redis.RedisSettings;
+import io.github.prottayray.guardian.spring.internal.redis.TimedScripts;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.SslOptions;
 import java.net.URI;
@@ -25,11 +27,12 @@ final class RedisFactory {
     }
 
     /** The properties were checked before. */
-    static RunStores create(GuardianProperties.Redis properties, KeyRing keyRing, @Nullable SslBundles bundles) {
+    static RunStores create(
+            GuardianProperties.Redis properties, KeyRing keyRing, @Nullable SslBundles bundles, TimeListener times) {
         RedisFactory factory = new RedisFactory(properties);
         RedisSettings settings = new RedisSettings(
                 factory.address(), factory.ssl(bundles), properties.connectTimeout(), properties.timeout());
-        return RunStores.in(LettuceScripts.connect(settings), keyRing);
+        return RunStores.in(new TimedScripts(LettuceScripts.connect(settings), times), keyRing);
     }
 
     private RedisURI address() {
