@@ -221,6 +221,11 @@ public final class InMemoryRedis implements ScriptRunner {
     }
 
     @Override
+    public boolean isConnected() {
+        return true;
+    }
+
+    @Override
     public ScriptRunner withTimeout(Duration timeout) {
         return this;
     }

@@ -75,6 +75,11 @@ final class RedisConnector implements AutoCloseable {
         }
     }
 
+    boolean isConnected() {
+        StatefulRedisConnection<String, String> current = connection.get();
+        return current != null && current.isOpen();
+    }
+
     RedisAsyncCommands<String, String> commands() throws RedisException {
         StatefulRedisConnection<String, String> current = connection.get();
         if (current == null) {

@@ -29,7 +29,7 @@ final class ConfigurationLoadFailureAnalyzer extends AbstractFailureAnalyzer<Con
             case WRONG_ADDRESS ->
                 "Set guardian.server-url to the address of guardian-server. The console has another address.";
             case UNSUPPORTED_CONTRACT -> "Use the same version of guardian-server and of this SDK.";
-            case INVALID_ANSWER ->
+            default ->
                 "Use the same version of guardian-server and of this SDK, and check that no proxy changes the answer.";
         };
     }

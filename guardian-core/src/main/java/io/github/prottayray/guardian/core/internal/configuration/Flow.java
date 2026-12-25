@@ -27,7 +27,7 @@ public record Flow(
     }
 
     /** Names of the stages of this service that need Redis, in any version. */
-    List<String> stagesWithRedis() {
+    public List<String> stagesWithRedis() {
         return versions.values().stream()
                 .flatMap(version -> version.stagesWithRedis().stream())
                 .map(Stage::name)

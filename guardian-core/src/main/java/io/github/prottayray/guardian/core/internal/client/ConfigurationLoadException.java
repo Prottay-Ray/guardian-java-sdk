@@ -35,7 +35,9 @@ public final class ConfigurationLoadException extends Exception {
         WRONG_ADDRESS(false),
         /** The server uses a contract that this SDK does not know. */
         UNSUPPORTED_CONTRACT(false),
-        INVALID_ANSWER(false);
+        INVALID_ANSWER(false),
+        /** Guardian itself failed unexpectedly. */
+        DEFECT(false);
 
         private final boolean temporary;
 

@@ -28,6 +28,9 @@ public interface RunStores extends AutoCloseable {
      */
     Optional<ConfigurationStore> configurationStore(ConfigurationFormat format, String name);
 
+    /** Whether Redis can be used now. Never waits. */
+    RedisState state();
+
     @Override
     void close();
 
@@ -45,6 +48,11 @@ public interface RunStores extends AutoCloseable {
             @Override
             public Optional<ConfigurationStore> configurationStore(ConfigurationFormat format, String name) {
                 return Optional.of(new RedisConfigurationStore(runner, format, name));
+            }
+
+            @Override
+            public RedisState state() {
+                return scripts.state();
             }
 
             @Override
@@ -73,6 +81,11 @@ public interface RunStores extends AutoCloseable {
         @Override
         public Optional<ConfigurationStore> configurationStore(ConfigurationFormat format, String name) {
             return Optional.empty();
+        }
+
+        @Override
+        public RedisState state() {
+            return RedisState.NOT_CONFIGURED;
         }
 
         @Override

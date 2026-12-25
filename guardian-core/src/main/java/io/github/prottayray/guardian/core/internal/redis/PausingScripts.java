@@ -75,12 +75,23 @@ final class PausingScripts {
         }
     }
 
+    RedisState state() {
+        if (isFailing()) {
+            return RedisState.PAUSED;
+        }
+        return runner.isConnected() ? RedisState.AVAILABLE : RedisState.DISCONNECTED;
+    }
+
+    private boolean isFailing() {
+        return failures.get() >= FAILURES_BEFORE_PAUSE;
+    }
+
     private boolean isPaused() {
-        return failures.get() >= FAILURES_BEFORE_PAUSE && nanoTime() - pauseEndsAt.get() < 0;
+        return isFailing() && nanoTime() - pauseEndsAt.get() < 0;
     }
 
     private void requireNoPause() throws RedisException {
-        if (failures.get() < FAILURES_BEFORE_PAUSE) {
+        if (!isFailing()) {
             return;
         }
         long end = pauseEndsAt.get();

@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +29,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.stream.LongStream;
@@ -359,6 +361,58 @@ class ConfigurationRefresherTest {
 
         waitUntil(() -> attempts.get() == 3);
         assertThat(messages(Level.WARN)).hasSize(1);
+    }
+
+    @Test
+    void whenRefreshesSucceedAndFail_thenHistoryKnowsBoth() throws ConfigurationLoadException {
+        start(Duration.ofSeconds(5), true);
+        RefreshHistory history = refresher.history();
+        waitUntil(() -> history.successes() > 1);
+        assertThat(history.lastFailure()).isEmpty();
+
+        server.close();
+        waitUntil(() -> history.failures(Reason.UNREACHABLE) > 1);
+
+        Instant upToDateAt = history.upToDateAt().orElseThrow();
+        assertThat(upToDateAt).isBefore(Instant.now());
+        assertThat(history.lastFailure()).contains(Reason.UNREACHABLE);
+        assertThat(history.failures(Reason.REJECTED)).isZero();
+    }
+
+    @Test
+    void whenThereWasNeverConfiguration_thenHistoryHasNoTime() throws ConfigurationLoadException {
+        server.close();
+
+        start(Duration.ZERO, false);
+
+        assertThat(refresher.history().upToDateAt()).isEmpty();
+        assertThat(refresher.history().lastFailure()).contains(Reason.UNREACHABLE);
+    }
+
+    @Test
+    void whenApplicationStartsWithSavedConfiguration_thenHistoryKnowsWhenItWasSaved()
+            throws ConfigurationLoadException {
+        Instant savedAt = Instant.parse("2026-01-01T00:00:00Z");
+        AtomicReference<SavedConfiguration> saved = new AtomicReference<>();
+        store = new ConfigurationStore() {
+            @Override
+            public void save(SavedConfiguration configuration) {
+                saved.set(new SavedConfiguration(configuration.settings(), configuration.versions(), savedAt));
+            }
+
+            @Override
+            public Optional<SavedConfiguration> load() {
+                return Optional.of(saved.get());
+            }
+        };
+        start(Duration.ofSeconds(5), true);
+        waitUntil(() -> saved.get() != null);
+        refresher.close();
+        server.close();
+
+        start(Duration.ZERO, true);
+
+        assertThat(refresher.history().upToDateAt()).contains(savedAt);
     }
 
     private static SampleFlow[] versions(long... ids) {

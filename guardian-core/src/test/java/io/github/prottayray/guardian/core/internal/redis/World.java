@@ -91,6 +91,11 @@ final class World {
             }
 
             @Override
+            public RedisState state() {
+                return scripts.state();
+            }
+
+            @Override
             public void close() {
                 // Nothing to close.
             }

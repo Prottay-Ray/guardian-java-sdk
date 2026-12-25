@@ -7,8 +7,10 @@ import io.github.prottayray.guardian.core.internal.client.DeliveredSettings;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
 import java.io.IOException;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 /** Loads configurations and holds the current one. Only one thread may load, and all others can read. */
@@ -22,6 +24,7 @@ final class ConfigurationLoader {
     private final ConfigurationBackup backup;
     private final ConfigurationReport report;
     private volatile @Nullable Configuration current;
+    private volatile Consumer<Configuration> listener = configuration -> {};
     // Only used by the thread that loads.
     private @Nullable FlowSettings settings;
 
@@ -35,6 +38,10 @@ final class ConfigurationLoader {
 
     Optional<Configuration> current() {
         return Optional.ofNullable(current);
+    }
+
+    void tell(Consumer<Configuration> newListener) {
+        listener = newListener;
     }
 
     /**
@@ -75,21 +82,21 @@ final class ConfigurationLoader {
         saveIfComplete();
     }
 
-    /** Uses the saved configuration. Returns false when there is none that can be used. */
-    boolean loadSaved() {
+    /** Uses the saved configuration, and returns when it was saved. Empty when there is none that can be used. */
+    Optional<Instant> loadSaved() {
         Optional<SavedConfiguration> saved = backup.load();
         if (saved.isEmpty()) {
-            return false;
+            return Optional.empty();
         }
         try {
             for (String version : saved.get().versions()) {
                 versions.add(PackedJson.unpack(version));
             }
             activate(FlowSettings.read(saved.get().settings()));
-            return true;
+            return Optional.of(saved.get().savedAt());
         } catch (IOException | JsonException exception) {
             backup.reportUnusable(exception);
-            return false;
+            return Optional.empty();
         }
     }
 
@@ -116,6 +123,7 @@ final class ConfigurationLoader {
         settings = loaded;
         current = compiled;
         report.report(compiled);
+        listener.accept(compiled);
     }
 
     private void saveIfComplete() {

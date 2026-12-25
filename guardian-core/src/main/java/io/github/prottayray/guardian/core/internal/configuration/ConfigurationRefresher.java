@@ -12,6 +12,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,8 +36,9 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private final ScheduledExecutorService executor;
 
     private final AtomicLong nextEarlyRefresh = new AtomicLong(System.nanoTime());
+    private final RefreshHistory history = new RefreshHistory();
     // Only used by the thread that loads.
-    private Optional<Reason> lastFailure = Optional.empty();
+    private Optional<Reason> reportedFailure = Optional.empty();
 
     /**
      * Creates the refresher. Nothing is loaded before {@link #start()}.
@@ -60,6 +62,16 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         return loader.current();
     }
 
+    /** How loading went so far. */
+    public RefreshHistory history() {
+        return history;
+    }
+
+    /** Tells somebody about every new configuration, in the thread that loads it. Call it before {@link #start()}. */
+    public void tell(Consumer<Configuration> listener) {
+        loader.tell(listener);
+    }
+
     @Override
     public void refreshSoon() {
         long now = System.nanoTime();
@@ -81,8 +93,9 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
             loadFirst();
         } catch (ConfigurationLoadException exception) {
             // A rejected credential never leads to the saved one, because revoking it has to have an effect.
-            boolean startsFromSaved = exception.getReason().isTemporary() && loader.loadSaved();
-            if (!startsFromSaved && settings.requiredAtStartup()) {
+            Optional<Instant> savedAt = exception.getReason().isTemporary() ? loader.loadSaved() : Optional.empty();
+            savedAt.ifPresent(history::startedFromSaved);
+            if (savedAt.isEmpty() && settings.requiredAtStartup()) {
                 throw exception;
             }
             reportFailedRefresh(exception);
@@ -107,8 +120,10 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         while (true) {
             try {
                 loader.load();
+                history.succeeded(clock.instant());
                 return;
             } catch (ConfigurationLoadException exception) {
+                history.failed(exception.getReason());
                 if (!exception.getReason().isTemporary()
                         || clock.instant().plusMillis(delayMs).isAfter(end)) {
                     throw exception;
@@ -135,23 +150,26 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         try {
             loader.load();
             loader.loadOlderVersions();
-            if (lastFailure.isPresent()) {
+            history.succeeded(clock.instant());
+            if (reportedFailure.isPresent()) {
                 LOG.info("The Guardian configuration can be loaded again");
-                lastFailure = Optional.empty();
+                reportedFailure = Optional.empty();
             }
         } catch (ConfigurationLoadException exception) {
             if (!executor.isShutdown()) {
+                history.failed(exception.getReason());
                 reportFailedRefresh(exception);
             }
         } catch (RuntimeException exception) {
+            history.failed(Reason.DEFECT);
             LOG.error("Refreshing the Guardian configuration failed unexpectedly", exception);
         }
     }
 
     // One warning for each problem, not one for every refresh.
     private void reportFailedRefresh(ConfigurationLoadException exception) {
-        if (!lastFailure.equals(Optional.of(exception.getReason()))) {
-            lastFailure = Optional.of(exception.getReason());
+        if (!reportedFailure.equals(Optional.of(exception.getReason()))) {
+            reportedFailure = Optional.of(exception.getReason());
             LOG.warn(
                     "The Guardian configuration cannot be loaded. {} {}",
                     loader.current().isEmpty()

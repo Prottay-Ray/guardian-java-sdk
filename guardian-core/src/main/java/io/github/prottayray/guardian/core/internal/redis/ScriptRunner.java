@@ -19,6 +19,9 @@ public interface ScriptRunner extends AutoCloseable {
     /** The same connection with another time to wait for an answer. Nobody has to close it. */
     ScriptRunner withTimeout(Duration timeout);
 
+    /** Whether there is a connection now. Never waits. */
+    boolean isConnected();
+
     @Override
     void close();
 }

@@ -88,6 +88,11 @@ public final class LettuceScripts implements ScriptRunner {
         return new LettuceScripts(connector, other);
     }
 
+    @Override
+    public boolean isConnected() {
+        return connector.isConnected();
+    }
+
     private static CompletionStage<List<String>> start(
             RedisAsyncCommands<String, String> commands, Script script, List<String> keys, List<String> arguments) {
         String[] names = keys.toArray(String[]::new);
