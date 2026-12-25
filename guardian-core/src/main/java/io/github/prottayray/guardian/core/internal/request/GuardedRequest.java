@@ -1,11 +1,11 @@
 package io.github.prottayray.guardian.core.internal.request;
 
-import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.cookie.CookieChange;
 import io.github.prottayray.guardian.core.internal.expression.Expression;
 import io.github.prottayray.guardian.core.internal.expression.ExpressionException;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.RequestDecision;
+import io.github.prottayray.guardian.core.internal.run.Rule;
 import io.github.prottayray.guardian.core.internal.run.RunLock;
 import io.github.prottayray.guardian.core.internal.run.RunLockException;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,13 +29,20 @@ public final class GuardedRequest {
     private final IncomingRequest request;
     private final RunStorage storage;
     private final Clock clock;
+    private final DecisionListener listener;
     private final RequestContext context;
 
-    GuardedRequest(RequestDecision decision, IncomingRequest request, RunStorage storage, Clock clock) {
+    GuardedRequest(
+            RequestDecision decision,
+            IncomingRequest request,
+            RunStorage storage,
+            Clock clock,
+            DecisionListener listener) {
         this.decision = decision;
         this.request = request;
         this.storage = storage;
         this.clock = clock;
+        this.listener = listener;
         this.context = new RequestContext(decision.executions().stream()
                 .map(result -> new RunContext(
                         result.flow(),
@@ -42,13 +50,17 @@ public final class GuardedRequest {
                         result.isEnforced(),
                         storage.contextSize()))
                 .toList());
-        decision.problems().forEach(this::report);
+        decision.problems().forEach(listener::refused);
         if (decision.blockedWith().isPresent()) {
             decision.results().stream()
                     .map(FlowResult::lock)
                     .filter(Objects::nonNull)
                     .forEach(RunLock::release);
         }
+        context.runs().stream()
+                .map(run -> run.execution().stage().validator().responseValidator())
+                .filter(Objects::nonNull)
+                .forEach(check -> check.readBodyNow(request.values()));
     }
 
     /** Why the request must not reach the application, or empty. */
@@ -57,28 +69,12 @@ public final class GuardedRequest {
     }
 
     /** Whether the response can move a run on. If not, nobody has to look at it. */
-        context.runs().stream()
-                .map(run -> run.execution().stage().validator().responseValidator())
-                .filter(Objects::nonNull)
-                .forEach(check -> check.readBodyNow(request.values()));
     public boolean canMoveRuns() {
         return !context.runs().isEmpty();
     }
 
     public RequestContext context() {
         return context;
-    }
-
-    // Names and IDs only, because the path and all values can be private.
-    private void report(FlowResult result) {
-        Stage stage = result.stage();
-        LOG.info(
-                "Flow \"{}\" ({}) {} a request for {}: {}",
-                result.flow().name(),
-                result.flow().id(),
-                result.isEnforced() ? "blocked" : "would block",
-                stage == null ? "one of its stages" : "stage \"" + stage.name() + "\" (" + stage.id() + ")",
-                result.problem());
     }
 
     /**
@@ -95,9 +91,11 @@ public final class GuardedRequest {
         List<CookieChange> changes = new ArrayList<>();
         for (RunContext run : context.runs()) {
             try {
-                if (isDone(run, status, response)) {
+                Rule failed = findProblem(run, status, response);
+                if (failed == null) {
                     changes.add(storage.moveOn(run.flowId(), run.execution(), run.values(), clock));
                 }
+                listener.handled(run.flow(), run.execution().stage(), failed);
             } catch (RunLockException exception) {
                 LOG.error(
                         "The run could not be saved after {}: {}. The user got the response of the application, and the"
@@ -128,17 +126,18 @@ public final class GuardedRequest {
                 "The run could not be saved after {}, so the user has to start the flow again", run.name(), exception);
     }
 
-    private boolean isDone(RunContext run, int status, Map<String, ?> response) {
+    private @Nullable Rule findProblem(RunContext run, int status, Map<String, ?> response) {
         Expression validator = run.execution().stage().validator().responseValidator();
         if (validator == null) {
-            return status < FIRST_FAILED_STATUS;
+            return status < FIRST_FAILED_STATUS ? null : Rule.RESPONSE_STATUS;
         }
         try {
-            return Boolean.TRUE.equals(validator.evaluate(
-                    Map.of("request", request.values(), "response", response, "context", run.values())));
+            Object result = validator.evaluate(
+                    Map.of("request", request.values(), "response", response, "context", run.values()));
+            return Boolean.TRUE.equals(result) ? null : Rule.RESPONSE_CHECK;
         } catch (ExpressionException exception) {
             LOG.warn("The response check failed, so {} does not count as done. {}", run.name(), exception.getMessage());
-            return false;
+            return Rule.RESPONSE_CHECK;
         }
     }
 }

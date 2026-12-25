@@ -22,39 +22,49 @@ final class StageOrder {
     }
 
     /** Returns what is wrong, or nothing. */
-    static Optional<String> findProblem(FlowVersion version, Run run, Stage next, Instant now) {
+    static Optional<Problem> findProblem(FlowVersion version, Run run, Stage next, Instant now) {
         Stage current = version.stage(run.stageId()).orElse(null);
         if (current == null || !version.connects(current, next)) {
-            return Optional.of("it cannot follow " + (current == null ? "an unknown stage" : quote(current)));
+            return Optional.of(new Problem(
+                    Rule.ORDER, "it cannot follow " + (current == null ? "an unknown stage" : quote(current))));
         }
         StageOrder order = new StageOrder(current, next, run);
         return Optional.ofNullable(order.repetitionProblem())
                 .or(() -> Optional.ofNullable(order.timingProblem(Duration.between(run.lastTransitionAt(), now))));
     }
 
-    private @Nullable String repetitionProblem() {
+    private @Nullable Problem repetitionProblem() {
         if (next.id() == current.id()) {
             Long maximum = next.validator().repeatMax();
             return maximum == null || run.stageCount() < maximum
                     ? null
-                    : "it was already done " + run.stageCount() + " times, and " + maximum + " is the maximum";
+                    : new Problem(
+                            Rule.REPETITION,
+                            "it was already done " + run.stageCount() + " times, and " + maximum + " is the maximum");
         }
         long minimum = current.validator().repeatMin();
         return run.stageCount() >= minimum
                 ? null
-                : quote(current) + " was only done " + run.stageCount() + " times, and " + minimum + " is the minimum";
+                : new Problem(
+                        Rule.REPETITION,
+                        quote(current) + " was only done " + run.stageCount() + " times, and " + minimum
+                                + " is the minimum");
     }
 
-    private @Nullable String timingProblem(Duration sinceLastStage) {
+    private @Nullable Problem timingProblem(Duration sinceLastStage) {
         StageValidator validator = next.validator();
         if (sinceLastStage.plus(Run.CLOCK_TOLERANCE).compareTo(validator.delayMin()) < 0) {
-            return "it came " + sinceLastStage + " after the stage before, and " + validator.delayMin()
-                    + " is the minimum";
+            return new Problem(
+                    Rule.TOO_EARLY,
+                    "it came " + sinceLastStage + " after the stage before, and " + validator.delayMin()
+                            + " is the minimum");
         }
         Duration maximum = validator.delayMax();
         return maximum == null || sinceLastStage.minus(Run.CLOCK_TOLERANCE).compareTo(maximum) <= 0
                 ? null
-                : "it came " + sinceLastStage + " after the stage before, and " + maximum + " is the maximum";
+                : new Problem(
+                        Rule.TOO_LATE,
+                        "it came " + sinceLastStage + " after the stage before, and " + maximum + " is the maximum");
     }
 
     private static String quote(Stage stage) {

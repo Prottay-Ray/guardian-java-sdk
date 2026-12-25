@@ -257,7 +257,8 @@ class FlowGuardTest {
         FlowGuard guard = new FlowGuard(
                 configuration,
                 new StorageSettings(keyRing, new CookieSettings(null, true, 4_096, 7_168), RunStores.none(), 16_384),
-                Clock.systemUTC());
+                Clock.systemUTC(),
+                new DecisionLog());
         last = guard.check(new IncomingRequest(
                         Map.of("method", "POST", "path", "/" + stage, "body", body),
                         new RequestCookies(Map.copyOf(browser), 0)))

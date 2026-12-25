@@ -26,12 +26,14 @@ public final class FlowGuard {
     private final ConfigurationSource source;
     private final StorageSettings settings;
     private final Clock clock;
+    private final DecisionListener listener;
     private volatile @Nullable ScopedStorage lastStorage;
 
-    public FlowGuard(ConfigurationSource source, StorageSettings settings, Clock clock) {
+    public FlowGuard(ConfigurationSource source, StorageSettings settings, Clock clock, DecisionListener listener) {
         this.source = source;
         this.settings = settings;
         this.clock = clock;
+        this.listener = listener;
     }
 
     /** Checks a request. Empty when it belongs to no flow, or when there is no configuration yet. */
@@ -56,7 +58,7 @@ public final class FlowGuard {
         }
         return results.isEmpty()
                 ? Optional.empty()
-                : Optional.of(new GuardedRequest(new RequestDecision(results), request, storage, clock));
+                : Optional.of(new GuardedRequest(new RequestDecision(results), request, storage, clock, listener));
     }
 
     // A defect in Guardian affects only the flow in which it happens, and never one that is not enforced.

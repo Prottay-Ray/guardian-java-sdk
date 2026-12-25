@@ -4,6 +4,7 @@ import io.github.prottayray.guardian.core.internal.client.ConfigurationClient;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
 import io.github.prottayray.guardian.core.internal.configuration.RefreshSettings;
 import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.request.DecisionLog;
 import io.github.prottayray.guardian.core.internal.request.FlowGuard;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
 import io.github.prottayray.guardian.spring.BlockedRequestHandler;
@@ -100,7 +101,8 @@ public class GuardianAutoConfiguration {
             return new FlowGuard(
                     refresher,
                     new StorageSettings(settings.keyRing(), settings.cookies(), stores, maxContextInRedis),
-                    Clock.systemUTC());
+                    Clock.systemUTC(),
+                    new DecisionLog());
         }
 
         @Bean

@@ -78,7 +78,7 @@ final class Walk {
 
     /** What the log says about the last request. */
     List<String> problems() {
-        return last.problems().stream().map(FlowResult::problem).toList();
+        return last.problems().stream().map(result -> result.problem().text()).toList();
     }
 
     long numberOfResults() {

@@ -9,12 +9,14 @@ import io.github.prottayray.guardian.core.internal.cookie.RequestCookies;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
+import io.github.prottayray.guardian.core.internal.request.DecisionLog;
 import io.github.prottayray.guardian.core.internal.request.FlowGuard;
 import io.github.prottayray.guardian.core.internal.request.GuardedRequest;
 import io.github.prottayray.guardian.core.internal.request.IncomingRequest;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
 import io.github.prottayray.guardian.core.internal.run.RunStore;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
+import io.github.prottayray.guardian.fixture.InMemoryRedis;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.time.Clock;
 import java.time.Duration;
@@ -97,7 +99,8 @@ final class World {
         return new FlowGuard(
                 configuration,
                 new StorageSettings(KEYS, new CookieSettings(null, true, 4_096, 7_168), stores, 16_384),
-                new InstanceClock(clock));
+                new InstanceClock(clock),
+                new DecisionLog());
     }
 
     /** Sends a request with these cookies. */

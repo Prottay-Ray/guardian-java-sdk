@@ -30,6 +30,10 @@ public final class RunContext {
         this.values = execution.context();
     }
 
+    Flow flow() {
+        return flow;
+    }
+
     public long flowId() {
         return flow.id();
     }

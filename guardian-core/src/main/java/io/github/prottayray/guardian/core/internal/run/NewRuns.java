@@ -49,13 +49,17 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, I
         return flow.versionForNewRuns(now).map(matcher::find).stream()
                 .flatMap(matches -> matches.stages().stream())
                 .findFirst()
-                .map(stage -> FlowResult.withoutRun(flow, Verdict.RUN_NOT_FOUND, problem, stage));
+                .map(stage ->
+                        FlowResult.withoutRun(flow, Verdict.RUN_NOT_FOUND, new Problem(Rule.RUN, problem), stage));
     }
 
     static Optional<FlowResult> matcherFailed(Flow flow, ExpressionException error) {
         return flow.enforcementMode() == EnforcementMode.DISABLED
                 ? Optional.empty()
                 : Optional.of(FlowResult.withoutRun(
-                        flow, StageCheck.verdictFor(error), "a request matcher failed. " + error.getMessage(), null));
+                        flow,
+                        StageCheck.verdictFor(error),
+                        new Problem(Rule.MATCHER, "a request matcher failed. " + error.getMessage()),
+                        null));
     }
 }

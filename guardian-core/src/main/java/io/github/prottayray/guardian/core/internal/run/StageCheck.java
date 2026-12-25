@@ -26,7 +26,7 @@ final class StageCheck {
             return FlowResult.allowed(flow, execution);
         }
         Run run = execution.before();
-        Optional<String> problem = run == null
+        Optional<Problem> problem = run == null
                 ? Optional.empty()
                 : StageOrder.findProblem(execution.version(), run, execution.stage(), now);
         if (problem.isPresent()) {
@@ -35,10 +35,14 @@ final class StageCheck {
         try {
             return passesRequestCheck(execution)
                     ? FlowResult.allowed(flow, execution)
-                    : FlowResult.broken(flow, Verdict.VIOLATION, CHECK_FAILED, execution);
+                    : FlowResult.broken(
+                            flow, Verdict.VIOLATION, new Problem(Rule.REQUEST_CHECK, CHECK_FAILED), execution);
         } catch (ExpressionException exception) {
             return FlowResult.broken(
-                    flow, verdictFor(exception), CHECK_FAILED + ". " + exception.getMessage(), execution);
+                    flow,
+                    verdictFor(exception),
+                    new Problem(Rule.REQUEST_CHECK, CHECK_FAILED + ". " + exception.getMessage()),
+                    execution);
         }
     }
 

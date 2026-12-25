@@ -1,5 +1,8 @@
-package io.github.prottayray.guardian.core.internal.redis;
+package io.github.prottayray.guardian.fixture;
 
+import io.github.prottayray.guardian.core.internal.redis.RedisException;
+import io.github.prottayray.guardian.core.internal.redis.Script;
+import io.github.prottayray.guardian.core.internal.redis.ScriptRunner;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
@@ -18,28 +21,28 @@ import org.luaj.vm2.lib.VarArgFunction;
 import org.luaj.vm2.lib.jse.JsePlatform;
 
 /** Runs the real scripts in this Java process, with a clock that a test controls. */
-final class InMemoryRedis implements ScriptRunner {
+public final class InMemoryRedis implements ScriptRunner {
 
     /** All keys that did not expire, in a form that a test can compare. */
-    final Map<String, Entry> entries = new TreeMap<>();
+    public final Map<String, Entry> entries = new TreeMap<>();
     /** The scripts that were run, without the renewals. */
-    int calls;
+    public int calls;
     /** How many of the next answers get lost although Redis does what it should. */
-    int lostAnswers;
+    public int lostAnswers;
 
     /** How often a run was saved, also when the answer got lost. */
-    int saves;
+    public int saves;
 
-    boolean isDown;
+    public boolean isDown;
     /** Changes a script, to show that a test notices it. */
-    UnaryOperator<String> change = UnaryOperator.identity();
+    public UnaryOperator<String> change = UnaryOperator.identity();
 
     private final LongSupplier milliseconds;
     private final Globals globals = JsePlatform.standardGlobals();
     private final Map<Script, LuaValue> compiled = new HashMap<>();
     private final Map<String, Command> commands = new HashMap<>();
 
-    InMemoryRedis(LongSupplier milliseconds) {
+    public InMemoryRedis(LongSupplier milliseconds) {
         this.milliseconds = milliseconds;
         addCommandsForReading();
         addCommandsForWriting();
@@ -187,10 +190,10 @@ final class InMemoryRedis implements ScriptRunner {
     }
 
     /** A value with its expiry. A simple text has the field "". */
-    static final class Entry {
+    public static final class Entry {
 
-        final Map<String, String> fields;
-        long expiresAt;
+        public final Map<String, String> fields;
+        public long expiresAt;
 
         Entry(Map<String, String> fields, long expiresAt) {
             this.fields = fields;

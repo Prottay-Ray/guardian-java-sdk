@@ -8,14 +8,14 @@ import org.jspecify.annotations.Nullable;
 /**
  * What one flow says about a request that belongs to it.
  *
- * @param problem what is wrong, for the log. Null when the request is allowed
+ * @param problem what is wrong. Null when the request is allowed
  * @param stage the stage that the request is, null when this is not certain
  * @param execution null when the request changes no run
  */
 public record FlowResult(
         Flow flow,
         Verdict verdict,
-        @Nullable String problem,
+        @Nullable Problem problem,
         @Nullable Stage stage,
         @Nullable StageExecution execution) {
 
@@ -23,17 +23,17 @@ public record FlowResult(
         return new FlowResult(flow, Verdict.ALLOWED, null, execution.stage(), execution);
     }
 
-    static FlowResult broken(Flow flow, Verdict verdict, String problem, StageExecution execution) {
+    static FlowResult broken(Flow flow, Verdict verdict, Problem problem, StageExecution execution) {
         return new FlowResult(flow, verdict, problem, execution.stage(), execution.deviating());
     }
 
     /** Without an execution, because no run can follow what happens. */
-    static FlowResult withoutRun(Flow flow, Verdict verdict, String problem, @Nullable Stage stage) {
+    static FlowResult withoutRun(Flow flow, Verdict verdict, Problem problem, @Nullable Stage stage) {
         return new FlowResult(flow, verdict, problem, stage, null);
     }
 
     public static FlowResult unavailable(Flow flow, String problem) {
-        return withoutRun(flow, Verdict.UNAVAILABLE, problem, null);
+        return withoutRun(flow, Verdict.UNAVAILABLE, new Problem(Rule.UNAVAILABLE, problem), null);
     }
 
     FlowResult with(RunLock lock) {

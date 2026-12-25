@@ -19,6 +19,6 @@ record StageLocks(RunStore store) {
     }
 
     static FlowResult cannotLock(Flow flow, RunLockException exception, @Nullable Stage stage) {
-        return FlowResult.withoutRun(flow, exception.verdict(), String.valueOf(exception.getMessage()), stage);
+        return FlowResult.withoutRun(flow, exception.verdict(), exception.problem(), stage);
     }
 }

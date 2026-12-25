@@ -20,6 +20,15 @@ public final class RunLockException extends Exception {
         this.verdict = verdict;
     }
 
+    Problem problem() {
+        Rule rule = switch (verdict) {
+            case RUN_NOT_FOUND -> Rule.RUN;
+            case BUSY -> Rule.BUSY;
+            default -> Rule.UNAVAILABLE;
+        };
+        return new Problem(rule, String.valueOf(getMessage()));
+    }
+
     /** What this means for the request. */
     public Verdict verdict() {
         return verdict;

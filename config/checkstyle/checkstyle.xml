@@ -7,7 +7,7 @@
     <property name="fileExtensions" value="java"/>
 
     <module name="SuppressionSingleFilter">
-        <property name="files" value="[\\/]src[\\/]test[\\/]"/>
+        <property name="files" value="[\\/]src[\\/]test(Fixtures)?[\\/]"/>
         <property name="checks" value="MagicNumber|FileLength|VisibilityModifier"/>
     </module>
 

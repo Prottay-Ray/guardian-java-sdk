@@ -1,0 +1,23 @@
+package io.github.prottayray.guardian.core.internal.run;
+
+/** What a request or its response did not fulfil. {@code flow-examples.json} uses the same names. */
+public enum Rule {
+    /** A request matcher failed, so nobody knows which stage the request is. */
+    MATCHER,
+    /** The request belongs to no run. */
+    RUN,
+    /** The run may not come here from the stage where it is. */
+    ORDER,
+    /** The stage was done too often, or the one before it not often enough. */
+    REPETITION,
+    TOO_EARLY,
+    TOO_LATE,
+    REQUEST_CHECK,
+    RESPONSE_CHECK,
+    /** The stage has no response check, and the status says that it failed. */
+    RESPONSE_STATUS,
+    /** Another request of the same run is being handled. */
+    BUSY,
+    /** Guardian could not check the request or save its run. */
+    UNAVAILABLE
+}
