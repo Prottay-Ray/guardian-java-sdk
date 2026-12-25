@@ -1,6 +1,6 @@
 # Working on guardian-java-sdk
 
-These rules keep the code easy to read and to change. The build enforces most of them. [README.md](README.md) explains what the SDK does, and [docs/decisions.md](docs/decisions.md) why it does it this way.
+These rules keep the code easy to read and to change. The build enforces most of them. [README.md](README.md) explains what the SDK does, [docs/how-it-works.md](docs/how-it-works.md) what happens inside, and [docs/decisions.md](docs/decisions.md) why it does it this way.
 
 ## Structure
 
@@ -116,7 +116,7 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 
 ## Measurements
 
-`./gradlew measureRequests` measures how long Guardian takes for a request. Run it before and after a change to the filter, matchers, cookies or Redis, on a computer that is not busy, and update the table in the README. It is not part of the build, because the result depends on the computer.
+`./gradlew measureRequests` measures how long Guardian takes for a request. Run it before and after a change to the filter, matchers, cookies or Redis, on a computer that is not busy, and update the table in [docs/operation.md](docs/operation.md#what-it-costs). It is not part of the build, because the result depends on the computer.
 
 `./gradlew measureMemory` measures how much memory many flows need. Run it after a change to what a compiled version contains.
 

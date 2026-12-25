@@ -33,7 +33,7 @@ class RedisConnectionTest {
                     "lookupParams",
                     "{'booking': [int(request.query.id)]}")
             .build());
-    /** The README has the same list. */
+    /** {@code docs/redis.md} has the same list. */
     private static final String[] RIGHTS = {
         "resetkeys",
         "~guardian:*",

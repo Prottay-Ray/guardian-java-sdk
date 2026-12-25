@@ -84,7 +84,7 @@ val boot4TestTask =
         classpath = boot4Test.runtimeClasspath
     }
 
-// Not a test, because the results depend on the computer. The README has some.
+// Not a test, because the results depend on the computer. docs/operation.md has some.
 tasks.register<JavaExec>("measureRequests") {
     description = "Measures how long Guardian takes for a request. Needs Docker."
     classpath = sourceSets.test.get().runtimeClasspath

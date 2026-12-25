@@ -24,7 +24,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 /**
  * Measures how long the filter of Guardian takes for one request, with 50 flows that have 20
  * versions of 15 stages each. Run it with
- * {@code ./gradlew measureRequests}. The README has the results.
+ * {@code ./gradlew measureRequests}. {@code docs/operation.md} has the results.
  */
 public final class RequestCost {
 

@@ -8,7 +8,7 @@ import java.lang.ref.Reference;
 
 /**
  * Measures how much memory 50 flows with 20 versions of 15 stages need. Run it with {@code ./gradlew measureMemory}.
- * The README has the results.
+ * {@code docs/operation.md} has the results.
  */
 public final class ConfigurationMemory {
 

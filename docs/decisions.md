@@ -10,43 +10,43 @@ These are the choices that the specification leaves open, and those that the ser
 
 ## Overview
 
-| # | Question | Answer | Needed for | Status |
-|---|---|---|---|---|
-| [1](#1-supported-platforms) | Which Java and Spring Boot versions? | Java 17, Spring Boot 3 and 4 | Step 1 | Accepted |
-| [2](#2-libraries-in-the-core) | Which libraries may the core bring along? | Jackson 2 streaming, SLF4J and Nimbus JOSE JWT. CEL is inside the jar, under our own package names | Step 1 | Changed |
-| [3](#3-startup-without-a-configuration) | What if no configuration can be loaded at startup? | Start from the saved one in Redis or a file, otherwise do not start | Step 1 | Changed |
-| [4](#4-outdated-or-broken-configuration) | What if a later refresh fails, or a version is broken? | Keep the last valid one. A broken version affects only its flow | Step 1 | Changed |
-| [5](#5-new-versions-across-services) | When may new runs use a newly published version? | 60 seconds after it was published, at the same time in every service | Step 1 | Changed |
-| [6](#6-values-in-expressions) | What exactly do expressions see? | What Spring gives to the handler | Step 2 | Changed |
-| [7](#7-expression-errors) | What if an expression fails? | Never counts as a match or a pass | Step 2 | Accepted |
-| [8](#8-monitor-and-context-only-modes) | How do runs move when nothing is enforced? | They follow what really happened, and nothing is ever blocked | Step 2 | Changed |
-| [9](#9-when-a-stage-counts-as-done) | When does a stage count as done? | Response check, or a status below 400 | Step 2 | Accepted |
-| [10](#10-one-request-several-flows) | One request matches several flows. Which must allow it? | Every flow that has a run | Step 2 | Changed |
-| [11](#11-flows-that-are-switched-off) | What happens to running requests when a flow is switched off? | Guardian ignores the flow at once | Step 2 | Accepted |
-| [12](#12-responses-to-blocked-requests) | What does a blocked client receive? | 409 or 503 with a stable code | Step 3 | Accepted |
-| [13](#13-context-in-application-code) | How does application code use the context? | `FlowContext` with `put` and `get` | Step 3 | Accepted |
-| [14](#14-requests-at-the-same-time) | Two requests for one run at the same time? | Reject the second one, when the run is in Redis before or after the stage | Step 4 | Changed |
-| [15](#15-failure-after-the-handler-ran) | The handler ran, but Guardian cannot save the run? | Return the response, report an error | Step 3 | Accepted |
-| [16](#16-body-size-and-streaming) | How much of a body is kept in memory? | 256 KiB, only when needed | Step 3 | Changed |
-| [17](#17-place-in-the-filter-chain) | Before or after Spring Security? | After | Step 3 | Accepted |
-| [18](#18-starting-a-flow-again) | A browser starts the same flow twice? | One cookie for each flow. The new run replaces the old one | Step 3 | Changed |
-| [19](#19-lost-responses) | The browser never received the new cookie? | With `CLIENT` the old cookie still works. With `SERVER` the reference stays valid | Step 3 | Agreed |
-| [20](#20-context-too-large) | The context does not fit in the cookie? | `put` fails at once. Context never moves to Redis on its own | Step 3 | Changed |
-| [21](#21-shared-keys) | Where do the cookie and index keys come from? | One configured key for each key ID. All others are derived from it | Step 3 | Changed |
-| [22](#22-types-in-lookups) | Is `12345` the same as `"12345"` in a lookup? | No | Step 5 | Accepted |
-| [23](#23-who-a-run-belongs-to) | Is a run tied to a signed-in user? | Optional. One property with Spring Security, or a bean. For everybody else, there is no run | Step 7 | Changed |
-| [24](#24-stage-ttl) | Is the stage TTL required? | Yes, except on the last stages. A run is in a cookie for 24 hours at most | Step 2 | Changed |
-| [25](#25-environments-and-audiences) | How are environments and audiences kept apart? | Separate keys and Redis data | Step 3 | Accepted |
-| [26](#26-encryption-of-the-cookie) | How is the cookie encrypted? | JWE with `dir` and `A256CBC-HS512` | Step 3 | Agreed |
-| [27](#27-old-cookies) | What if somebody sends an old cookie again? | A visit number lets a run enter Redis only once from each cookie phase | Step 4 | Agreed |
-| [28](#28-failures-and-load) | What if Redis is slow, or an expression expensive? | Short limits, a pause after failures, and a limit for the work of an expression | Steps 2 to 4 | Changed |
-| [29](#29-coming-back-from-another-site) | A payment page sends the user back with a `POST`? | Find the run with a lookup, or redirect to a `GET` | Step 3 | Changed |
-| [30](#30-lookups) | A request has no cookie. How does it find its run, and what can somebody do who guesses? | By values that the application put into the context. A guess looks like no run, and never gets a cookie | Step 5 | Agreed |
-| [31](#31-metrics) | What do operators see, and under which names? | Metrics through Micrometer, with names of flows and stages but never values of a request | Step 6 | Agreed |
-| [32](#32-health) | Can Guardian make an application unhealthy? | Never. `UNKNOWN` says that something needs attention | Step 6 | Agreed |
-| [33](#33-telling-the-application-about-refused-requests) | How does an application react to a refused request? | Beans of `FlowRefusalListener`, in a thread of their own | Step 6 | Agreed |
-| [34](#34-many-requests-with-the-same-problem-in-the-log) | What if many requests are refused, or cause the same error? | 5 lines a minute for each problem, then their number | Step 6 | Changed |
-| [35](#35-tests-without-guardian-server) | How do people test their application with Guardian? | A module for tests, with flows from a file. Everything else is the real thing | Step 8 | Agreed |
+| # | Question | Answer | Status |
+|---|---|---|---|
+| [1](#1-supported-platforms) | Which Java and Spring Boot versions? | Java 17, Spring Boot 3 and 4 | Accepted |
+| [2](#2-libraries-in-the-core) | Which libraries may the core bring along? | Jackson 2 streaming, SLF4J and Nimbus JOSE JWT. CEL is inside the jar, under our own package names | Changed |
+| [3](#3-startup-without-a-configuration) | What if no configuration can be loaded at startup? | Start from the saved one in Redis or a file, otherwise do not start | Changed |
+| [4](#4-outdated-or-broken-configuration) | What if a later refresh fails, or a version is broken? | Keep the last valid one. A broken version affects only its flow | Changed |
+| [5](#5-new-versions-across-services) | When may new runs use a newly published version? | 60 seconds after it was published, at the same time in every service | Changed |
+| [6](#6-values-in-expressions) | What exactly do expressions see? | What Spring gives to the handler | Changed |
+| [7](#7-expression-errors) | What if an expression fails? | Never counts as a match or a pass | Accepted |
+| [8](#8-monitor-and-context-only-modes) | How do runs move when nothing is enforced? | They follow what really happened, and nothing is ever blocked | Changed |
+| [9](#9-when-a-stage-counts-as-done) | When does a stage count as done? | Response check, or a status below 400 | Accepted |
+| [10](#10-one-request-several-flows) | One request matches several flows. Which must allow it? | Every flow that has a run | Changed |
+| [11](#11-flows-that-are-switched-off) | What happens to running requests when a flow is switched off? | Guardian ignores the flow at once | Accepted |
+| [12](#12-responses-to-blocked-requests) | What does a blocked client receive? | 409 or 503 with a stable code | Accepted |
+| [13](#13-context-in-application-code) | How does application code use the context? | `FlowContext` with `put` and `get` | Accepted |
+| [14](#14-requests-at-the-same-time) | Two requests for one run at the same time? | Reject the second one, when the run is in Redis before or after the stage | Changed |
+| [15](#15-failure-after-the-handler-ran) | The handler ran, but Guardian cannot save the run? | Return the response, report an error | Accepted |
+| [16](#16-body-size-and-streaming) | How much of a body is kept in memory? | 256 KiB, only when needed | Changed |
+| [17](#17-place-in-the-filter-chain) | Before or after Spring Security? | After | Accepted |
+| [18](#18-starting-a-flow-again) | A browser starts the same flow twice? | One cookie for each flow. The new run replaces the old one | Changed |
+| [19](#19-lost-responses) | The browser never received the new cookie? | With `CLIENT` the old cookie still works. With `SERVER` the reference stays valid | Agreed |
+| [20](#20-context-too-large) | The context does not fit in the cookie? | `put` fails at once. Context never moves to Redis on its own | Changed |
+| [21](#21-shared-keys) | Where do the cookie and index keys come from? | One configured key for each key ID. All others are derived from it | Changed |
+| [22](#22-types-in-lookups) | Is `12345` the same as `"12345"` in a lookup? | No | Accepted |
+| [23](#23-who-a-run-belongs-to) | Is a run tied to a signed-in user? | Optional. One property with Spring Security, or a bean. For everybody else, there is no run | Changed |
+| [24](#24-stage-ttl) | Is the stage TTL required? | Yes, except on the last stages. A run is in a cookie for 24 hours at most | Changed |
+| [25](#25-environments-and-audiences) | How are environments and audiences kept apart? | Separate keys and Redis data | Accepted |
+| [26](#26-encryption-of-the-cookie) | How is the cookie encrypted? | JWE with `dir` and `A256CBC-HS512` | Agreed |
+| [27](#27-old-cookies) | What if somebody sends an old cookie again? | A visit number lets a run enter Redis only once from each cookie phase | Agreed |
+| [28](#28-failures-and-load) | What if Redis is slow, or an expression expensive? | Short limits, a pause after failures, and a limit for the work of an expression | Changed |
+| [29](#29-coming-back-from-another-site) | A payment page sends the user back with a `POST`? | Find the run with a lookup, or redirect to a `GET` | Changed |
+| [30](#30-lookups) | A request has no cookie. How does it find its run, and what can somebody do who guesses? | By values that the application put into the context. A guess looks like no run, and never gets a cookie | Agreed |
+| [31](#31-metrics) | What do operators see, and under which names? | Metrics through Micrometer, with names of flows and stages but never values of a request | Agreed |
+| [32](#32-health) | Can Guardian make an application unhealthy? | Never. `UNKNOWN` says that something needs attention | Agreed |
+| [33](#33-telling-the-application-about-refused-requests) | How does an application react to a refused request? | Beans of `FlowRefusalListener`, in a thread of their own | Agreed |
+| [34](#34-many-requests-with-the-same-problem-in-the-log) | What if many requests are refused, or cause the same error? | 5 lines a minute for each problem, then their number | Changed |
+| [35](#35-tests-without-guardian-server) | How do people test their application with Guardian? | A module for tests, with flows from a file. Everything else is the real thing | Agreed |
 
 ## Configuration
 
@@ -803,7 +803,7 @@ A stage with a lookup that stores the run with `CLIENT` contradicts this, becaus
 
 **Micrometer stays optional.** The starter does not bring it along. It counts when the application has one `MeterRegistry`, as every application with the actuator does. Only the package `internal.metrics` knows Micrometer.
 
-The README lists the metrics. These choices are behind them:
+[operation.md](operation.md) lists the metrics. These choices are behind them:
 
 - **Names begin with `guardian_`,** as those of guardian-server do, and results are words such as `succeeded` and `failed`.
 - **Labels only have values from a limited set:** the name and ID of a flow, the name of a stage, and fixed words. The name is there for people, and the ID because two flows can have the same name. The ID of a stage is left out: it is another one in every version, so each version would begin new time series.

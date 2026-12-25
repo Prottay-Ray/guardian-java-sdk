@@ -1,0 +1,70 @@
+# Runs in Redis
+
+A stage with `SERVER` storage keeps its run in Redis. Then the stage counts exactly once in a run, and [a webhook can find the run](#let-a-webhook-find-its-run). Flows that only use `CLIENT` need no Redis.
+
+## Set it up
+
+**All services of a flow need the same one.** Add its client. Spring Boot knows the version:
+
+```kotlin
+implementation("io.lettuce:lettuce-core")
+```
+
+With Spring Boot 3.5, also raise [the versions of two libraries](../SECURITY.md#what-to-know-when-using-the-sdk) that Lettuce brings along.
+
+```properties
+guardian.redis.host=redis.example.com
+guardian.redis.username=guardian
+guardian.redis.ssl.enabled=true
+```
+
+The password belongs in the environment variable `GUARDIAN_REDIS_PASSWORD`. Guardian never uses the Redis of `spring.data.redis`.
+
+**Set up this Redis so that it does not forget.** Otherwise a stage can count twice after a restart:
+
+- `maxmemory-policy noeviction`. When it is full, new requests are blocked, but no run gets lost
+- Persistence (`appendonly yes`) and a replica
+- Redis 6.2 or later. Redis with Sentinel works, Redis Cluster does not
+
+Guardian encrypts what it stores. Its user needs only these rights:
+
+```text
+ACL SETUSER guardian on >password resetkeys ~guardian:* -@all +evalsha +eval +get +set +del +hset +hget +hmget +pttl +pexpire +pexpireat +zadd +zrem +zremrangebyscore +zrangebyscore +time +ping
+```
+
+Add `+select` for another database than 0. Lettuce also tells Redis its name and version. When this is not allowed, everything still works, and `+client|setinfo` avoids the entries in the `ACL LOG` of Redis 7.2 and later.
+
+Use a Redis that is separate from the one of guardian-server and from the one of your application.
+
+## What `SERVER` promises, and what it does not
+
+- A stage counts exactly once in a run when the stage itself, or every stage before it, uses `SERVER`. Of two requests at the same time, one gets `FLOW_RUN_BUSY`.
+- A new run can do the stage again. So can a request after a crash between your code and saving the run. When you call external systems, such as a payment provider, keep using idempotency keys.
+- Values that the user must not go back to, such as a price, belong in a stage with `SERVER`. The same is true for limits that must hold, for example how often a code can be tried.
+- When only one of two branches may be taken, the stage before them uses `SERVER`.
+- After the last payment, stay in `SERVER`. When the browser loses one response while a run moves back to the cookie, the run is lost.
+
+[Decision 27](decisions.md#27-old-cookies) says what to watch out for with old cookies.
+
+## Let a webhook find its run
+
+A payment provider has no cookie of your user. A **lookup** finds the run by a value that both sides know, such as the ID of the payment. It needs two stages with `SERVER` storage:
+
+| Stage | Setting in the console | Example |
+|---|---|---|
+| *Pay*, a request of the browser | Index parameters. They read the `context` | `{"payment": [context.paymentId]}` |
+| *Payment result*, the webhook | `IDENTIFIER_ONLY` and lookup parameters. They read the `request` | `{"payment": [request.body.paymentId]}` |
+
+The handler of *Pay* puts the ID into the context, with `flowContext.put("paymentId", payment.id())`. After the webhook, the browser goes on with the cookie that it already has. The webhook never gets one.
+
+**Anybody can send a request to the address of a webhook,** so:
+
+- **Check the signature of the provider before Guardian,** in Spring Security or in a filter with an order below -50. A lookup only says which run is meant, not who is calling.
+- **Index only values that your application created or got from the provider.** If you copy an ID from a request without checking it, somebody can bind the payment of another user to their own run.
+- **Use a value that is new for every run and hard to guess,** such as the ID of a payment. When two runs have the same value, a lookup finds neither, and the log says so. A booking ID is not enough, because a user can start again with the same booking.
+
+A caller that guesses gets the same answer whether the value exists or not: 409 with `FLOW_RUN_NOT_FOUND`. A webhook that is faster than the response of *Pay* gets it too. Payment providers send it again.
+
+The number `5` does not match the text `"5"`. Convert it in the expression, for example with `string(context.paymentId)`. [Decision 30](decisions.md#30-lookups) has all rules.
+
+**When a payment page sends the user back with a `POST`,** the browser leaves out the cookie. The same lookup helps there, with `COOKIE_OR_IDENTIFIER` or `IDENTIFIER_ONLY`.
