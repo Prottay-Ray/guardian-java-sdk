@@ -54,6 +54,8 @@ class ConfigurationRefresherTest {
     void stopEverything() {
         refresher.close();
         server.close();
+        // It may still be saving a file.
+        waitUntil(() -> !isRefreshThreadAlive());
         logger.detachAppender(logs);
     }
 
@@ -152,8 +154,7 @@ class ConfigurationRefresherTest {
         refresher.close();
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(200));
 
-        waitUntil(() -> Thread.getAllStackTraces().keySet().stream()
-                .noneMatch(thread -> thread.getName().equals("guardian-configuration")));
+        waitUntil(() -> !isRefreshThreadAlive());
         connectionClosed.complete(null);
         assertThat(messages(Level.WARN)).isEmpty();
     }
@@ -222,6 +223,11 @@ class ConfigurationRefresherTest {
                 new RefreshSettings(INTERVAL, startupTimeout, required, false),
                 Clock.systemUTC());
         refresher.start();
+    }
+
+    private static boolean isRefreshThreadAlive() {
+        return Thread.getAllStackTraces().keySet().stream()
+                .anyMatch(thread -> thread.getName().equals("guardian-configuration"));
     }
 
     private boolean isEnabled() {
