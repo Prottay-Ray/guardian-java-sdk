@@ -1,6 +1,6 @@
 package io.github.prottayray.guardian.core.internal.configuration;
 
-import io.github.prottayray.guardian.core.internal.client.ConfigurationClient;
+import io.github.prottayray.guardian.core.internal.client.ConfigurationDelivery;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
 import io.github.prottayray.guardian.core.internal.client.DeliveredSettings;
@@ -18,7 +18,7 @@ final class ConfigurationLoader {
 
     private static final int MAX_ATTEMPTS = 3;
 
-    private final ConfigurationClient client;
+    private final ConfigurationDelivery delivery;
     private final LoadedVersions versions;
     private final ConfigurationCompiler compiler;
     private final ConfigurationBackup backup;
@@ -28,9 +28,10 @@ final class ConfigurationLoader {
     // Only used by the thread that loads.
     private @Nullable FlowSettings settings;
 
-    ConfigurationLoader(ConfigurationClient client, @Nullable ConfigurationStore store, boolean hasRedis, Clock clock) {
-        this.client = client;
-        this.versions = new LoadedVersions(client.serviceName());
+    ConfigurationLoader(
+            ConfigurationDelivery delivery, @Nullable ConfigurationStore store, boolean hasRedis, Clock clock) {
+        this.delivery = delivery;
+        this.versions = new LoadedVersions(delivery.serviceName());
         this.compiler = new ConfigurationCompiler(clock);
         this.backup = new ConfigurationBackup(store, clock);
         this.report = new ConfigurationReport(hasRedis);
@@ -54,7 +55,7 @@ final class ConfigurationLoader {
             FlowSettings used = settings;
             boolean isComplete = used != null && versions.hasAll(used.allVersions());
             Optional<DeliveredSettings> delivered =
-                    client.loadSettings(isComplete ? used.delivered().snapshotId() : null);
+                    delivery.loadSettings(isComplete ? used.delivered().snapshotId() : null);
             isUpToDate = delivered.isEmpty() || use(delivered.get());
         }
         if (!isUpToDate) {
@@ -73,7 +74,7 @@ final class ConfigurationLoader {
             return;
         }
         try {
-            versions.load(client, used.allVersions());
+            versions.load(delivery, used.allVersions());
         } catch (JsonException exception) {
             throw invalid(exception);
         }
@@ -105,7 +106,7 @@ final class ConfigurationLoader {
         try {
             FlowSettings loaded = FlowSettings.read(delivered);
             List<Long> needed = loaded.versionsForNewRuns();
-            versions.load(client, needed);
+            versions.load(delivery, needed);
             if (!versions.hasAll(needed)) {
                 return false;
             }

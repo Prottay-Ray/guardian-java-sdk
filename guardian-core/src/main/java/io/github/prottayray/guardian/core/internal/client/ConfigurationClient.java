@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /** Loads the settings of all flows and single flow versions from guardian-server. */
-public final class ConfigurationClient {
+public final class ConfigurationClient implements ConfigurationDelivery {
 
     /** How many versions the server delivers in one answer. */
     public static final int MAX_VERSIONS = 100;
@@ -34,18 +34,12 @@ public final class ConfigurationClient {
         this.serviceName = connection.serviceName();
     }
 
-    /** The service that this application is. */
+    @Override
     public String serviceName() {
         return serviceName;
     }
 
-    /**
-     * Loads what all flows do now.
-     *
-     * @param completeSnapshotId the settings that this instance uses with all of their versions, or null. The server
-     *     shows people which instances have a version, so an instance that still misses one must not send it
-     * @return empty when nothing changed since then
-     */
+    @Override
     public Optional<DeliveredSettings> loadSettings(@Nullable String completeSnapshotId)
             throws ConfigurationLoadException {
         HttpResponse<byte[]> response = httpClient.get(SETTINGS_PATH, completeSnapshotId);
@@ -56,12 +50,7 @@ public final class ConfigurationClient {
         return Optional.of(read(response, receivedAt, answer -> toSettings(answer, receivedAt)));
     }
 
-    /**
-     * Loads versions, in any order. One that is no longer in the settings is left out, because somebody can publish
-     * at any moment.
-     *
-     * @param ids at most {@link #MAX_VERSIONS}
-     */
+    @Override
     public List<JsonObject> loadVersions(List<Long> ids) throws ConfigurationLoadException {
         String list = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
         return read(

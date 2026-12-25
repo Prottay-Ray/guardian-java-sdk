@@ -16,7 +16,7 @@ configurations {
     compileOnly { extendsFrom(bundled) }
     testImplementation { extendsFrom(bundled) }
     // The fixtures do not need the SDK, and the tests use its classes instead of the finished jar.
-    testFixturesApi { withDependencies { removeIf { it is ProjectDependency } } }
+    testFixturesApi { withDependencies { removeIf { it is ProjectDependency && it.name == project.name } } }
 }
 
 dependencies {
@@ -32,6 +32,7 @@ dependencies {
     testFixturesCompileOnly(sourceSets.main.get().output)
     testFixturesImplementation(libs.jackson.core)
     // Runs the scripts for Redis without Redis, so that tests can decide about the time.
+    testFixturesApi(project(":guardian-spring-boot-test", "memoryRedis"))
     testFixturesImplementation(libs.luaj)
     testFixturesImplementation(libs.testcontainers)
 
@@ -85,7 +86,7 @@ listOf(configurations.apiElements, configurations.runtimeElements).forEach { ele
     }
 }
 
-// Not a test, because the results depend on the Java version. The README has some.
+// Not a test, because the results depend on the Java version. docs/operation.md has some.
 tasks.register<JavaExec>("measureMemory") {
     description = "Measures how much memory many flows need."
     classpath = sourceSets.test.get().runtimeClasspath

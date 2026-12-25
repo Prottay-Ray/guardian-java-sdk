@@ -11,7 +11,7 @@ import java.util.stream.Collectors;
  *
  * @param maxInRedis the largest context in Redis, in bytes of JSON
  */
-record ContextSize(RunCookies cookies, int maxInRedis) {
+public record ContextSize(RunCookies cookies, int maxInRedis) {
 
     /**
      * Fails when the context is too large.
@@ -19,7 +19,7 @@ record ContextSize(RunCookies cookies, int maxInRedis) {
      * @param stage name of the stage, for the message
      * @throws IllegalArgumentException with everything that helps to find the reason, except the values
      */
-    void requireFits(long flowId, Run run, String stage) {
+    public void requireFits(long flowId, Run run, String stage) {
         if (run.isInRedis()) {
             int size = JsonWriter.write(run.context()).length;
             if (size > maxInRedis) {

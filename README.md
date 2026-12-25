@@ -89,6 +89,58 @@ BlockedRequestHandler blockedRequestHandler() {
 
 The reason in detail is only in the log and the [metrics](#see-what-guardian-does). They name flows and stages, and never contain values of a request.
 
+### Test your application
+
+Your tests need no guardian-server, no keys and no Redis. Add one dependency:
+
+```kotlin
+testImplementation("io.github.prottayray:guardian-spring-boot-test:1.0.0-SNAPSHOT")
+```
+
+**Tests that are not about Guardian** need nothing else. The application starts without flows, and every request passes.
+
+**Tests of a flow** use a file with its published version, such as `src/test/resources/flows/booking.json`. [The flow file](docs/flow-file.md) has an example and all rules. The user of a test can begin in the middle of a flow:
+
+```java
+@SpringBootTest
+@AutoConfigureMockMvc
+@GuardianFlows("flows/booking.json")
+class PaymentTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired GuardianTester guardian;
+
+    @Test
+    void paysForBooking() throws Exception {
+        TestUser user = guardian.newUser().after("Create booking", Map.of("bookingId", 7, "price", 120));
+
+        mvc.perform(post("/payments").cookie(user.cookie())).andExpect(status().isOk());
+
+        assertThat(user).isAt("Pay").hasValue("paymentId", "p-1");
+    }
+
+    @Test
+    void refusesPaymentWithoutBooking() throws Exception {
+        TestUser user = guardian.newUser();
+
+        mvc.perform(post("/payments").cookie(user.cookie())).andExpect(status().isConflict());
+
+        assertThat(user).hasNoRun();
+    }
+}
+```
+
+- **Send `user.cookie()` with every request of the user.** It always stays the same, so you never have to take cookies from a response. A request without it comes from somebody else, such as a webhook. With a real port, send `user.cookieHeader()` as the header `Cookie`.
+- **To walk through a flow,** send one request after the other with the same user.
+- **Several services:** the stage in `after` can belong to another service. So the test of one service begins where the one before it stops.
+- **Time:** `user.letTimePass(Duration.ofMinutes(31))` tests cooldowns, limits and expiry without waiting. It makes the run of this user older, so tests can run in parallel.
+- **Several flows:** list all files in `@GuardianFlows`, and say which one you mean with `user.in("Booking")`.
+- **When an assertion fails,** the message says where the run is, and why Guardian refused the last request.
+
+These are the real filter, rules, expressions and encryption, and `SERVER` storage runs the real scripts in memory. All flows are enforced. What the tests do not show is how your application behaves when Redis fails. For lookups, use other values in each test, because tests of one application context share the runs.
+
+A production application cannot use any of this by accident: only the test framework of Spring reads it, and no property switches it on. [Decision 35](docs/decisions.md#35-tests-without-guardian-server) explains the choices.
+
 ### Several services in one flow
 
 A cookie belongs to one host name. So the browser must reach **all services of a flow under the same host name**, for example `www.example.com/bookings` and `www.example.com/payments` behind one gateway. Different ports of a host count as the same.
@@ -485,6 +537,7 @@ The server only *warns* about two stages with the same matcher, about groups it 
 |---|---|---|
 | `guardian-core` | Configuration, expressions, flow rules, runs in the cookie and in Redis, lookups, and the owner of a run. No Spring and no Servlet API | |
 | `guardian-spring-boot-starter` | Properties, auto-configuration, the request filter, `FlowContext`, the connection to Redis, metrics and health | |
+| `guardian-spring-boot-test` | Tests of applications, with flows from a file and Redis in memory | |
 
 ## Order of work
 

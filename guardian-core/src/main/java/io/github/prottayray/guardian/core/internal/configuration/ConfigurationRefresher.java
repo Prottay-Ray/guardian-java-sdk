@@ -1,6 +1,6 @@
 package io.github.prottayray.guardian.core.internal.configuration;
 
-import io.github.prottayray.guardian.core.internal.client.ConfigurationClient;
+import io.github.prottayray.guardian.core.internal.client.ConfigurationDelivery;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
 import java.time.Clock;
@@ -46,8 +46,8 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
      * @param store where to save the configuration, or null
      */
     public ConfigurationRefresher(
-            ConfigurationClient client, @Nullable ConfigurationStore store, RefreshSettings settings, Clock clock) {
-        this.loader = new ConfigurationLoader(client, store, settings.hasRedis(), clock);
+            ConfigurationDelivery delivery, @Nullable ConfigurationStore store, RefreshSettings settings, Clock clock) {
+        this.loader = new ConfigurationLoader(delivery, store, settings.hasRedis(), clock);
         this.settings = settings;
         this.clock = clock;
         this.executor = Executors.newSingleThreadScheduledExecutor(task -> {

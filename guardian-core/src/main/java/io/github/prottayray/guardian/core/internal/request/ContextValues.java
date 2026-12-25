@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  * Turns values of the application into those that a cookie can keep, and back. A value is turned at once, so that it
  * looks the same in this request and in the next one.
  */
-final class ContextValues {
+public final class ContextValues {
 
     private static final int MAX_DEPTH = 20;
 
@@ -26,7 +26,7 @@ final class ContextValues {
      *
      * @throws IllegalArgumentException when something else is in it. The message never contains a value
      */
-    static Object toStored(String key, @Nullable Object value) {
+    public static Object toStored(String key, @Nullable Object value) {
         return toStored(key, value, 0);
     }
 

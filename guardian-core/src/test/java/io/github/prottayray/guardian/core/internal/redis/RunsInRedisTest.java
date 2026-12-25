@@ -66,8 +66,8 @@ class RunsInRedisTest {
 
         assertThat(world.redis.entries).hasSize(2).allSatisfy((key, entry) -> {
             assertThat(key).startsWith("guardian:1::");
-            assertThat(entry.fields.toString()).doesNotContain("example.com", "email");
-            assertThat(entry.expiresAt).isLessThanOrEqualTo(world.milliseconds() + 86_405_000);
+            assertThat(entry.fields().toString()).doesNotContain("example.com", "email");
+            assertThat(entry.expiresAt()).isLessThanOrEqualTo(world.milliseconds() + 86_405_000);
         });
         assertThat(send("pay").context().get("email", String.class)).contains("somebody@example.com");
     }

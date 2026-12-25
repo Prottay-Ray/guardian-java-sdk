@@ -53,7 +53,7 @@ class OwnerTest {
         logger.detachAppender(lines);
         assertThat(messages()).noneMatch(line -> line.contains("example.com"));
         world.redis.entries.forEach(
-                (key, entry) -> assertThat(key + entry.fields).doesNotContain("example.com"));
+                (key, entry) -> assertThat(key + entry.fields()).doesNotContain("example.com"));
     }
 
     @ParameterizedTest

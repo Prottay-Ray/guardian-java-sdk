@@ -32,7 +32,14 @@ These rules keep the code easy to read and to change. The build enforces most of
 | `internal.security` | The user of Spring Security. Only this package and `SecurityFactory` know Spring Security, because applications without it do not have it |
 | `boot` | Properties and auto-configuration |
 
-`guardian-core/src/testFixtures` has what the tests of both modules share, such as `FakeGuardianServer`, which checks signatures like the real one.
+`guardian-spring-boot-test` lets people test their applications without guardian-server. Nothing in the other modules may know it, and nothing in it may have an effect in a real application.
+
+| Package in `io.github.prottayray.guardian.spring.test` | Contains |
+|---|---|
+| itself | What tests use, such as `GuardianTester` |
+| `internal` | Reading and checking flow files, the users of a test, and Redis in memory. The latter is in `src/redis`, because the tests of the other modules use it too |
+
+`guardian-core/src/testFixtures` has what the tests of all modules share, such as `FakeGuardianServer`, which checks signatures like the real one.
 
 ## Rules for a library
 
@@ -65,7 +72,7 @@ Fix findings rather than suppressing them. A suppression needs a comment with it
 
 ## Versions of Spring Boot and Java
 
-The starter is compiled against Spring Boot 3.5. Its tests are compiled and run twice, by the tasks `test` with Spring Boot 3.5 and `boot4Test` with Spring Boot 4. `check` runs both.
+The starter and `guardian-spring-boot-test` are compiled against Spring Boot 3.5. Their tests are compiled and run twice, by the tasks `test` with Spring Boot 3.5 and `boot4Test` with Spring Boot 4. `check` runs both.
 
 CI also runs all tests with the newest Java that has long-term support:
 
@@ -103,7 +110,9 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 - The name of a test states a condition and an outcome: `whenSecretIsRejected_thenLoadFailsAtOnce`.
 - `OldCookieSearchTest` searches for an order of requests in which a stage counts twice. After a change to the rules for runs or to a script, let it search for longer: `./gradlew :guardian-core:test --tests '*OldCookieSearchTest' -PsearchFlows=20000 -PsearchSeed=1`. It takes about 6 minutes.
 - `hmac-vectors.json` and `expression-examples.json` are copies of the files in guardian-server. Both sides test against them. `PatternSize` and its limit are copies too, because both sides have to refuse the same patterns.
-- `flow-examples.json` belongs to this repository, and guardian-server has a copy. It says what Guardian does with a request, so that trying out a flow in the console shows what the SDK does. `FlowExamplesTest` sends every request to a real server with the real filter. After a change to the rules of a flow or to how a request is read, add or change a case, and tell the developers of guardian-server.
+- `flow-examples.json` belongs to this repository, and guardian-server has a copy. It says what Guardian does with a request, so that trying out a flow in the console shows what the SDK does. `FlowExamplesTest` of the starter sends every request to a real server with the real filter. The one of `guardian-spring-boot-test` does the same with flow files, in memory and with a real Redis. After a change to the rules of a flow or to how a request is read, add or change a case, and tell the developers of guardian-server.
+
+- `docs/flow-file.md` is a contract with guardian-server, which will export such files. A change to it needs a new `formatVersion` when old files would mean something else.
 
 ## Measurements
 

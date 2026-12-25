@@ -1,0 +1,2 @@
+# Lets tests with @WebMvcTest use Guardian too. Each version of Spring Boot has its own annotation.
+io.github.prottayray.guardian.spring.boot.GuardianAutoConfiguration

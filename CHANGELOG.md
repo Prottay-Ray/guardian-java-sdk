@@ -23,3 +23,4 @@ The first release will be 1.0.0.
 - The log has a summary when many requests are refused for the same reason, or cause the same warning or error
 - Lookups: a request without a cookie, such as a webhook of a payment provider, finds its run by a value that the application stored. It never receives the cookie of the user
 - `guardian.run.owner=authenticated-user` or a `RunOwnerProvider` lets a run belong to its user, so that a stolen cookie is worthless for anybody else
+- `guardian-spring-boot-test` tests an application without guardian-server, keys and Redis. A test can begin in the middle of a flow, let time pass, and ask where the run is and what its context has. [The flow file](docs/flow-file.md) says how a flow is written down

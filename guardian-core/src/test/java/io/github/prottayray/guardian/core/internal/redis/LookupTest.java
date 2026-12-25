@@ -10,7 +10,7 @@ import io.github.prottayray.guardian.core.internal.request.IncomingRequest;
 import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
-import io.github.prottayray.guardian.fixture.InMemoryRedis;
+import io.github.prottayray.guardian.spring.test.internal.MemoryEntry;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -103,12 +103,12 @@ class LookupTest {
         pay("p-1");
         Set<String> before = new HashSet<>(world.redis.entries.keySet());
         Map<String, Map<String, String>> content = new HashMap<>();
-        world.redis.entries.forEach((key, entry) -> content.put(key, Map.copyOf(entry.fields)));
+        world.redis.entries.forEach((key, entry) -> content.put(key, Map.copyOf(entry.fields())));
 
         assertThat(webhook("p-2").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
 
         assertThat(world.redis.entries.keySet()).isEqualTo(before);
-        world.redis.entries.forEach((key, entry) -> assertThat(entry.fields).isEqualTo(content.get(key)));
+        world.redis.entries.forEach((key, entry) -> assertThat(entry.fields()).isEqualTo(content.get(key)));
     }
 
     @Test
@@ -209,11 +209,11 @@ class LookupTest {
                 .filter(key -> key.contains(":index:"))
                 .findFirst()
                 .orElseThrow();
-        InMemoryRedis.Entry index = world.redis.entries.get(name);
-        Map<String, String> members = Map.copyOf(index.fields);
+        MemoryEntry index = world.redis.entries.get(name);
+        Map<String, String> members = Map.copyOf(index.fields());
         webhook("p-1").complete(200, Map.of());
         assertThat(world.redis.entries).doesNotContainKey(name);
-        index.fields.putAll(members);
+        index.fields().putAll(members);
         world.redis.entries.put(name, index);
 
         assertThat(webhook("p-1").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
@@ -359,8 +359,8 @@ class LookupTest {
 
         assertThat(world.redis.entries).hasSize(3);
         world.redis.entries.forEach((key, entry) -> {
-            assertThat(key + entry.fields).doesNotContain("p-1", "payment");
-            assertThat(entry.expiresAt).isLessThanOrEqualTo(world.milliseconds() + 86_405_000);
+            assertThat(key + entry.fields()).doesNotContain("p-1", "payment");
+            assertThat(entry.expiresAt()).isLessThanOrEqualTo(world.milliseconds() + 86_405_000);
         });
     }
 }

@@ -46,6 +46,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [32](#32-health) | Can Guardian make an application unhealthy? | Never. `UNKNOWN` says that something needs attention | Step 6 | Agreed |
 | [33](#33-telling-the-application-about-refused-requests) | How does an application react to a refused request? | Beans of `FlowRefusalListener`, in a thread of their own | Step 6 | Agreed |
 | [34](#34-many-requests-with-the-same-problem-in-the-log) | What if many requests are refused, or cause the same error? | 5 lines a minute for each problem, then their number | Step 6 | Changed |
+| [35](#35-tests-without-guardian-server) | How do people test their application with Guardian? | A module for tests, with flows from a file. Everything else is the real thing | Step 8 | Agreed |
 
 ## Configuration
 
@@ -81,6 +82,8 @@ An SDK shares the classpath of the application. Every library that it brings alo
 It uses the JDK for HTTP and HMAC. Redis access is an interface in the core. The starter implements it with [Lettuce](https://github.com/redis/lettuce), as an optional dependency: an application whose flows only use `CLIENT` needs neither Redis nor its libraries.
 
 **Lettuce, and not Spring Data Redis** as planned at first. Spring Data Redis uses Lettuce too, but its starter gives the application a Redis connection of its own to `localhost`. An application that needs no Redis itself would then report that it is down. Lettuce alone configures nothing, Spring Boot knows its version, and the same code works with Spring Boot 3.5 and 4.
+
+**Only `guardian-spring-boot-test` uses LuaJ,** to run the scripts for Redis in memory. Applications have that module only in their tests, see [decision 35](#35-tests-without-guardian-server).
 
 **CEL is part of the jar, under Guardian's own package names.** The build moves `dev.cel:cel` 0.16.0 and everything it needs to `io.github.prottayray.guardian.core.internal.shaded`. This was tested by running the same expressions with other versions on the classpath:
 
@@ -859,6 +862,32 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 - Only the first line of a defect has the stack trace. The others name the exception and the line where it happened.
 
 **Rejected:** a sample, such as every hundredth request. A rare problem would then be missing.
+
+### 35. Tests without guardian-server
+
+**Agreed:** a module of its own, `guardian-spring-boot-test`, which applications only add for their tests. It gives the real filter flows from a file, keys of its own and a Redis in memory. Everything else is the code that also runs in production.
+
+**It cannot get into production by accident.** Only the test framework of Spring reads its entry in `spring.factories`, so the module does nothing in a real application, even when it is on the classpath. The starter knows nothing about it: no property, profile or bean of an application can make it take flows from a file or use known keys. The keys are random in every application context, so a cookie from a test is worthless everywhere else.
+
+**Rejected:** a property such as `guardian.mode=test`. Somebody copies it, or sets it through an environment variable, and nothing is protected any more.
+
+**Without `@GuardianFlows`,** the application has no flows, and all requests pass. So tests that existed before Guardian go on working with only the dependency. The module replaces the server, the credential, the keys and the address of Redis, also when the application configures them. All other properties count as they are.
+
+**Flows come from a file** that has the form of a published version, so that the server can export it and a pull request shows what changed. [flow-file.md](flow-file.md) describes it.
+
+- Nobody has checked a file that was written by hand. So the test does not start when anything is wrong: an unknown field, a rule that the server checks for the graph, an expression that does not compile, or no stage of this service. In production, a broken version only affects its flow, but a test that silently checks nothing is worse than one that fails.
+- The server checks more, such as names in expressions. A file that works in tests can still be refused when somebody publishes the flow.
+- Flows are always enforced. The mode belongs to an environment and not to a version.
+
+**Rejected:** flows in Java code. They would be a second way to describe the same thing, and nobody could compare them with what is published.
+
+**`SERVER` storage runs the real Lua scripts in memory,** with the library LuaJ. A second implementation of the rules in Java would be wrong sooner or later. LuaJ comes only with this module, so no real application has it. The shared examples in `flow-examples.json` run through this module, those with `SERVER` storage also against a real Redis, and the results are the same. This leaves out four examples, which only `FlowExamplesTest` of the starter covers. Three have a flow that the server would not publish, so this module refuses their files. In the fourth, the client sends a cookie that a browser has already thrown away.
+
+**A test user has one cookie that never changes.** A filter before the one of Guardian exchanges it for the cookies that a browser would have by then, and keeps those of the response. So a test does not have to carry cookies from one response to the next request, and works the same with `MockMvc` and with a real port.
+
+**Time:** a test lets time pass for one user, which makes everything that is stored for their run older. A clock that a test moves for the whole application would end the runs of all other tests that share the application context, so they could not run in parallel.
+
+**A run placed with `after` belongs to nobody,** as if the user had signed in later. The first stage with a user takes it, see [decision 23](#23-who-a-run-belongs-to). A value that the stage would not keep is refused, because the real run could not have it.
 
 ## Changes needed on the server
 

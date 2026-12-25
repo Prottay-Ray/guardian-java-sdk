@@ -1,0 +1,65 @@
+{
+  "formatVersion": 1,
+  "name": "Booking",
+  "version": 3,
+  "contextPropagationEnabled": true,
+  "stages": [
+    {
+      "stageKey": "10000000-0000-4000-8000-000000000001",
+      "name": "Create booking",
+      "service": "booking-service",
+      "type": "API",
+      "storagePolicy": "CLIENT",
+      "ttlMs": 1800000,
+      "contextWhitelist": ["bookingId", "price"],
+      "identifier": {
+        "requestMatcher": "request.method == 'POST' && request.path == '/bookings'",
+        "resolutionPolicy": "INITIALIZE"
+      }
+    },
+    {
+      "stageKey": "10000000-0000-4000-8000-000000000002",
+      "name": "Pay",
+      "service": "payment-service",
+      "type": "API",
+      "storagePolicy": "SERVER",
+      "ttlMs": 1800000,
+      "identifier": {
+        "requestMatcher": "request.method == 'POST' && request.path == '/payments'",
+        "resolutionPolicy": "COOKIE_ONLY",
+        "indexParams": "{'payment': [context.paymentId]}"
+      },
+      "validator": {
+        "requestValidator": "request.body.amount == context.price"
+      }
+    },
+    {
+      "stageKey": "10000000-0000-4000-8000-000000000003",
+      "name": "Payment received",
+      "service": "payment-service",
+      "type": "API",
+      "storagePolicy": "SERVER",
+      "ttlMs": 1800000,
+      "identifier": {
+        "requestMatcher": "request.method == 'POST' && request.path == '/payments/received'",
+        "resolutionPolicy": "IDENTIFIER_ONLY",
+        "lookupParams": "{'payment': [request.body.paymentId]}"
+      }
+    },
+    {
+      "stageKey": "10000000-0000-4000-8000-000000000004",
+      "name": "Confirm booking",
+      "service": "booking-service",
+      "type": "API",
+      "identifier": {
+        "requestMatcher": "request.method == 'POST' && request.path == '/confirmations'",
+        "resolutionPolicy": "COOKIE_ONLY"
+      }
+    }
+  ],
+  "connectors": [
+    {"fromStageKey": "10000000-0000-4000-8000-000000000001", "toStageKey": "10000000-0000-4000-8000-000000000002"},
+    {"fromStageKey": "10000000-0000-4000-8000-000000000002", "toStageKey": "10000000-0000-4000-8000-000000000003"},
+    {"fromStageKey": "10000000-0000-4000-8000-000000000003", "toStageKey": "10000000-0000-4000-8000-000000000004"}
+  ]
+}

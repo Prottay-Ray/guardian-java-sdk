@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "name": "Code",
+  "contextPropagationEnabled": true,
+  "stages": [
+    {
+      "stageKey": "send",
+      "name": "Send code",
+      "service": "payment-service",
+      "storagePolicy": "CLIENT",
+      "ttlMs": 600000,
+      "identifier": {
+        "requestMatcher": "request.method == 'POST' && request.path == '/codes'",
+        "resolutionPolicy": "INITIALIZE"
+      }
+    },
+    {
+      "stageKey": "try",
+      "name": "Try code",
+      "service": "payment-service",
+      "storagePolicy": "SERVER",
+      "ttlMs": 300000,
+      "identifier": {
+        "requestMatcher": "request.method == 'POST' && request.path == '/codes/tries'",
+        "resolutionPolicy": "COOKIE_ONLY"
+      },
+      "validator": {"delayMinMs": 60000, "repeatMin": 2, "repeatMax": 3}
+    },
+    {
+      "stageKey": "open",
+      "name": "Open",
+      "service": "payment-service",
+      "identifier": {
+        "requestMatcher": "request.method == 'POST' && request.path == '/opened'",
+        "resolutionPolicy": "COOKIE_ONLY"
+      }
+    }
+  ],
+  "connectors": [
+    {"fromStageKey": "send", "toStageKey": "try"},
+    {"fromStageKey": "try", "toStageKey": "try"},
+    {"fromStageKey": "try", "toStageKey": "open"}
+  ]
+}

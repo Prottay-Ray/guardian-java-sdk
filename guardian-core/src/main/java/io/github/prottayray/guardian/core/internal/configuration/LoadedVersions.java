@@ -1,6 +1,7 @@
 package io.github.prottayray.guardian.core.internal.configuration;
 
 import io.github.prottayray.guardian.core.internal.client.ConfigurationClient;
+import io.github.prottayray.guardian.core.internal.client.ConfigurationDelivery;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
 import io.github.prottayray.guardian.core.internal.json.JsonObject;
@@ -27,13 +28,13 @@ final class LoadedVersions {
     }
 
     /** Loads those that are missing. The server leaves out a version that is no longer in the settings. */
-    void load(ConfigurationClient client, List<Long> ids) throws ConfigurationLoadException, JsonException {
+    void load(ConfigurationDelivery delivery, List<Long> ids) throws ConfigurationLoadException, JsonException {
         List<Long> missing =
                 ids.stream().filter(id -> !versions.containsKey(id)).distinct().toList();
         // One part after the other, so that not all of them are in memory as JSON at the same time.
         for (int start = 0; start < missing.size(); start += ConfigurationClient.MAX_VERSIONS) {
             int end = Math.min(start + ConfigurationClient.MAX_VERSIONS, missing.size());
-            for (JsonObject version : client.loadVersions(missing.subList(start, end))) {
+            for (JsonObject version : delivery.loadVersions(missing.subList(start, end))) {
                 add(version);
             }
         }
