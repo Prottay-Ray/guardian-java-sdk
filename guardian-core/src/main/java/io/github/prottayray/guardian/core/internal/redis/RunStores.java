@@ -1,5 +1,7 @@
 package io.github.prottayray.guardian.core.internal.redis;
 
+import io.github.prottayray.guardian.core.internal.configuration.ConfigurationFormat;
+import io.github.prottayray.guardian.core.internal.configuration.ConfigurationStore;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.run.Run;
@@ -8,11 +10,19 @@ import io.github.prottayray.guardian.core.internal.run.RunLockException;
 import io.github.prottayray.guardian.core.internal.run.RunReference;
 import io.github.prottayray.guardian.core.internal.run.RunStore;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
+import java.util.Optional;
 
 /** Creates the store for an environment and audience, which are only known when the configuration is loaded. */
 public interface RunStores extends AutoCloseable {
 
     RunStore forScope(KeyScope scope);
+
+    /**
+     * Keeps the last configuration in the same Redis. Empty when there is none.
+     *
+     * @param name has to differ for applications that get different flows
+     */
+    Optional<ConfigurationStore> configurationStore(ConfigurationFormat format, String name);
 
     @Override
     void close();
@@ -26,6 +36,11 @@ public interface RunStores extends AutoCloseable {
             @Override
             public RunStore forScope(KeyScope scope) {
                 return new RedisRunStore(scripts, renewal, keyRing, scope);
+            }
+
+            @Override
+            public Optional<ConfigurationStore> configurationStore(ConfigurationFormat format, String name) {
+                return Optional.of(new RedisConfigurationStore(runner, format, name));
             }
 
             @Override
@@ -49,6 +64,11 @@ public interface RunStores extends AutoCloseable {
         @Override
         public RunStore forScope(KeyScope scope) {
             return this;
+        }
+
+        @Override
+        public Optional<ConfigurationStore> configurationStore(ConfigurationFormat format, String name) {
+            return Optional.empty();
         }
 
         @Override

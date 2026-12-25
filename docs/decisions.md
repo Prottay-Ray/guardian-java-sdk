@@ -108,7 +108,7 @@ Without a configuration the SDK does not know which requests are protected.
 **Agreed:** the first configuration is loaded before the application accepts requests.
 
 1. Load it from guardian-server. Problems that can pass, such as a timeout, are tried again until `guardian.configuration.startup-timeout` (30 seconds) is over. A rejected signature is not tried again.
-2. If the server cannot be reached, use the saved configuration, and report its age. So applications can restart and scale up while guardian-server is down. **Built** for a file. Redis follows.
+2. If the server cannot be reached, use the saved configuration, and report its age. So applications can restart and scale up while guardian-server is down.
 3. Otherwise the application does not start, and the message says what to change.
 
 **Where it is saved:**
@@ -116,10 +116,12 @@ Without a configuration the SDK does not know which requests are protected.
 | Configured | Saved in |
 |---|---|
 | `guardian.configuration.file` | This file. It is replaced as a whole, so a crash never leaves half of it |
-| Only the runtime Redis | Redis |
+| Only the runtime Redis | Redis, once for all instances with the same credential and audience. The first instance with a new configuration writes it |
 | Neither | Nowhere. One line in the log at startup says so |
 
 In a container, the file has to be on a volume that survives a restart.
+
+Only a complete configuration is saved, with all versions that runs can still have. When saving fails, every refresh tries it again.
 
 The saved copy is not secret, but nobody may change what is enforced. It has an HMAC with a [derived key](#21-shared-keys) that covers the service, the environment and the audience. The HMAC does not stop someone who can write to the file or to Redis from putting back an older copy. Therefore the age is reported, and the copy is only used at startup.
 
@@ -132,13 +134,31 @@ A rejected signature never falls back to the saved copy: a revoked credential ha
 **Agreed:**
 
 - Ask for changes every 30 seconds, minus a random part of up to a fifth, using `If-None-Match`.
+- Load the settings of all flows first, and then only the versions that this instance does not have. A version never changes. See [below](#which-versions-are-loaded-when).
 - When a refresh fails, keep the last valid configuration without a time limit. Report its age in health and metrics.
-- An answer is used as a whole or not at all. An unknown `contractVersion`, a missing field or an unreadable setting rejects all of it, and so does a load that stops halfway.
+- An answer is used as a whole or not at all. An unknown `contractVersion`, a missing field or an unreadable setting rejects all of it, and so does a load that stops before the versions for new runs are there.
 - **A version that cannot be used affects only its flow.** This is the case when an expression does not compile, or when a stage is incomplete. The settings of all flows still apply, so another flow can be switched off in an emergency.
 
-**What new runs of the affected flow use:** the version before it, as delivered by the server ([decision 5](#5-new-versions-across-services)). If that one is broken too, the version that this instance used last. If there is none, no new runs start, and the flow cannot protect its first request. Every new configuration that contains a broken version is reported with an error in the log that names the flow, the version, the stage and the problem.
+**What new runs of the affected flow use:** the version before it, as delivered by the server ([decision 5](#5-new-versions-across-services)). If that one is broken too, the version that this instance used last. If there is none, no new runs start, and the flow cannot protect its first request. A broken version is reported once, with an error in the log that names the flow, the version, the stage and the problem.
 
 A run that already uses the broken version cannot be checked. In `ENFORCE` its requests get 503 `FLOW_UNAVAILABLE`.
+
+#### Which versions are loaded when
+
+A run can last 30 days, so a flow that changes often has many versions in use. Loading all of them took 72.6 MB for 50 flows with 100 versions.
+
+| Versions | Loaded |
+|---|---|
+| The published one and the one before it, which new runs use | Before the application starts, and with every change |
+| Older ones, which only runs in progress have | In the background, at a random moment in the first 10 seconds after the start |
+| Those that no run can have any more. The server no longer names them | Never. They are forgotten |
+
+- **No request waits.** A request whose run has an older version that is not there yet gets 503 `FLOW_UNAVAILABLE`, and Guardian loads the older versions at once, not at the random moment.
+- **What this costs:** in these seconds, Guardian does not know stages that only older versions have. A request to such a stage passes unchecked when no other version has it. The published version has already given up its protection, so this is better than a longer start.
+- The settings can change while the versions are loaded. The server then leaves out a version, and the SDK asks for the settings again, up to 3 times.
+- `If-None-Match` is only sent when all versions are there. guardian-server uses it to show which instances are up to date.
+
+**Memory:** expressions with the same text are compiled once and shared. 50 flows with 20 versions of 15 stages then need 13 to 22 MB. Only when each version changes every expression, it is 151 MB. **Rejected:** compiling older versions when a request needs them. It would only help in this unlikely case, and the first request would wait for the compiler.
 
 **Redis is optional.** Without properties for `guardian.redis`, everything that only uses `CLIENT` works, and nothing is reported. A stage needs Redis when its run can be there before or after it, or when it uses a lookup. If such a stage of this service is delivered without Redis being configured:
 
@@ -156,8 +176,8 @@ A flow can span services. If service A starts a run on version 2 before service 
 
 | Rule on the server, for each environment and audience | |
 |---|---|
-| Version was not published there before, or less than 60 seconds ago | New runs use it 60 seconds after its first publication there |
-| Version was published there earlier, as in a rollback | New runs use it at once, because every SDK already has it |
+| Version is new there, or no run can have it any more, or it was published less than 60 seconds ago | New runs use it 60 seconds after its first publication there |
+| Version was published there earlier and runs can still have it, as in a rollback | New runs use it at once, because every SDK already has it |
 | Until then | New runs use the version before it |
 
 - An instance refreshes at least every 30 seconds, so it has two chances to load a version before it is used. `guardian.configuration.refresh-interval` cannot be longer than 30 seconds for that reason.
@@ -698,25 +718,26 @@ A payment page often sends the user back with a `POST` from its own site. Browse
 | 14, 27 | Warn about a stage that finds its run with a lookup and stores it with `CLIENT`: a webhook would receive the cookie, and the user loses the run | Requested |
 | 24 | Reject a TTL above 24 hours on a stage with `CLIENT` | Done |
 | 27 | Warn when a `CLIENT` stage leads to several stages and at least one of them uses `SERVER`: an old cookie can take the other branch too | Requested |
+| 4 | Deliver settings and versions separately, and only versions that runs can still have | Done |
 | | Rename `contextStoragePolicy` to `storagePolicy` | Done |
 | 28 | Reject a pattern of `matches()` that is not a text in the expression itself, so that the console shows the problem and not only the log of the application | Done |
 
 ### Publication times
 
-Three fields in the answer of `GET /sdk/v1/flow-versions`. All times are from the clock of the server, as ISO 8601 text in UTC.
+Three fields in the answer of `GET /sdk/v1/flows`. All times are from the clock of the server, as ISO 8601 text in UTC.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `deliveredAt` | Time | When the server created this page. **Not part of `snapshotId`**, because it changes with every answer |
-| `items[].flow.effectiveAt` | Time | From when new runs use `publishedVersionId` |
-| `items[].flow.previousVersionId` | Number or null | What new runs use until `effectiveAt`, and afterwards if the published version cannot be used. Null when there was none |
+| `deliveredAt` | Time | When the server created this answer. **Not part of `snapshotId`**, because it changes with every answer |
+| `flows[].effectiveAt` | Time | From when new runs use `publishedVersionId` |
+| `flows[].previousVersionId` | Number or null | What new runs use until `effectiveAt`, and afterwards if the published version cannot be used. Null when there was none |
 
 `effectiveAt` and `previousVersionId` belong to the setting of the caller. They are part of `snapshotId`, and they are fixed when the setting changes, so that time passing never changes the ETag.
 
 When a setting gets version *V* at time *now*, for its environment and audiences:
 
 ```text
-first             = when V was first published to all of these callers, now if never
+first             = when V was first published to all of these callers, now if never or if no run can have it any more
 effectiveAt       = max(now, first + 60 seconds)
 previousVersionId = the version that new runs of these callers used just before now:
                     the old version if its effectiveAt has passed, otherwise its previousVersionId.

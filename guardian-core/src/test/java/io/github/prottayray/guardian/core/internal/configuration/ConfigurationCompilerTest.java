@@ -3,17 +3,12 @@ package io.github.prottayray.guardian.core.internal.configuration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
-import io.github.prottayray.guardian.core.internal.client.ConfigurationDocument;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
-import io.github.prottayray.guardian.core.internal.json.JsonObject;
 import io.github.prottayray.guardian.fixture.SampleFlow;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -23,8 +18,7 @@ class ConfigurationCompilerTest {
     private static final Instant NOW = Instant.parse("2026-12-25T12:00:00Z");
     private static final String BROKEN = "\"request.path = '/bookings'\"";
 
-    private final ConfigurationCompiler compiler =
-            new ConfigurationCompiler("booking-service", Clock.fixed(NOW, ZoneOffset.UTC));
+    private final TestConfiguration configuration = new TestConfiguration(Clock.fixed(NOW, ZoneOffset.UTC));
     private Configuration current;
 
     @Test
@@ -150,21 +144,10 @@ class ConfigurationCompilerTest {
     }
 
     @Test
-    void whenOnlySettingChanges_thenVersionIsNotCompiledAgain() throws JsonException {
-        use(SampleFlow.of(1, 10));
-        FlowVersion before = current.flow(1).orElseThrow().version(10).orElseThrow();
-        use(SampleFlow.of(1, 10).with("enforcementMode", "\"MONITOR\""));
-
-        Flow after = current.flow(1).orElseThrow();
-        assertThat(after.version(10).orElseThrow()).isSameAs(before);
-        assertThat(after.enforcementMode()).isEqualTo(EnforcementMode.MONITOR);
-    }
-
-    @Test
     void whenSettingCannotBeRead_thenWholeDocumentIsRejected() {
         assertThatExceptionOfType(JsonException.class)
                 .isThrownBy(() -> use(SampleFlow.of(1, 10).with("enforcementMode", "\"STRICT\"")))
-                .withMessage("flow.enforcementMode has the unknown value STRICT");
+                .withMessage("enforcementMode has the unknown value STRICT");
     }
 
     private static SampleFlow published(long versionId, long publishedVersionId) {
@@ -180,16 +163,6 @@ class ConfigurationCompilerTest {
     }
 
     private void use(Duration clockDifference, SampleFlow... flowVersions) throws JsonException {
-        List<JsonObject> items = new ArrayList<>();
-        for (SampleFlow flowVersion : flowVersions) {
-            items.add(read(flowVersion.json()));
-        }
-        JsonObject environment = read("{\"id\": 1, \"name\": \"Development\", \"type\": \"DEVELOPMENT\"}");
-        current = compiler.compile(
-                new ConfigurationDocument("snapshot", environment, null, items, clockDifference), current);
-    }
-
-    private static JsonObject read(String json) throws JsonException {
-        return JsonObject.read(json.getBytes(StandardCharsets.UTF_8));
+        current = configuration.use(TestConfiguration.settings(null, clockDifference, flowVersions), flowVersions);
     }
 }

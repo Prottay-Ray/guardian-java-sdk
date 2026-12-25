@@ -83,3 +83,10 @@ listOf(configurations.apiElements, configurations.runtimeElements).forEach { ele
         outgoing.artifact(shadowJar)
     }
 }
+
+// Not a test, because the results depend on the Java version. The README has some.
+tasks.register<JavaExec>("measureMemory") {
+    description = "Measures how much memory many flows need."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "io.github.prottayray.guardian.core.internal.configuration.ConfigurationMemory"
+}

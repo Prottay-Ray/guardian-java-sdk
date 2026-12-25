@@ -1,5 +1,6 @@
 package io.github.prottayray.guardian.core.internal.redis;
 
+import java.time.Duration;
 import java.util.List;
 
 /** Sends scripts to Redis. The starter implements it with a Redis client. */
@@ -14,6 +15,9 @@ public interface ScriptRunner extends AutoCloseable {
 
     /** Does not wait, and ignores every problem. */
     void send(Script script, List<String> keys, List<String> arguments);
+
+    /** The same connection with another time to wait for an answer. Nobody has to close it. */
+    ScriptRunner withTimeout(Duration timeout);
 
     @Override
     void close();

@@ -5,23 +5,24 @@ import io.github.prottayray.guardian.core.internal.json.JsonException;
 import io.github.prottayray.guardian.core.internal.json.JsonObject;
 import io.github.prottayray.guardian.core.internal.json.JsonType;
 import java.net.HttpURLConnection;
-import java.net.URLEncoder;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
-/** Loads the configuration from guardian-server, page by page. */
+/** Loads the settings of all flows and single flow versions from guardian-server. */
 public final class ConfigurationClient {
 
-    private static final String PATH = "/sdk/v1/flow-versions?limit=100";
+    /** How many versions the server delivers in one answer. */
+    public static final int MAX_VERSIONS = 100;
+
+    private static final String SETTINGS_PATH = "/sdk/v1/flows";
+    private static final String VERSIONS_PATH = "/sdk/v1/flow-versions?ids=";
     private static final String CONTRACT_VERSION = "1";
-    private static final int MAX_RESTARTS = 3;
 
     private final SignedHttpClient httpClient;
     private final Clock clock;
@@ -39,76 +40,63 @@ public final class ConfigurationClient {
     }
 
     /**
-     * Loads all pages.
+     * Loads what all flows do now.
      *
-     * @param knownSnapshotId the configuration that the caller already has, or null
+     * @param completeSnapshotId the settings that this instance uses with all of their versions, or null. The server
+     *     shows people which instances have a version, so an instance that still misses one must not send it
      * @return empty when nothing changed since then
      */
-    public Optional<ConfigurationDocument> load(@Nullable String knownSnapshotId) throws ConfigurationLoadException {
-        int restarts = 0;
-        while (true) {
-            try {
-                return loadPages(knownSnapshotId);
-            } catch (ConfigurationLoadException exception) {
-                if (exception.getReason() != Reason.SNAPSHOT_CHANGED || restarts == MAX_RESTARTS) {
-                    throw exception;
-                }
-                restarts++;
-            }
-        }
-    }
-
-    private Optional<ConfigurationDocument> loadPages(@Nullable String knownSnapshotId)
+    public Optional<DeliveredSettings> loadSettings(@Nullable String completeSnapshotId)
             throws ConfigurationLoadException {
-        HttpResponse<byte[]> response = httpClient.get(PATH, knownSnapshotId);
+        HttpResponse<byte[]> response = httpClient.get(SETTINGS_PATH, completeSnapshotId);
         if (response.statusCode() == HttpURLConnection.HTTP_NOT_MODIFIED) {
             return Optional.empty();
         }
-        Page first = readPage(response);
-        List<JsonObject> flowVersions = new ArrayList<>(first.flowVersions());
-        Page page = first;
-        while (page.nextCursor() != null) {
-            page = nextPage(first.snapshotId(), page.nextCursor());
-            flowVersions.addAll(page.flowVersions());
-        }
-        return Optional.of(new ConfigurationDocument(
-                first.snapshotId(),
-                first.environment(),
-                first.audienceId(),
-                List.copyOf(flowVersions),
-                first.clockDifference()));
-    }
-
-    private Page nextPage(String snapshotId, String cursor) throws ConfigurationLoadException {
-        Page page =
-                readPage(httpClient.get(PATH + "&cursor=" + URLEncoder.encode(cursor, StandardCharsets.UTF_8), null));
-        if (!page.snapshotId().equals(snapshotId)) {
-            throw new ConfigurationLoadException(
-                    Reason.SNAPSHOT_CHANGED, "The configuration changed between two pages");
-        }
-        if (cursor.equals(page.nextCursor())) {
-            throw new ConfigurationLoadException(Reason.INVALID_ANSWER, "The server repeats the same page");
-        }
-        return page;
-    }
-
-    private Page readPage(HttpResponse<byte[]> response) throws ConfigurationLoadException {
         Instant receivedAt = clock.instant();
+        return Optional.of(read(response, receivedAt, answer -> toSettings(answer, receivedAt)));
+    }
+
+    /**
+     * Loads versions, in any order. One that is no longer in the settings is left out, because somebody can publish
+     * at any moment.
+     *
+     * @param ids at most {@link #MAX_VERSIONS}
+     */
+    public List<JsonObject> loadVersions(List<Long> ids) throws ConfigurationLoadException {
+        String list = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
+        return read(
+                httpClient.get(VERSIONS_PATH + list, null),
+                clock.instant(),
+                answer -> answer.required("items", JsonType.listOf(JsonType.OBJECT)));
+    }
+
+    private static DeliveredSettings toSettings(JsonObject answer, Instant receivedAt)
+            throws JsonException, ConfigurationLoadException {
+        requireKnownContract(answer);
+        return new DeliveredSettings(
+                answer.required("snapshotId", JsonType.TEXT),
+                answer.required("environment", JsonType.OBJECT),
+                answer.optional("audienceId", JsonType.TEXT).orElse(null),
+                answer.required("flows", JsonType.listOf(JsonType.OBJECT)),
+                Duration.between(answer.required("deliveredAt", JsonType.TIME), receivedAt));
+    }
+
+    private static <T> T read(HttpResponse<byte[]> response, Instant receivedAt, AnswerReader<T> reader)
+            throws ConfigurationLoadException {
         if (response.statusCode() != HttpURLConnection.HTTP_OK) {
             throw ErrorAnswer.toException(response, receivedAt);
         }
         ErrorAnswer.requireJson(response);
         try {
-            JsonObject page = JsonObject.read(response.body());
-            requireKnownContract(page.required("contractVersion", JsonType.TEXT));
-            return Page.read(page, receivedAt);
+            return reader.read(JsonObject.read(response.body()));
         } catch (JsonException exception) {
             throw new ConfigurationLoadException(
                     Reason.INVALID_ANSWER, "The configuration cannot be read: " + exception.getMessage(), exception);
         }
     }
 
-    private static void requireKnownContract(String contractVersion) throws ConfigurationLoadException {
+    private static void requireKnownContract(JsonObject answer) throws JsonException, ConfigurationLoadException {
+        String contractVersion = answer.required("contractVersion", JsonType.TEXT);
         if (!CONTRACT_VERSION.equals(contractVersion)) {
             throw new ConfigurationLoadException(
                     Reason.UNSUPPORTED_CONTRACT,
@@ -117,22 +105,9 @@ public final class ConfigurationClient {
         }
     }
 
-    private record Page(
-            String snapshotId,
-            JsonObject environment,
-            @Nullable String audienceId,
-            List<JsonObject> flowVersions,
-            @Nullable String nextCursor,
-            Duration clockDifference) {
-
-        static Page read(JsonObject page, Instant receivedAt) throws JsonException {
-            return new Page(
-                    page.required("snapshotId", JsonType.TEXT),
-                    page.required("environment", JsonType.OBJECT),
-                    page.optional("audienceId", JsonType.TEXT).orElse(null),
-                    page.required("items", JsonType.listOf(JsonType.OBJECT)),
-                    page.optional("nextCursor", JsonType.TEXT).orElse(null),
-                    Duration.between(page.required("deliveredAt", JsonType.TIME), receivedAt));
-        }
+    /** Takes from an answer what it is about. */
+    @FunctionalInterface
+    private interface AnswerReader<T> {
+        T read(JsonObject answer) throws JsonException, ConfigurationLoadException;
     }
 }

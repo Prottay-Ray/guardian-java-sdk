@@ -10,20 +10,23 @@ import org.jspecify.annotations.Nullable;
  *
  * @param version null when it cannot be used
  * @param problem null when it can be used
+ * @param packed the JSON as {@link PackedJson}, to save it
  */
 record CompiledVersion(
         long id,
         long number,
         @Nullable FlowVersion version,
-        @Nullable String problem) {
+        @Nullable String problem,
+        String packed) {
 
     static CompiledVersion compile(JsonObject json, FlowVersionReader reader) throws JsonException {
         long id = json.required("flowVersionId", JsonType.NUMBER);
         long number = json.required("version", JsonType.NUMBER);
+        String packed = PackedJson.pack(json);
         try {
-            return new CompiledVersion(id, number, reader.read(json), null);
+            return new CompiledVersion(id, number, reader.read(json), null, packed);
         } catch (UnusableVersionException exception) {
-            return new CompiledVersion(id, number, null, exception.getMessage());
+            return new CompiledVersion(id, number, null, exception.getMessage(), packed);
         }
     }
 }

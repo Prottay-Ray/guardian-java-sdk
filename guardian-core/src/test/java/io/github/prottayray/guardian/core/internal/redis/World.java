@@ -1,5 +1,7 @@
 package io.github.prottayray.guardian.core.internal.redis;
 
+import io.github.prottayray.guardian.core.internal.configuration.ConfigurationFormat;
+import io.github.prottayray.guardian.core.internal.configuration.ConfigurationStore;
 import io.github.prottayray.guardian.core.internal.configuration.TestConfiguration;
 import io.github.prottayray.guardian.core.internal.cookie.CookieChange;
 import io.github.prottayray.guardian.core.internal.cookie.CookieSettings;
@@ -79,6 +81,11 @@ final class World {
             @Override
             public RunStore forScope(KeyScope scope) {
                 return new RedisRunStore(scripts, renewal, KEYS, scope);
+            }
+
+            @Override
+            public Optional<ConfigurationStore> configurationStore(ConfigurationFormat format, String name) {
+                return Optional.empty();
             }
 
             @Override

@@ -1,0 +1,80 @@
+package io.github.prottayray.guardian.core.internal.configuration;
+
+import java.time.Duration;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Writes what is new in a configuration to the log. A lasting problem is reported once. */
+final class ConfigurationReport {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ConfigurationReport.class);
+    private static final Duration ACCEPTED_CLOCK_DIFFERENCE = Duration.ofSeconds(5);
+
+    private final boolean hasRedis;
+    private @Nullable String lastSnapshotId;
+    private List<UnusableVersion> unusableVersions = List.of();
+    private List<String> withoutRedis = List.of();
+    private boolean clockDiffers;
+
+    ConfigurationReport(boolean hasRedis) {
+        this.hasRedis = hasRedis;
+    }
+
+    void report(Configuration configuration) {
+        if (!configuration.snapshotId().equals(lastSnapshotId)) {
+            LOG.info(
+                    "Loaded Guardian configuration {} for environment {} with {} flows",
+                    configuration.snapshotId(),
+                    configuration.environment().name(),
+                    configuration.flows().size());
+        }
+        lastSnapshotId = configuration.snapshotId();
+        for (UnusableVersion unusable : configuration.unusableVersions()) {
+            if (!unusableVersions.contains(unusable)) {
+                LOG.error(
+                        "Version {} of flow \"{}\" (flow {}) cannot be used. {}",
+                        unusable.versionNumber(),
+                        unusable.flowName(),
+                        unusable.flowId(),
+                        unusable.problem());
+            }
+        }
+        unusableVersions = configuration.unusableVersions();
+        reportMissingRedis(configuration);
+    }
+
+    // The runs in cookies use the clock of this computer, and those of other instances have to agree.
+    void warnAboutClock(Duration difference) {
+        boolean differs = difference.abs().compareTo(ACCEPTED_CLOCK_DIFFERENCE) > 0;
+        if (differs && !clockDiffers) {
+            LOG.warn(
+                    "The clock of this computer is {} seconds {} the clock of guardian-server. Flows can expire too"
+                            + " early or too late. Synchronise the clocks",
+                    difference.abs().toSeconds(),
+                    difference.isNegative() ? "behind" : "ahead of");
+        }
+        clockDiffers = differs;
+    }
+
+    private void reportMissingRedis(Configuration configuration) {
+        List<String> affected = hasRedis
+                ? List.of()
+                : configuration.flows().stream()
+                        .filter(Flow::enabled)
+                        .flatMap(flow -> flow.stagesWithRedis().stream()
+                                .map(stage ->
+                                        "stage \"" + stage + "\" of flow \"" + flow.name() + "\" (" + flow.id() + ")"))
+                        .toList();
+        if (!affected.isEmpty() && !affected.equals(withoutRedis)) {
+            LOG.error(
+                    "Guardian cannot protect {}, because their runs are kept in Redis (storage SERVER) and this"
+                            + " application has none for Guardian. Enforced flows answer them with 503. Set"
+                            + " guardian.redis.url, or guardian.redis.host and the other properties below"
+                            + " guardian.redis, to the Redis that all services of the flow share",
+                    affected);
+        }
+        withoutRedis = affected;
+    }
+}

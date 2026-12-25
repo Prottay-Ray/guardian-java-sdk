@@ -28,9 +28,6 @@ final class ErrorAnswer {
         int status = response.statusCode();
         String answer = response.uri().getAuthority() + " answered with status " + status
                 + code(response).map(code -> " " + code).orElse("");
-        if (status == HttpURLConnection.HTTP_CONFLICT) {
-            return new ConfigurationLoadException(Reason.SNAPSHOT_CHANGED, answer);
-        }
         if (status == HttpURLConnection.HTTP_UNAUTHORIZED) {
             return new ConfigurationLoadException(Reason.REJECTED, answer + clockProblem(response, receivedAt));
         }

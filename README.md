@@ -174,7 +174,7 @@ Add `+select` for another database than 0. Lettuce also tells Redis its name and
 | `guardian.redis.connect-timeout` | `1s` | How long to wait for a connection. No request waits for it |
 | `guardian.redis.timeout` | `200ms` | How long a request waits for one answer |
 | `guardian.redis.max-context-size` | `16KB` | How large the values of a run can be in Redis |
-| `guardian.configuration.file` | none | Where to save the last flows, so that the application can start while guardian-server is down |
+| `guardian.configuration.file` | none | Where to save the last flows, so that the application can start while guardian-server is down. Without it, they are saved in the Redis of Guardian, if there is one |
 | `guardian.configuration.required` | `true` | `false` lets the application start without flows. Its requests are **not checked** until they can be loaded, so use it only for development |
 | `guardian.configuration.refresh-interval` | `30s` | How often to ask for changes, from `1s` to `30s` |
 | `guardian.configuration.request-timeout` | `5s` | How long to wait for a complete answer |
@@ -184,9 +184,10 @@ Add `+select` for another database than 0. Lettuce also tells Redis its name and
 
 | Situation | What happens |
 |---|---|
-| guardian-server cannot be reached at startup | The application tries again until `startup-timeout`. Then it uses the flows in `guardian.configuration.file`, with a warning that says how old they are. Without this file it does not start |
+| guardian-server cannot be reached at startup | The application tries again until `startup-timeout`. Then it uses the flows that it saved last, with a warning that says how old they are. They are in `guardian.configuration.file`, or in the Redis of Guardian without this property. With neither, it does not start |
 | A new version adds a stage while users are in the middle of the flow | Their runs keep the old version, and its stages still work. The new stage is blocked for them with `FLOW_RUN_NOT_FOUND`, because their run cannot contain it |
-| guardian-server rejects the credential at startup | The application does not start, also when there is a saved file |
+| guardian-server rejects the credential at startup | The application does not start, also when there are saved flows |
+| A new instance gets a request of a run with an older version | It loads older versions in the background, up to 10 seconds after the start. Until then, an enforced flow answers such a request with 503, and Guardian loads the version at once |
 | A later refresh fails, for any reason | The last flows stay in use without a time limit. The log has one warning, and a message when it works again |
 | One version of a flow cannot be used | Only this flow is affected. New runs use the version before it, and the log has an error with the reason |
 | The cookies of a user would get so large that the web server refuses the next request | Guardian removes the cookies of other flows, or does not set the new one. The user has to start these flows again, and the log says why |
@@ -207,6 +208,16 @@ The time that Guardian adds to a request, with 50 flows of 15 stages in one serv
 | A stage with `SERVER` storage, Redis on the same computer | 0.62 ms | 1.5 ms |
 
 Measured with `./gradlew measureRequests` on an Apple M1 Pro with Java 17, while other programs were running.
+
+The flows themselves need little memory:
+
+| 50 flows with 20 versions of 15 stages | Memory |
+|---|---|
+| All versions have the same expressions | 13 MB |
+| Each version changes the expressions of one stage | 22 MB |
+| Each version changes all expressions | 151 MB |
+
+Measured with `./gradlew measureMemory` and Java 17. Guardian only keeps versions that a run can still have, at most 31 days after they were replaced.
 
 **Let every request matcher begin with the method and the path,** such as `request.method == 'POST' && request.path.startsWith('/bookings/')`. Guardian then rules out most of them without running the expression. It understands `==`, `startsWith` and `endsWith` with a fixed text, joined with `&&` and `||`. Any other matcher, for example with `matches`, costs about 0.002 ms for every request of the application.
 
@@ -266,9 +277,11 @@ guardian-server is the reference for this contract. Its README describes the sig
 
 ### Loading the configuration
 
-`GET /sdk/v1/flow-versions` returns every version that was **ever published for the caller** and has a stage in the calling service, oldest first. "For the caller" means to its whole environment or to its audience.
+Settings and versions are separate, because a version never changes. [Decision 4](docs/decisions.md#4-outdated-or-broken-configuration) says when the SDK loads what.
 
 An application sets its audience with `guardian.audience-id`. It is optional, and Production ignores it. A flow that spans several services needs an instance of each with the same audience.
+
+**`GET /sdk/v1/flows`** returns what every flow does for the caller now, which is its whole environment or its audience.
 
 ```text
 contractVersion   "1"
@@ -276,12 +289,25 @@ snapshotId        also the ETag
 deliveredAt       time of the server. Not part of the snapshotId
 environment       id, name, type DEVELOPMENT | STAGING | PRODUCTION
 audienceId        null when the request had none
-nextCursor        null on the last page
+flows[]
+  id, name, enabled
+  enforcementMode     DISABLED | MONITOR | ENFORCE
+  publishedVersionId  for new runs from effectiveAt on
+  effectiveAt
+  previousVersionId   for new runs until then. Null when there was none
+  versionIds[]        all versions that a run can still have, newest first
+```
+
+- Send the ETag as `If-None-Match`, but only when all versions in `versionIds` are loaded. 304 means that nothing changed.
+- `versionIds` only has versions with a stage in the calling service. `publishedVersionId` and `previousVersionId` can be missing there for that reason.
+- A new mode applies at once, also to runs in progress.
+- A flow that is switched off is still delivered, with `enabled` set to `false`. A flow without a setting for the caller is not delivered.
+
+**`GET /sdk/v1/flow-versions?ids=42,41`** returns up to 100 versions, in any order. It leaves out a version that is not in the settings any more. Load the settings again when this happens.
+
+```text
 items[]
-  flowVersionId, version
-  flow            id, name, enabled, enforcementMode, publishedVersionId,
-                  effectiveAt, previousVersionId
-                  enforcementMode is DISABLED | MONITOR | ENFORCE
+  flowVersionId, flowId, version
   contextPropagationEnabled
   stages[]        all stages, also those of other services
     id, stageKey, serviceId, serviceName, name, type
@@ -294,15 +320,9 @@ items[]
   connectors[]    fromStageId, toStageId
 ```
 
-- `limit` is 20 by default and 100 at most.
-- Send the ETag as `If-None-Match` on the first page. 304 means that nothing changed.
-- 409 `SNAPSHOT_CHANGED` means that something was published during the load. Start again without a cursor.
-- New runs use `flow.publishedVersionId` from `flow.effectiveAt` on, and `flow.previousVersionId` until then. The latter is null when there was none, and can name a version that is not in the list.
-- `flow.publishedVersionId` can name a version that is not in the list, when the newest version no longer uses this service.
-- `flow` is the current setting for the caller, so it is the same in every version of a flow. A new mode applies at once, also to runs in progress.
-- A flow that is switched off is still delivered, with `flow.enabled` set to `false`. A flow without a setting for the caller is not delivered.
 - `delayMaxMs` and `repeatMax` are null when there is no maximum.
-- Rejected requests are answered with `application/problem+json` and a stable `code`.
+
+Rejected requests are answered with `application/problem+json` and a stable `code`.
 
 ### Signing in
 

@@ -65,12 +65,12 @@ public class GuardianAutoConfiguration {
 
         @Bean
         ConfigurationRefresher guardianConfigurationRefresher(
-                GuardianProperties properties, GuardianSettings settings) {
+                GuardianProperties properties, GuardianSettings settings, RunStores stores) {
             GuardianProperties.Configuration configuration = properties.configuration();
             Clock clock = Clock.systemUTC();
             return new ConfigurationRefresher(
                     new ConfigurationClient(settings.connection(), configuration.requestTimeout(), clock),
-                    ConfigurationStores.create(configuration, settings),
+                    ConfigurationStores.create(configuration, settings, stores),
                     new RefreshSettings(
                             configuration.refreshInterval(),
                             configuration.startupTimeout(),

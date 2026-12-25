@@ -9,18 +9,24 @@ import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-/** Collects the versions of one flow and decides which of them new runs use. */
+/** Has the versions of one flow and decides which of them new runs use. */
 final class DeliveredFlow {
 
     private final FlowSetting setting;
     private final Map<Long, CompiledVersion> versions = new LinkedHashMap<>();
 
-    DeliveredFlow(FlowSetting setting) {
+    DeliveredFlow(FlowSetting setting, LoadedVersions loaded) {
         this.setting = setting;
+        for (long id : setting.versionIds()) {
+            CompiledVersion version = loaded.get(id);
+            if (version != null) {
+                versions.put(id, version);
+            }
+        }
     }
 
-    void add(CompiledVersion version) {
-        versions.put(version.id(), version);
+    long id() {
+        return setting.flowId();
     }
 
     /**
@@ -57,7 +63,7 @@ final class DeliveredFlow {
     private @Nullable FlowVersion published(
             Map<Long, FlowVersion> usable, @Nullable FlowVersion previous, @Nullable FlowVersion lastUsed) {
         // The server leaves out a published version that no longer has a stage in this service.
-        if (!versions.containsKey(setting.publishedVersionId())) {
+        if (!setting.versionIds().contains(setting.publishedVersionId())) {
             return null;
         }
         return Optional.ofNullable(usable.get(setting.publishedVersionId()))

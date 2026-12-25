@@ -71,6 +71,25 @@ class RedisConnectionTest {
     }
 
     @Test
+    void whenServerIsDownAtStartup_thenConfigurationComesFromRedis(CapturedOutput output) {
+        try (RedisServer redis = RedisServer.start()) {
+            String[] properties = {
+                "guardian.redis.host=" + redis.host(),
+                "guardian.redis.port=" + redis.port(),
+                "guardian.keys.k1=" + TestApplication.randomKey()
+            };
+            assertRunsWork(properties);
+
+            String[] withoutServer = Arrays.copyOf(properties, properties.length + 2);
+            withoutServer[properties.length] = "guardian.server-url=http://127.0.0.1:1";
+            withoutServer[properties.length + 1] = "guardian.configuration.startup-timeout=0s";
+            assertRunsWork(withoutServer);
+
+            assertThat(output).contains("uses the configuration that was saved in the Redis of Guardian");
+        }
+    }
+
+    @Test
     void whenPasswordIsWrong_thenLogSaysSoWithoutIt(CapturedOutput output) {
         try (RedisServer redis = RedisServer.start("--requirepass", "right-password");
                 TestApplication application = TestApplication.start(

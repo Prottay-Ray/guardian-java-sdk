@@ -4,12 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
+import io.github.prottayray.guardian.core.internal.json.JsonException;
+import io.github.prottayray.guardian.core.internal.json.JsonObject;
+import io.github.prottayray.guardian.core.internal.json.JsonType;
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,52 +39,37 @@ class ConfigurationClientTest {
     }
 
     @Test
-    void whenServerHasSeveralPages_thenAllAreLoaded() throws ConfigurationLoadException {
-        server.setPageSize(2);
+    void whenSettingsAreLoaded_thenTheyNameTheVersions() throws ConfigurationLoadException, JsonException {
+        DeliveredSettings settings = client.loadSettings(null).orElseThrow();
 
-        ConfigurationDocument document = client.load(null).orElseThrow();
-
-        assertThat(document.flowVersions()).hasSize(3);
-        assertThat(document.audienceId()).isEqualTo("team-a");
+        assertThat(settings.flows()).hasSize(3);
+        assertThat(settings.flows().get(0).required("versionIds", JsonType.listOf(JsonType.NUMBER)))
+                .containsExactly(10L);
+        assertThat(settings.audienceId()).isEqualTo("team-a");
         assertThat(server.requests())
-                .hasSize(2)
-                .allSatisfy(request -> assertThat(request.userAgent()).startsWith("guardian-java-sdk/"));
+                .singleElement()
+                .satisfies(request -> assertThat(request.userAgent()).startsWith("guardian-java-sdk/"));
     }
 
     @Test
-    void whenNothingChanged_thenOneRequestIsEnough() throws ConfigurationLoadException {
-        server.setPageSize(2);
-        String snapshotId = client.load(null).orElseThrow().snapshotId();
+    void whenNothingChanged_thenAnswerIsEmpty() throws ConfigurationLoadException {
+        String snapshotId = client.loadSettings(null).orElseThrow().snapshotId();
 
-        assertThat(client.load(snapshotId)).isEmpty();
+        assertThat(client.loadSettings(snapshotId)).isEmpty();
         assertThat(server.requests())
-                .hasSize(3)
                 .last()
                 .satisfies(request -> assertThat(request.status()).isEqualTo(304));
     }
 
     @Test
-    void whenConfigurationChangesBetweenPages_thenLoadStartsAgain() throws ConfigurationLoadException {
-        server.setPageSize(2);
-        String oldSnapshotId = client.load(null).orElseThrow().snapshotId();
-        server.publish(SampleFlow.of(4, 40), SampleFlow.of(5, 50), SampleFlow.of(6, 60));
-        server.answerNext(200, "application/json", firstPage(oldSnapshotId, oldSnapshotId + ":2"));
+    void whenVersionIsNoLongerDelivered_thenItIsLeftOut() throws ConfigurationLoadException, JsonException {
+        List<JsonObject> versions = client.loadVersions(List.of(10L, 11L, 30L));
 
-        ConfigurationDocument document = client.load(null).orElseThrow();
-
-        assertThat(document.snapshotId()).isNotEqualTo(oldSnapshotId);
-        assertThat(document.flowVersions()).hasSize(3);
-    }
-
-    @Test
-    void whenConfigurationKeepsChanging_thenLoadGivesUp() {
-        for (int i = 0; i < 4; i++) {
-            server.answerNext(200, "application/json", firstPage("old", "old:2"));
-            server.answerNext(409, "application/problem+json", "{\"code\": \"SNAPSHOT_CHANGED\"}");
-        }
-
-        assertFails(Reason.SNAPSHOT_CHANGED, "409 SNAPSHOT_CHANGED");
-        assertThat(server.requests()).isEmpty();
+        assertThat(versions).hasSize(2);
+        assertThat(versions.get(1).required("flowVersionId", JsonType.NUMBER)).isEqualTo(30);
+        assertThat(server.requests())
+                .singleElement()
+                .satisfies(request -> assertThat(request.uri()).endsWith("?ids=10,11,30"));
     }
 
     @Test
@@ -88,7 +77,7 @@ class ConfigurationClientTest {
         client = Connections.clientOf(server, OTHER_SECRET, Clock.systemUTC());
 
         assertThatExceptionOfType(ConfigurationLoadException.class)
-                .isThrownBy(() -> client.load(null))
+                .isThrownBy(() -> client.loadSettings(null))
                 .satisfies(exception -> {
                     assertThat(exception.getReason()).isEqualTo(Reason.REJECTED);
                     assertThat(exception.getReason().isTemporary()).isFalse();
@@ -190,16 +179,9 @@ class ConfigurationClientTest {
 
     private void assertFails(Reason reason, String message) {
         assertThatExceptionOfType(ConfigurationLoadException.class)
-                .isThrownBy(() -> client.load(null))
+                .isThrownBy(() -> client.loadSettings(null))
                 .withMessageContaining(message)
                 .satisfies(exception -> assertThat(exception.getReason()).isEqualTo(reason));
-    }
-
-    private static String firstPage(String snapshotId, String nextCursor) {
-        return """
-                {"contractVersion": "1", "snapshotId": "%s", "deliveredAt": "2026-12-25T12:00:00Z", "environment": {},
-                 "items": [], "nextCursor": "%s"}
-                """.formatted(snapshotId, nextCursor);
     }
 
     private static void await(CountDownLatch latch) {

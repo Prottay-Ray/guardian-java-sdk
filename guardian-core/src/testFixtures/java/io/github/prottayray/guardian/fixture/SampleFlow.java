@@ -1,9 +1,15 @@
 package io.github.prottayray.guardian.fixture;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
- * The JSON of a flow version with the stages <i>Create booking</i> and <i>Pay</i>, as guardian-server delivers it.
+ * The JSON of a flow version with the stages <i>Create booking</i> and <i>Pay</i>. It contains the setting of its flow,
+ * and {@link FakeGuardianServer} delivers both separately, as guardian-server does.
  */
 public record SampleFlow(String json) {
 
@@ -32,6 +38,41 @@ public record SampleFlow(String json) {
                                   "responseValidator": "response.statusCode == 200"}}],
                  "connectors": [{"fromStageId": 1, "toStageId": 2}]}
                 """.formatted(flowId, versionId));
+    }
+
+    /** The settings of all flows in these versions. The first version of a flow has its setting. */
+    public static List<String> settings(List<SampleFlow> versions) {
+        Map<String, List<SampleFlow>> flows = versions.stream()
+                .collect(Collectors.groupingBy(SampleFlow::flowId, LinkedHashMap::new, Collectors.toList()));
+        return flows.values().stream()
+                .map(flow -> flow.get(0)
+                        .setting(flow.stream().map(SampleFlow::versionId).toList()))
+                .toList();
+    }
+
+    private String setting(List<String> versionIds) {
+        return "{" + find("\"flow\": \\{([^}]*)}") + ", \"versionIds\": [" + String.join(", ", versionIds) + "]}";
+    }
+
+    /** The version without the setting of its flow. */
+    public String version() {
+        return json.replaceFirst("\"flow\": \\{[^}]*}", "\"flowId\": " + flowId());
+    }
+
+    public String versionId() {
+        return find("\"flowVersionId\": (\\d+)");
+    }
+
+    private String flowId() {
+        return find("\"flow\": \\{\"id\": (\\d+)");
+    }
+
+    private String find(String pattern) {
+        Matcher matcher = Pattern.compile(pattern).matcher(json);
+        if (!matcher.find()) {
+            throw new IllegalArgumentException("There is no " + pattern);
+        }
+        return matcher.group(1);
     }
 
     /** Replaces the first value with this name, such as {@code with("enabled", "false")}. */

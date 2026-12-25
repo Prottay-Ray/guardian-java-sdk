@@ -21,7 +21,7 @@ final class ConfigurationLoadFailureAnalyzer extends AbstractFailureAnalyzer<Con
             case UNREACHABLE, TIMEOUT ->
                 "Check that guardian-server is running, that guardian.server-url is its address, and that this"
                         + " application can reach it.";
-            case UNAVAILABLE, SNAPSHOT_CHANGED ->
+            case UNAVAILABLE, SETTINGS_CHANGED ->
                 "Look at the log of guardian-server, and start the application again.";
             case REJECTED ->
                 "Check guardian.service-name, guardian.credential-id and guardian.credential-secret. The service, the"

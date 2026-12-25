@@ -1,5 +1,6 @@
 package io.github.prottayray.guardian.core.internal.redis;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -98,7 +99,7 @@ final class InMemoryRedis implements ScriptRunner {
 
     private boolean isSaved(List<String> keys) {
         Entry lock = entries.get(keys.get(0));
-        return lock != null && lock.fields.get("").startsWith("+");
+        return lock != null && lock.fields.getOrDefault("", "").startsWith("+");
     }
 
     private static LuaTable toTable(List<String> values) {
@@ -168,6 +169,11 @@ final class InMemoryRedis implements ScriptRunner {
     private static LuaValue field(Entry entry, LuaValue name) {
         String value = entry == null ? null : entry.fields.get(name.tojstring());
         return value == null ? LuaValue.FALSE : LuaValue.valueOf(value);
+    }
+
+    @Override
+    public ScriptRunner withTimeout(Duration timeout) {
+        return this;
     }
 
     @Override

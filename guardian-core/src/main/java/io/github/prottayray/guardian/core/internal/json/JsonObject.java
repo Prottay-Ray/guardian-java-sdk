@@ -45,13 +45,6 @@ public final class JsonObject {
         return Collections.unmodifiableMap(copy);
     }
 
-    /** The same object without one of its values. */
-    public JsonObject without(String name) {
-        Map<Object, Object> others = new LinkedHashMap<>(values);
-        others.remove(name);
-        return new JsonObject(path, others);
-    }
-
     private String pathOf(String name) {
         return path.isEmpty() ? name : path + "." + name;
     }

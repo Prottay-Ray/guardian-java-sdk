@@ -27,8 +27,8 @@ public final class ConfigurationLoadException extends Exception {
         TIMEOUT(true),
         /** The server, or a proxy before it, reports a problem of its own. */
         UNAVAILABLE(true),
-        /** Something was published while the pages were loaded, several times in a row. */
-        SNAPSHOT_CHANGED(true),
+        /** Something was published while the versions were loaded, several times in a row. */
+        SETTINGS_CHANGED(true),
         /** The server does not accept the credential, the signature or the time. */
         REJECTED(false),
         /** Something answers at this address, but it is not the SDK interface of guardian-server. */

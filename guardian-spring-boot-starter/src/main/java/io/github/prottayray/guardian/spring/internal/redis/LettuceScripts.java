@@ -83,6 +83,11 @@ public final class LettuceScripts implements ScriptRunner {
         }
     }
 
+    @Override
+    public ScriptRunner withTimeout(Duration other) {
+        return new LettuceScripts(connector, other);
+    }
+
     private static CompletionStage<List<String>> start(
             RedisAsyncCommands<String, String> commands, Script script, List<String> keys, List<String> arguments) {
         String[] names = keys.toArray(String[]::new);

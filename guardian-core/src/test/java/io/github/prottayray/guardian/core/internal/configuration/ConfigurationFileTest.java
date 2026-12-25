@@ -3,14 +3,11 @@ package io.github.prottayray.guardian.core.internal.configuration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIOException;
 
-import io.github.prottayray.guardian.core.internal.client.ConfigurationDocument;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
-import io.github.prottayray.guardian.core.internal.json.JsonObject;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -36,18 +33,19 @@ class ConfigurationFileTest {
     @BeforeEach
     void createStore() {
         path = directory.resolve("guardian.json");
-        file = new ConfigurationFile(path, keyRing, SERVICE, "team-a");
+        file = file(keyRing, SERVICE, "team-a");
     }
 
     @Test
     void whenConfigurationIsSaved_thenItIsLoadedCompletely() throws IOException, JsonException {
         assertThat(file.load()).isEmpty();
-        ConfigurationDocument document = document();
+        SavedConfiguration first = configuration(NOW.minusSeconds(60));
+        SavedConfiguration second = configuration(NOW);
 
-        file.save(document, NOW.minusSeconds(60));
-        file.save(document, NOW);
+        file.save(first);
+        file.save(second);
 
-        assertThat(file.load()).contains(new ConfigurationStore.Saved(document, NOW));
+        assertThat(file.load()).contains(second);
         try (var files = Files.list(directory)) {
             assertThat(files).containsExactly(path);
         }
@@ -55,7 +53,7 @@ class ConfigurationFileTest {
 
     @Test
     void whenAnyByteIsChanged_thenFileIsRefused() throws IOException, JsonException {
-        file.save(document(), NOW);
+        file.save(configuration(NOW));
         byte[] saved = Files.readAllBytes(path);
 
         for (int position = 0; position < saved.length; position++) {
@@ -68,7 +66,7 @@ class ConfigurationFileTest {
 
     @Test
     void whenFileIsEmptyOrCut_thenItIsRefused() throws IOException, JsonException {
-        file.save(document(), NOW);
+        file.save(configuration(NOW));
         String saved = Files.readString(path);
 
         for (int length : List.of(0, 10, saved.indexOf('\n'), saved.length() - 1)) {
@@ -79,27 +77,26 @@ class ConfigurationFileTest {
 
     @Test
     void whenFileComesFromElsewhere_thenItIsRefused() throws IOException, JsonException {
-        file.save(document(), NOW);
+        file.save(configuration(NOW));
 
         for (ConfigurationFile other : List.of(
-                new ConfigurationFile(path, keyRing, "payment-service", "team-a"),
-                new ConfigurationFile(path, keyRing, SERVICE, null),
-                new ConfigurationFile(path, TestKeys.ring("k1"), SERVICE, "team-a"),
-                new ConfigurationFile(path, TestKeys.ring("k2"), SERVICE, "team-a"))) {
+                file(keyRing, "payment-service", "team-a"),
+                file(keyRing, SERVICE, null),
+                file(TestKeys.ring("k1"), SERVICE, "team-a"),
+                file(TestKeys.ring("k2"), SERVICE, "team-a"))) {
             assertThatIOException().isThrownBy(other::load);
         }
     }
 
-    private static ConfigurationDocument document() throws JsonException {
-        return new ConfigurationDocument(
-                "snapshot",
-                json("{\"id\": 1, \"name\": \"Development\", \"type\": \"DEVELOPMENT\"}"),
-                "team-a",
-                List.of(json(SampleFlow.of(1, 10).json())),
-                Duration.ofMillis(-1_500));
+    private ConfigurationFile file(KeyRing keys, String service, String audienceId) {
+        return new ConfigurationFile(path, new ConfigurationFormat(keys, service, audienceId));
     }
 
-    private static JsonObject json(String text) throws JsonException {
-        return JsonObject.read(text.getBytes(StandardCharsets.UTF_8));
+    private static SavedConfiguration configuration(Instant savedAt) throws JsonException {
+        SampleFlow flow = SampleFlow.of(1, 10);
+        return new SavedConfiguration(
+                TestConfiguration.settings("team-a", Duration.ofMillis(-1_500), flow),
+                List.of(PackedJson.pack(TestConfiguration.json(flow.version()))),
+                savedAt);
     }
 }

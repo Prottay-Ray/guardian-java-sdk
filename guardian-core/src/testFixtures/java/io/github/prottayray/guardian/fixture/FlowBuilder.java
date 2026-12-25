@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * Builds the JSON of a flow version for tests. A stage called {@code pay} is {@code POST /pay}. Each stage follows
@@ -146,10 +145,5 @@ public final class FlowBuilder {
 
     private static String quote(String text) {
         return text == null ? "null" : '"' + text.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
-    }
-
-    /** All versions as a JSON list. */
-    public static String toJson(List<SampleFlow> flows) {
-        return flows.stream().map(SampleFlow::json).collect(Collectors.joining(",", "[", "]"));
     }
 }

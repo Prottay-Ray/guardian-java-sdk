@@ -11,12 +11,12 @@ These rules keep the code easy to read and to change. The build enforces most of
 | `client` | Signed requests to guardian-server |
 | `json` | Reading JSON strictly |
 | `expression` | Compiling and running CEL expressions |
-| `configuration` | The compiled configuration, its refresh in the background, and the saved copy |
+| `configuration` | The compiled configuration, its refresh in the background, and the saved copy in a file |
 | `run` | The rules of a flow: which stage a request is, and whether it may happen now |
 | `key` | The keys of the deployment, and those that are derived from them |
 | `seal` | Turns runs into encrypted text and back. Only this package knows Nimbus |
 | `cookie` | Runs in cookies |
-| `redis` | Runs in Redis: the scripts, locks and the pause after failures. It does not know Lettuce |
+| `redis` | Runs and the saved configuration in Redis: the scripts, locks and the pause after failures. It does not know Lettuce |
 | `request` | Everything about one request: checking it, its context, and moving its runs on |
 
 `guardian-spring-boot-starter` connects the core to an application: the filter, properties, auto-configuration, startup and shutdown.
@@ -103,6 +103,8 @@ A lasting problem is logged once, not at every refresh. Log IDs and names only. 
 ## Measurements
 
 `./gradlew measureRequests` measures how long Guardian takes for a request. Run it before and after a change to the filter, matchers, cookies or Redis, on a computer that is not busy, and update the table in the README. It is not part of the build, because the result depends on the computer.
+
+`./gradlew measureMemory` measures how much memory many flows need. Run it after a change to what a compiled version contains.
 
 ## Changes
 

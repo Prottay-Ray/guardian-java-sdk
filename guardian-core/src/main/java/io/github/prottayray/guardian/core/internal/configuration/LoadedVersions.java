@@ -1,0 +1,67 @@
+package io.github.prottayray.guardian.core.internal.configuration;
+
+import io.github.prottayray.guardian.core.internal.client.ConfigurationClient;
+import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException;
+import io.github.prottayray.guardian.core.internal.json.JsonException;
+import io.github.prottayray.guardian.core.internal.json.JsonObject;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The versions that this instance has. A version never changes, so it is loaded and compiled only once. Only one
+ * thread may use it.
+ */
+final class LoadedVersions {
+
+    private final SharedExpressions expressions = new SharedExpressions();
+    private final FlowVersionReader reader;
+    private final Map<Long, CompiledVersion> versions = new HashMap<>();
+
+    LoadedVersions(String serviceName) {
+        this.reader = new FlowVersionReader(serviceName, expressions);
+    }
+
+    /** Loads those that are missing. The server leaves out a version that is no longer in the settings. */
+    void load(ConfigurationClient client, List<Long> ids) throws ConfigurationLoadException, JsonException {
+        List<Long> missing =
+                ids.stream().filter(id -> !versions.containsKey(id)).distinct().toList();
+        // One part after the other, so that not all of them are in memory as JSON at the same time.
+        for (int start = 0; start < missing.size(); start += ConfigurationClient.MAX_VERSIONS) {
+            int end = Math.min(start + ConfigurationClient.MAX_VERSIONS, missing.size());
+            for (JsonObject version : client.loadVersions(missing.subList(start, end))) {
+                add(version);
+            }
+        }
+    }
+
+    void add(JsonObject json) throws JsonException {
+        CompiledVersion version = CompiledVersion.compile(json, reader);
+        versions.put(version.id(), version);
+    }
+
+    boolean hasAll(Collection<Long> ids) {
+        return versions.keySet().containsAll(ids);
+    }
+
+    @Nullable CompiledVersion get(long id) {
+        return versions.get(id);
+    }
+
+    /** Forgets all others, which no run can have any more. */
+    void keepOnly(Collection<Long> ids) {
+        versions.keySet().retainAll(Set.copyOf(ids));
+        expressions.removeUnused();
+    }
+
+    /** These versions as they are saved. Each of them has to be there. */
+    List<String> packed(Collection<Long> ids) {
+        return ids.stream()
+                .map(id -> Objects.requireNonNull(versions.get(id)).packed())
+                .toList();
+    }
+}

@@ -27,7 +27,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Answers like {@code GET /sdk/v1/flow-versions} of guardian-server. It checks the signature with its own code, so
+ * Answers like {@code GET /sdk/v1/flows} and {@code GET /sdk/v1/flow-versions} of guardian-server. It checks the signature with its own code, so
  * that a mistake of the SDK cannot hide itself.
  */
 public final class FakeGuardianServer implements AutoCloseable {
@@ -39,7 +39,8 @@ public final class FakeGuardianServer implements AutoCloseable {
     private static final int OK = 200;
     private static final int NOT_MODIFIED = 304;
     private static final int UNAUTHORIZED = 401;
-    private static final int CONFLICT = 409;
+    private static final int BAD_REQUEST = 400;
+    private static final int MAX_VERSIONS = 100;
     private static final long ACCEPTED_CLOCK_DIFFERENCE_MS = 300_000;
 
     private final ExecutorService executor = Executors.newCachedThreadPool();
@@ -48,9 +49,8 @@ public final class FakeGuardianServer implements AutoCloseable {
     private final List<Request> requests = new CopyOnWriteArrayList<>();
     private final HttpServer server;
 
-    private volatile List<String> flowVersions = List.of();
+    private volatile List<SampleFlow> flowVersions = List.of();
     private volatile String contractVersion = "1";
-    private volatile int pageSize = Integer.MAX_VALUE;
 
     private FakeGuardianServer(int port) throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
@@ -78,15 +78,11 @@ public final class FakeGuardianServer implements AutoCloseable {
 
     /** Replaces the configuration. */
     public void publish(SampleFlow... newFlowVersions) {
-        flowVersions = Arrays.stream(newFlowVersions).map(SampleFlow::json).toList();
+        flowVersions = List.of(newFlowVersions);
     }
 
     public void setContractVersion(String contractVersion) {
         this.contractVersion = contractVersion;
-    }
-
-    public void setPageSize(int pageSize) {
-        this.pageSize = pageSize;
     }
 
     /** Answers the next request differently. Several calls apply to one request after the other. */
@@ -124,37 +120,52 @@ public final class FakeGuardianServer implements AutoCloseable {
             respondProblem(exchange, UNAUTHORIZED, "SDK_AUTHENTICATION_FAILED");
             return;
         }
-        List<String> delivered = flowVersions;
-        String snapshotId = sha256(contractVersion + delivered + header(exchange, "X-Audience-ID"));
-        String cursor = parameter(exchange, "cursor");
-        boolean unchanged =
-                cursor.isEmpty() && header(exchange, "If-None-Match").equals('"' + snapshotId + '"');
-        requests.add(new Request(
-                exchange.getRequestURI().toString(), header(exchange, "User-Agent"), unchanged ? NOT_MODIFIED : OK));
-        if (unchanged) {
-            exchange.sendResponseHeaders(NOT_MODIFIED, -1);
-        } else if (!cursor.isEmpty() && !cursor.startsWith(snapshotId)) {
-            respondProblem(exchange, CONFLICT, "SNAPSHOT_CHANGED");
+        if (exchange.getRequestURI().getPath().equals("/sdk/v1/flows")) {
+            answerSettings(exchange);
         } else {
-            int start = cursor.isEmpty() ? 0 : Integer.parseInt(cursor.substring(snapshotId.length() + 1));
-            respond(exchange, OK, "application/json", page(exchange, delivered, snapshotId, start));
+            answerVersions(exchange);
         }
     }
 
-    private String page(HttpExchange exchange, List<String> delivered, String snapshotId, int start) {
-        int end = (int) Math.min((long) start + pageSize, delivered.size());
+    private void answerSettings(HttpExchange exchange) throws IOException {
         String audienceId = header(exchange, "X-Audience-ID");
-        return """
-                {"contractVersion": "%s", "snapshotId": "%s",
+        String flows = String.join(",", SampleFlow.settings(flowVersions));
+        String snapshotId = sha256(contractVersion + flows + audienceId);
+        boolean unchanged = header(exchange, "If-None-Match").equals('"' + snapshotId + '"');
+        remember(exchange, unchanged ? NOT_MODIFIED : OK);
+        if (unchanged) {
+            exchange.sendResponseHeaders(NOT_MODIFIED, -1);
+            return;
+        }
+        respond(exchange, OK, "application/json", """
+                {"contractVersion": "%s", "snapshotId": "%s", "deliveredAt": "%s",
                  "environment": {"id": 1, "name": "Development", "type": "DEVELOPMENT"},
-                 "deliveredAt": "%s", "audienceId": %s, "items": [%s], "nextCursor": %s}
+                 "audienceId": %s, "flows": [%s]}
                 """.formatted(
                         contractVersion,
                         snapshotId,
                         Instant.now(),
                         audienceId.isEmpty() ? "null" : '"' + audienceId + '"',
-                        String.join(",", delivered.subList(start, end)),
-                        end < delivered.size() ? '"' + snapshotId + ":" + end + '"' : "null");
+                        flows));
+    }
+
+    private void answerVersions(HttpExchange exchange) throws IOException {
+        String query = exchange.getRequestURI().getRawQuery();
+        List<String> ids = List.of(query.substring("ids=".length()).split(","));
+        if (ids.size() > MAX_VERSIONS) {
+            respondProblem(exchange, BAD_REQUEST, "VALIDATION_FAILED");
+            return;
+        }
+        remember(exchange, OK);
+        String items = flowVersions.stream()
+                .filter(version -> ids.contains(version.versionId()))
+                .map(SampleFlow::version)
+                .collect(Collectors.joining(","));
+        respond(exchange, OK, "application/json", "{\"items\": [" + items + "]}");
+    }
+
+    private void remember(HttpExchange exchange, int status) {
+        requests.add(new Request(exchange.getRequestURI().toString(), header(exchange, "User-Agent"), status));
     }
 
     private static boolean isSigned(HttpExchange exchange) {
@@ -184,15 +195,6 @@ public final class FakeGuardianServer implements AutoCloseable {
 
     private static String header(HttpExchange exchange, String name) {
         return Objects.requireNonNullElse(exchange.getRequestHeaders().getFirst(name), "");
-    }
-
-    private static String parameter(HttpExchange exchange, String name) {
-        String query = Objects.requireNonNullElse(exchange.getRequestURI().getQuery(), "");
-        return Arrays.stream(query.split("&"))
-                .filter(parameter -> parameter.startsWith(name + "="))
-                .map(parameter -> parameter.substring(name.length() + 1))
-                .findFirst()
-                .orElse("");
     }
 
     private static void respondProblem(HttpExchange exchange, int status, String code) throws IOException {

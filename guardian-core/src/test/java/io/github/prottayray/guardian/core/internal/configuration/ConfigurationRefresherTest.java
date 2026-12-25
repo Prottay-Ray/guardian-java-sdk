@@ -2,26 +2,35 @@ package io.github.prottayray.guardian.core.internal.configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.tuple;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.sun.net.httpserver.HttpExchange;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException;
+import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
 import io.github.prottayray.guardian.core.internal.client.Connections;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -174,8 +183,7 @@ class ConfigurationRefresherTest {
     @Test
     void whenServerIsDownAtStartup_thenSavedConfigurationIsUsedUntilItComesBack()
             throws ConfigurationLoadException, IOException {
-        store = new ConfigurationFile(
-                directory.resolve("new/guardian.json"), TestKeys.ring("k1"), FakeGuardianServer.SERVICE_NAME, null);
+        store = file(directory.resolve("new/guardian.json"));
         start(Duration.ZERO, true);
         refresher.close();
         int port = server.port();
@@ -193,8 +201,7 @@ class ConfigurationRefresherTest {
     @Test
     void whenCredentialIsRejectedAtStartup_thenSavedConfigurationIsNotUsed()
             throws ConfigurationLoadException, IOException {
-        store = new ConfigurationFile(
-                directory.resolve("guardian.json"), TestKeys.ring("k1"), FakeGuardianServer.SERVICE_NAME, null);
+        store = file(directory.resolve("guardian.json"));
         start(Duration.ZERO, true);
         refresher.close();
         server.answerNext(401, "application/problem+json", "{}");
@@ -206,8 +213,7 @@ class ConfigurationRefresherTest {
     void whenConfigurationCannotBeSaved_thenApplicationStartsWithOneWarning()
             throws ConfigurationLoadException, IOException {
         Path file = Files.createFile(directory.resolve("file"));
-        store = new ConfigurationFile(
-                file.resolve("guardian.json"), TestKeys.ring("k1"), FakeGuardianServer.SERVICE_NAME, null);
+        store = file(file.resolve("guardian.json"));
 
         start(Duration.ZERO, true);
         server.publish(SampleFlow.of(1, 10).with("enabled", "false"));
@@ -216,13 +222,188 @@ class ConfigurationRefresherTest {
         assertThat(messages(Level.WARN)).singleElement().asString().contains("cannot be saved in " + file);
     }
 
+    @Test
+    void whenRunsStillUseOlderVersions_thenTheyAreLoadedAfterTheStart() throws ConfigurationLoadException {
+        server.publish(versions(10, 11, 12));
+
+        start(Duration.ofSeconds(5), true);
+
+        waitUntil(() -> server.requests().size() >= 5);
+        // The settings are only confirmed with If-None-Match when all versions are there.
+        assertThat(server.requests().subList(0, 5))
+                .extracting(FakeGuardianServer.Request::uri, FakeGuardianServer.Request::status)
+                .containsExactly(
+                        tuple("/sdk/v1/flows", 200),
+                        tuple("/sdk/v1/flow-versions?ids=12,11", 200),
+                        tuple("/sdk/v1/flows", 200),
+                        tuple("/sdk/v1/flow-versions?ids=10", 200),
+                        tuple("/sdk/v1/flows", 304));
+        assertThat(loadedVersions()).containsExactlyInAnyOrder(10L, 11L, 12L);
+    }
+
+    @Test
+    void whenOnlySettingChanges_thenVersionIsNotLoadedAgain() throws ConfigurationLoadException {
+        start(Duration.ofSeconds(5), true);
+        FlowVersion before = version(10);
+
+        server.publish(SampleFlow.of(1, 10).with("enabled", "false"));
+
+        waitUntil(() -> !isEnabled());
+        assertThat(version(10)).isSameAs(before);
+    }
+
+    @Test
+    void whenRequestNeedsOlderVersion_thenItIsLoadedAtOnce() throws ConfigurationLoadException {
+        server.publish(versions(10, 11, 12));
+        start(Duration.ofHours(1), Duration.ofSeconds(5), true);
+
+        refresher.refreshSoon();
+
+        waitUntil(() -> loadedVersions().contains(10L));
+    }
+
+    @Test
+    void whenThereAreManyOlderVersions_thenTheyAreLoadedInParts() throws ConfigurationLoadException {
+        server.publish(versions(LongStream.rangeClosed(1, 250).toArray()));
+
+        start(Duration.ofSeconds(5), true);
+
+        waitUntil(() -> loadedVersions().size() == 250);
+    }
+
+    @Test
+    void whenNoRunCanHaveVersionAnyMore_thenItIsForgotten() throws ConfigurationLoadException {
+        server.publish(versions(10, 11, 12));
+        start(Duration.ofSeconds(5), true);
+        waitUntil(() -> loadedVersions().contains(10L));
+
+        server.publish(versions(11, 12));
+
+        waitUntil(() -> !loadedVersions().contains(10L));
+    }
+
+    @Test
+    void whenFlowIsPublishedDuringTheLoad_thenSettingsAreLoadedAgain() throws ConfigurationLoadException {
+        AtomicInteger answers = new AtomicInteger();
+        server.answerNext(exchange -> {
+            answers.incrementAndGet();
+            respondWithSettings(exchange, SampleFlow.of(1, 9));
+        });
+
+        start(Duration.ZERO, true);
+
+        assertThat(answers).hasValue(1);
+        assertThat(loadedVersions()).containsExactly(10L);
+    }
+
+    @Test
+    void whenVersionStaysMissing_thenLoadGivesUp() {
+        for (int i = 0; i < 3; i++) {
+            server.answerNext(exchange -> respondWithSettings(exchange, SampleFlow.of(1, 9)));
+            server.answerNext(200, "application/json", "{\"items\": []}");
+        }
+
+        assertThatExceptionOfType(ConfigurationLoadException.class)
+                .isThrownBy(() -> start(Duration.ZERO, true))
+                .satisfies(exception -> assertThat(exception.getReason()).isEqualTo(Reason.SETTINGS_CHANGED));
+    }
+
+    @Test
+    void whenConfigurationIsSaved_thenItHasTheOlderVersionsToo() throws ConfigurationLoadException {
+        Path path = directory.resolve("guardian.json");
+        store = file(path);
+        server.publish(versions(10, 11, 12));
+        start(Duration.ofSeconds(5), true);
+        waitUntil(() -> Files.exists(path));
+        refresher.close();
+        server.close();
+
+        start(Duration.ZERO, true);
+
+        assertThat(loadedVersions()).containsExactlyInAnyOrder(10L, 11L, 12L);
+    }
+
+    @Test
+    void whenSavingFails_thenItIsTriedAgain() throws ConfigurationLoadException {
+        AtomicInteger attempts = new AtomicInteger();
+        store = new ConfigurationStore() {
+            @Override
+            public void save(SavedConfiguration configuration) throws IOException {
+                if (attempts.incrementAndGet() < 3) {
+                    throw new IOException("There is no space");
+                }
+            }
+
+            @Override
+            public Optional<SavedConfiguration> load() {
+                return Optional.empty();
+            }
+        };
+
+        start(Duration.ofSeconds(5), true);
+
+        waitUntil(() -> attempts.get() == 3);
+        assertThat(messages(Level.WARN)).hasSize(1);
+    }
+
+    private static SampleFlow[] versions(long... ids) {
+        long published = ids[ids.length - 1];
+        // The newest one comes first, as guardian-server delivers them.
+        return LongStream.of(ids)
+                .boxed()
+                .sorted(Comparator.reverseOrder())
+                .map(id -> SampleFlow.of(1, id)
+                        .with("publishedVersionId", published + " ")
+                        .with("previousVersionId", published - 1 + " "))
+                .toArray(SampleFlow[]::new);
+    }
+
+    private static void respondWithSettings(HttpExchange exchange, SampleFlow flow) throws IOException {
+        byte[] body = """
+                {"contractVersion": "1", "snapshotId": "old", "deliveredAt": "2026-12-25T12:00:00Z",
+                 "environment": {"id": 1, "name": "Development", "type": "DEVELOPMENT"}, "flows": [%s]}
+                """.formatted(SampleFlow.settings(List.of(flow)).get(0)).getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(200, body.length);
+        exchange.getResponseBody().write(body);
+    }
+
+    private FlowVersion version(long id) {
+        return refresher
+                .current()
+                .orElseThrow()
+                .flow(1)
+                .orElseThrow()
+                .version(id)
+                .orElseThrow();
+    }
+
+    private Set<Long> loadedVersions() {
+        return refresher
+                .current()
+                .orElseThrow()
+                .flow(1)
+                .orElseThrow()
+                .versions()
+                .keySet();
+    }
+
     private void start(Duration startupTimeout, boolean required) throws ConfigurationLoadException {
+        start(INTERVAL, startupTimeout, required);
+    }
+
+    private void start(Duration interval, Duration startupTimeout, boolean required) throws ConfigurationLoadException {
         refresher = new ConfigurationRefresher(
                 Connections.clientOf(server),
                 store,
-                new RefreshSettings(INTERVAL, startupTimeout, required, false),
+                new RefreshSettings(interval, startupTimeout, required, false),
                 Clock.systemUTC());
         refresher.start();
+    }
+
+    private static ConfigurationStore file(Path path) {
+        return new ConfigurationFile(
+                path, new ConfigurationFormat(TestKeys.ring("k1"), FakeGuardianServer.SERVICE_NAME, null));
     }
 
     private static boolean isRefreshThreadAlive() {

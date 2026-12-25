@@ -26,6 +26,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private static final long LONGEST_RETRY_DELAY_MS = 5_000;
     // Spreads the requests of instances that were started together.
     private static final double RANDOM_PART = 0.2;
+    private static final long LONGEST_WAIT_FOR_OLDER_VERSIONS_MS = 10_000;
     private static final Duration EARLY_REFRESH_PAUSE = Duration.ofSeconds(5);
 
     private final ConfigurationLoader loader;
@@ -70,7 +71,8 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     }
 
     /**
-     * Loads the first configuration, and refreshes it from then on.
+     * Loads the first configuration, and refreshes it from then on. Versions that only older runs need are loaded in
+     * the background, or as soon as a request needs one.
      *
      * @throws ConfigurationLoadException when there is none and the settings require it
      */
@@ -88,7 +90,10 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         long intervalMs = settings.interval().toMillis();
         long delayMs = intervalMs
                 - (long) (intervalMs * RANDOM_PART * ThreadLocalRandom.current().nextDouble());
-        executor.scheduleWithFixedDelay(this::refresh, delayMs, delayMs, TimeUnit.MILLISECONDS);
+        // The first refresh loads the older versions. Not all instances do this at the same moment.
+        long firstDelayMs = (long) (Math.min(delayMs, LONGEST_WAIT_FOR_OLDER_VERSIONS_MS)
+                * ThreadLocalRandom.current().nextDouble());
+        executor.scheduleWithFixedDelay(this::refresh, firstDelayMs, delayMs, TimeUnit.MILLISECONDS);
     }
 
     @Override
@@ -129,6 +134,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private void refresh() {
         try {
             loader.load();
+            loader.loadOlderVersions();
             if (lastFailure.isPresent()) {
                 LOG.info("The Guardian configuration can be loaded again");
                 lastFailure = Optional.empty();
