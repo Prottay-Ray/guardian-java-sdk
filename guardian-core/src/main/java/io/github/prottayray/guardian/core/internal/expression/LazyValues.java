@@ -1,0 +1,52 @@
+package io.github.prottayray.guardian.core.internal.expression;
+
+import java.util.AbstractMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Values of a request or a response that are read when an expression needs them, and only once. Only one thread at a
+ * time may use it.
+ */
+public final class LazyValues extends AbstractMap<String, Object> {
+
+    private final Map<String, Supplier<?>> sources;
+    private final Map<String, Object> values = new HashMap<>();
+
+    /**
+     * Creates the values.
+     *
+     * @param sources reads each value, or throws an {@link UnreadableValueException}
+     */
+    public LazyValues(Map<String, Supplier<?>> sources) {
+        super();
+        this.sources = Map.copyOf(sources);
+    }
+
+    @Override
+    public @Nullable Object get(Object key) {
+        Object value = values.get(key);
+        Supplier<?> source = sources.get(key);
+        if (value == null && source != null) {
+            value = source.get();
+            values.put((String) key, value);
+        }
+        return value;
+    }
+
+    @Override
+    public boolean containsKey(Object key) {
+        return sources.containsKey(key);
+    }
+
+    @Override
+    public Set<Entry<String, Object>> entrySet() {
+        Map<String, Object> all = new LinkedHashMap<>();
+        sources.keySet().forEach(name -> all.put(name, get(name)));
+        return all.entrySet();
+    }
+}

@@ -23,8 +23,6 @@ public final class Expression {
      *
      * @param variables a value for every variable of the {@link ExpressionKind}
      */
-    // The message of CEL can contain values of the request, so its exception is not kept as the cause.
-    @SuppressWarnings("PMD.PreserveStackTrace")
     public Object evaluate(Map<String, ?> variables) throws ExpressionException {
         Map<String, Object> views = new HashMap<>();
         variables.forEach((name, value) -> views.put(name, ValueView.of(value)));
@@ -45,13 +43,16 @@ public final class Expression {
         }
     }
 
+    // The message of CEL can contain values of the request, so its exception is not kept as the cause.
     private static ExpressionException toException(CelEvaluationException exception) {
-        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-            if (cause instanceof UnreadableValueException unreadable) {
-                return unreadable.problem() == UnreadableValueException.Problem.TOO_LARGE
-                        ? ExpressionException.bodyTooLarge()
-                        : new ExpressionException("The expression reads a body or a number that cannot be read");
-            }
+        Throwable cause = exception;
+        while (cause != null && !(cause instanceof UnreadableValueException)) {
+            cause = cause.getCause();
+        }
+        if (cause instanceof UnreadableValueException unreadable) {
+            return unreadable.problem() == UnreadableValueException.Problem.TOO_LARGE
+                    ? ExpressionException.bodyTooLarge()
+                    : new ExpressionException("The expression reads a body or a number that cannot be read");
         }
         return new ExpressionException("The expression failed with " + exception.getErrorCode());
     }

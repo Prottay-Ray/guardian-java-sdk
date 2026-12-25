@@ -5,8 +5,9 @@ import dev.cel.common.values.NullValue;
 import java.math.BigInteger;
 import java.util.AbstractList;
 import java.util.AbstractMap;
+import java.util.AbstractSet;
 import java.util.Collection;
-import java.util.LinkedHashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -44,11 +45,9 @@ final class ValueView {
         if (value instanceof CelByteString bytes) {
             return WEIGHT_OF_VALUE + bytes.size();
         }
-        if (value instanceof MapView view) {
-            return weightOf(view.values);
-        }
-        if (value instanceof ListView view) {
-            return weightOf(view.values);
+        // The original values, because a number that cannot be read is only an error for whoever uses it.
+        if (value instanceof View view) {
+            return weightOf(view.original());
         }
         if (value instanceof Map<?, ?> map) {
             return WEIGHT_OF_VALUE + weightOfAll(map.keySet()) + weightOfAll(map.values());
@@ -64,7 +63,14 @@ final class ValueView {
         return weight;
     }
 
-    private static final class MapView extends AbstractMap<Object, Object> {
+    /** What CEL sees instead of the original. */
+    @FunctionalInterface
+    private interface View {
+
+        Object original();
+    }
+
+    private static final class MapView extends AbstractMap<Object, Object> implements View {
 
         private final Map<?, ?> values;
 
@@ -90,20 +96,41 @@ final class ValueView {
         }
 
         @Override
+        public Object original() {
+            return values;
+        }
+
+        // Not copied into a set of its own, because that would calculate the hash of every value.
+        @Override
         public Set<Entry<Object, Object>> entrySet() {
-            Set<Entry<Object, Object>> entries = new LinkedHashSet<>();
-            values.forEach((key, value) -> entries.add(Map.entry(key, of(value))));
-            return entries;
+            return new AbstractSet<>() {
+                @Override
+                public Iterator<Entry<Object, Object>> iterator() {
+                    return values.entrySet().stream()
+                            .map(entry -> Map.<Object, Object>entry(entry.getKey(), of(entry.getValue())))
+                            .iterator();
+                }
+
+                @Override
+                public int size() {
+                    return values.size();
+                }
+            };
         }
     }
 
-    private static final class ListView extends AbstractList<Object> {
+    private static final class ListView extends AbstractList<Object> implements View {
 
         private final List<?> values;
 
         ListView(List<?> values) {
             super();
             this.values = values;
+        }
+
+        @Override
+        public Object original() {
+            return values;
         }
 
         @Override
