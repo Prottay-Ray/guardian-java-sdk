@@ -37,6 +37,7 @@ final class RunCodec {
         if (run.deviated()) {
             json.put(Field.DEVIATED, true);
         }
+        json.put(Field.STARTED_AT, run.startedAt().toEpochMilli());
         json.put(Field.LAST_TRANSITION_AT, run.lastTransitionAt().toEpochMilli());
         json.put(Field.EXPIRES_AT, run.expiresAt().toEpochMilli());
         json.put(Field.COOKIE_STAY_ENDS_AT, run.cookieStayEndsAt().toEpochMilli());
@@ -62,6 +63,7 @@ final class RunCodec {
                     json.required(Field.COUNT, JsonType.NUMBER),
                     json.required(Field.VISIT, JsonType.NUMBER),
                     json.optional(Field.DEVIATED, JsonType.FLAG).orElse(false),
+                    readTime(json, Field.STARTED_AT),
                     readTime(json, Field.LAST_TRANSITION_AT),
                     readTime(json, Field.EXPIRES_AT),
                     readTime(json, Field.COOKIE_STAY_ENDS_AT),
@@ -98,6 +100,7 @@ final class RunCodec {
         private static final String COUNT = "n";
         private static final String VISIT = "i";
         private static final String DEVIATED = "d";
+        private static final String STARTED_AT = "b";
         private static final String LAST_TRANSITION_AT = "t";
         private static final String EXPIRES_AT = "x";
         private static final String COOKIE_STAY_ENDS_AT = "z";

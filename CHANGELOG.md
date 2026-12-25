@@ -12,6 +12,7 @@ The first release will be 1.0.0.
 - Messages at startup that name every wrong or missing property and say what to change
 - Requests are checked against the published flows. A request that comes in the wrong order, too early, too late or too often, or that fails a check, is blocked in the mode `ENFORCE` and reported in `MONITOR`
 - `FlowContext` passes values such as a booking ID from one request to the next. They travel in an encrypted cookie, and Redis is not needed
+- A run ends at the latest 30 days after it started
 - `guardian.cookie.domain` lets services under different host names share a flow
 - `BlockedRequestHandler` replaces the response to a blocked request
 - `guardian.configuration.file` lets an application start while guardian-server is down

@@ -14,6 +14,7 @@ import java.util.Map;
  * @param stageCount how often this stage succeeded in this visit
  * @param visit how often the run moved from the cookie to Redis
  * @param deviated whether the run broke a rule that was not enforced at that time
+ * @param startedAt when the first stage succeeded
  * @param lastTransitionAt when the last stage succeeded
  * @param expiresAt until when the next stage has to succeed
  * @param cookieStayEndsAt when the run has to leave the cookie. No stage moves this time
@@ -26,6 +27,7 @@ public record Run(
         long stageCount,
         long visit,
         boolean deviated,
+        Instant startedAt,
         Instant lastTransitionAt,
         Instant expiresAt,
         Instant cookieStayEndsAt,
@@ -33,6 +35,9 @@ public record Run(
 
     /** Clocks of instances can differ a little. The user gets the benefit of the doubt. */
     public static final Duration CLOCK_TOLERANCE = Duration.ofSeconds(5);
+
+    /** After this time a run ends, whatever its stages say. So versions that were replaced long ago can go away. */
+    static final Duration LONGEST = Duration.ofDays(30);
 
     private static final int ID_BYTES = 16;
     private static final SecureRandom RANDOM = new SecureRandom();

@@ -39,6 +39,7 @@ public record StageExecution(
         if (state == null) {
             return Optional.empty();
         }
+        Instant startedAt = before == null ? now : before.startedAt();
         boolean repeats = before != null && before.stageId() == stage.id();
         return Optional.of(new Run(
                 before == null ? Run.newId() : before.id(),
@@ -47,10 +48,15 @@ public record StageExecution(
                 repeats ? before.stageCount() + 1 : 1,
                 before == null ? 0 : before.visit(),
                 deviates || before != null && before.deviated(),
+                startedAt,
                 now,
-                now.plus(state.timeToLive()),
+                earliest(now.plus(state.timeToLive()), startedAt.plus(Run.LONGEST)),
                 before == null ? now.plus(CookieStay.longestFrom(version, stage)) : before.cookieStayEndsAt(),
                 keepsContext() ? keep(context, state.contextWhitelist()) : Map.of()));
+    }
+
+    private static Instant earliest(Instant left, Instant right) {
+        return left.isBefore(right) ? left : right;
     }
 
     private static Map<String, Object> keep(Map<String, Object> context, @Nullable Set<String> whitelist) {

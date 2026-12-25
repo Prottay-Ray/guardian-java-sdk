@@ -505,6 +505,7 @@ The rules are the same for both:
 
 **Agreed:** the TTL stays required on every stage except the last ones. This makes it certain that every run expires. A version without it cannot be used ([decision 4](#4-outdated-or-broken-configuration)).
 
+- **A run ends at the latest 30 days after it started,** whatever its stages say. The start time is part of the run. Without this limit, a loop could renew a run for years, and every instance would have to keep every old version of a flow. The number is fixed, because all services have to agree on it.
 - A stage with `CLIENT` has a TTL of at most 24 hours.
 - **A run stays in a cookie for 24 hours at most.** The time when it entered the cookie is part of the content, and no stage renews it. [Decision 27](#27-old-cookies) makes this shorter where the flow allows it.
 - For a run in Redis, Redis provides the time. For a run in a cookie, the instance does.

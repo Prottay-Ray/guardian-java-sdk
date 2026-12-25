@@ -144,6 +144,7 @@ The cookies then go to every host below `example.com`. **This has a cost:** each
 
 ### What to know about your application
 
+- **A run ends at the latest 30 days after it started,** whatever its stages say. The same is true for the values in its context. What you need for longer belongs in the database of your application.
 - **Endless responses.** Guardian holds a response back until it is complete or larger than the limit, because cookies come before the body. Server-sent events are sent at once, and the stage then counts as done when they begin.
 - **What expressions see** is what Spring gives to your handler. If your application reads paths or JSON names without regard to case, or accepts several names for one field, the expressions have to consider this too.
 - **Order of filters.** Guardian runs after Spring Security, at the order -50.

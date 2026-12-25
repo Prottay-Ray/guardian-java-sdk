@@ -153,6 +153,7 @@ class RunCookiesTest {
     }
 
     private static Run run(Map<String, Object> context) {
-        return new Run("id", 1, 2, 3, 0, true, NOW, NOW.plusSeconds(60), NOW.plusSeconds(90), context);
+        return new Run(
+                "id", 1, 2, 3, 0, true, NOW.minusSeconds(5), NOW, NOW.plusSeconds(60), NOW.plusSeconds(90), context);
     }
 }
