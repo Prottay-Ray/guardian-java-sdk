@@ -161,6 +161,7 @@ A flow can span services. If service A starts a run on version 2 before service 
 - An instance refreshes at least every 30 seconds, so it has two chances to load a version before it is used. `guardian.configuration.refresh-interval` cannot be longer than 30 seconds for that reason.
 - The first publication of a flow has no version before it. Until its time comes, the flow is treated as not published, in every service.
 - Mode, and on or off, always apply at once.
+- **A request that is a stage in the version for new runs never passes unchecked.** A run of an older version may not know this stage. The request then gets `FLOW_RUN_NOT_FOUND`, and the log says that the run is from an older version. Otherwise somebody could keep a run from before a publication, and use the endpoint that was just protected. So a publication that adds a stage can block users who are in the middle of a flow, when the application already sends them to the new stage.
 - If a run still has an unknown version, answer 503 `FLOW_UNAVAILABLE`, refresh in the background, and let the client retry.
 - The clocks of the application servers do not matter. The SDK takes the difference between `effectiveAt` and `deliveredAt`, which both come from the server, and measures it from the moment it received the answer.
 

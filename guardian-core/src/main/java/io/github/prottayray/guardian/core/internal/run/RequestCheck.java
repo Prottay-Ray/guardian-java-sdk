@@ -69,7 +69,11 @@ public final class RequestCheck {
                 .filter(result -> result.verdict() == Verdict.ALLOWED)
                 .findFirst();
         return allowed.or(() -> start(flow))
-                .or(() -> candidates.stream().findFirst().map(candidate -> stageCheck.check(flow, candidate)));
+                .or(() -> candidates.stream().findFirst().map(candidate -> stageCheck.check(flow, candidate)))
+                // Otherwise somebody could keep an old run to use a stage that was just added.
+                .or(() -> missingRun(
+                        flow,
+                        "its run is from the older version " + version.number() + ", which does not have this stage"));
     }
 
     /** The stages that can follow now, and then the others. A first stage starts a new run when it cannot follow. */
@@ -86,15 +90,16 @@ public final class RequestCheck {
     }
 
     private Optional<FlowResult> checkWithoutRun(Flow flow, FoundRun found) {
-        return start(flow)
-                .or(() -> flow.versionForNewRuns(now)
-                        .map(matcher::find)
-                        .filter(matches -> !matches.stages().isEmpty())
-                        .map(matches -> FlowResult.withoutRun(
-                                flow,
-                                Verdict.RUN_NOT_FOUND,
-                                found.problem() + crossSiteHint(),
-                                matches.stages().get(0))));
+        String hint = found.isCookieMissing() ? crossSiteHint() : "";
+        return start(flow).or(() -> missingRun(flow, found.problem() + hint));
+    }
+
+    /** Empty when the request is no stage of the version for new runs. Then nothing protects it any more. */
+    private Optional<FlowResult> missingRun(Flow flow, String problem) {
+        return flow.versionForNewRuns(now).map(matcher::find).stream()
+                .flatMap(matches -> matches.stages().stream())
+                .findFirst()
+                .map(stage -> FlowResult.withoutRun(flow, Verdict.RUN_NOT_FOUND, problem, stage));
     }
 
     /** Starts a new run when the request is the first stage. */

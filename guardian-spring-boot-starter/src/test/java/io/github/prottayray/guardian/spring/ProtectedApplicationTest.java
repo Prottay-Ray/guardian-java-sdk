@@ -192,7 +192,7 @@ class ProtectedApplicationTest {
 
         browser.send(method, "/payments", "application/json", new byte[0], "Sec-Fetch-Site", site);
 
-        assertThat(output.getOut().substring(before).contains("from another site"))
+        assertThat(output.getOut().substring(before).contains("Another site sent this POST"))
                 .isEqualTo(explained);
         assertThat(Map.copyOf(browser.cookies())).isEmpty();
     }

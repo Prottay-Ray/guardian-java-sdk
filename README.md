@@ -135,6 +135,7 @@ The reason in detail is only in the log. The log names flows and stages, and nev
 | [guardian-server](https://github.com/Prottay-Ray/guardian-server) | Stores flows, versions, services and credentials, and delivers the configuration to SDKs | Built |
 | [guardian-console](https://github.com/Prottay-Ray/guardian-console) | Where people build and publish flows | Built |
 | **guardian-java-sdk** | Checks real requests against the published flows | In progress |
+| A new version adds a stage while users are in the middle of the flow | Their runs keep the old version, and its stages still work. The new stage is blocked for them with `FLOW_RUN_NOT_FOUND`, because their run cannot contain it |
 
 The SDK loads its configuration in the background. It never calls guardian-server while it handles a request.
 

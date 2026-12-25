@@ -30,7 +30,7 @@ public final class RunCookies {
         String name = settings.nameFor(flowId);
         @Nullable String value = request.guardianCookies().get(name);
         if (value == null || value.isEmpty()) {
-            return FoundRun.none("the request has no cookie of this flow");
+            return FoundRun.withoutCookie();
         }
         if (name.length() + value.length() > MAX_SIZE) {
             return FoundRun.none("its cookie is too long");

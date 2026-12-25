@@ -67,16 +67,6 @@ public final class GuardedRequest {
                 result.isEnforced() ? "blocked" : "would block",
                 stage == null ? "one of its stages" : "stage \"" + stage.name() + "\" (" + stage.id() + ")",
                 result.problem());
-        if (result.verdict() == Verdict.RUN_NOT_FOUND && comesFromAnotherSite()) {
-            LOG.info("The browser sent this request from another site, and leaves out the cookies of Guardian then."
-                    + " Accept it at an address that is no stage, and redirect with status 303 to the stage");
-        }
-    }
-
-    private boolean comesFromAnotherSite() {
-        return request.values().get("headers") instanceof Map<?, ?> headers
-                && "cross-site".equals(headers.get("sec-fetch-site"))
-                && !"GET".equals(request.values().get("method"));
     }
 
     /**

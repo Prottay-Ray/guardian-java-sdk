@@ -3,6 +3,7 @@ package io.github.prottayray.guardian.core.internal.run;
 import static io.github.prottayray.guardian.fixture.FlowBuilder.flow;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.prottayray.guardian.fixture.FlowBuilder;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
@@ -182,6 +183,49 @@ class FlowRulesTest {
         walk.pass("pay", "book");
         assertThat(walk.post("pay")).contains(Verdict.VIOLATION);
         walk.pass("check", "pay");
+    }
+
+    @Test
+    void whenRunIsFromVersionWithoutThisStage_thenRequestIsBlocked() {
+        Walk walk = new Walk(flow(1).version(10, 10).stage("book").stage("pay")).pass("book");
+
+        walk.publish(
+                flow(1).version(10, 11).stage("book").stage("pay"),
+                flow(1).version(11, 11).stage("book").stage("export").stage("pay"));
+
+        assertThat(walk.post("export")).contains(Verdict.RUN_NOT_FOUND);
+        assertThat(walk.problems())
+                .containsExactly("its run is from the older version 10, which does not have this stage");
+        walk.pass("pay");
+        assertThat(walk.post("export")).contains(Verdict.RUN_NOT_FOUND);
+    }
+
+    @Test
+    void whenFirstStageOfOldVersionIsLaterStageNow_thenRunOfOldVersionDoesNotOpenIt() {
+        Walk walk = new Walk(flow(1).version(10, 10).stage("book").stage("pay")).pass("book");
+
+        walk.publish(
+                flow(1).version(10, 11).stage("book").stage("pay"),
+                flow(1).version(11, 11).stage("choose").stage("book").stage("pay"));
+
+        assertThat(walk.post("book")).contains(Verdict.RUN_NOT_FOUND);
+    }
+
+    @Test
+    void whenNewVersionHasNoSuchStage_thenRequestPassesWithAndWithoutRun() {
+        Walk walk =
+                new Walk(flow(1).version(10, 10).stage("book").stage("check").stage("pay"));
+        FlowBuilder[] published = {
+            flow(1).version(10, 11).stage("book").stage("check").stage("pay"),
+            flow(1).version(11, 11).stage("choose").stage("pay")
+        };
+        walk.publish(published);
+        walk.pass("check", "book");
+
+        walk.publish(flow(1).version(10, 10).stage("book").stage("check").stage("pay"));
+        walk.pass("book");
+        walk.publish(published);
+        walk.pass("book");
     }
 
     @Test
