@@ -24,9 +24,8 @@ final class ConfigurationLoadFailureAnalyzer extends AbstractFailureAnalyzer<Con
             case UNAVAILABLE, SETTINGS_CHANGED ->
                 "Look at the log of guardian-server, and start the application again.";
             case REJECTED ->
-                "Check guardian.service-name, guardian.credential-id and guardian.credential-secret. The service, the"
-                        + " credential and the environment must be active, the clocks of both computers must be right,"
-                        + " and the allowed networks of the service must include this application. The log of guardian-server says which of them is the reason.";
+                "Correct what the description names, and start the application again. The log of guardian-server has the"
+                        + " exact reason.";
             case WRONG_ADDRESS ->
                 "Set guardian.server-url to the address of guardian-server. The console has another address.";
             case UNSUPPORTED_CONTRACT -> "Use the same version of guardian-server and of this SDK.";

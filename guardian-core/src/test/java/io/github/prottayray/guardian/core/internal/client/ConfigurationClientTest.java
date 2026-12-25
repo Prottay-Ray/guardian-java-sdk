@@ -81,7 +81,10 @@ class ConfigurationClientTest {
                 .satisfies(exception -> {
                     assertThat(exception.getReason()).isEqualTo(Reason.REJECTED);
                     assertThat(exception.getReason().isTemporary()).isFalse();
-                    assertThat(exception).hasMessageEndingWith("401 SDK_AUTHENTICATION_FAILED");
+                    assertThat(exception)
+                            .hasMessageContaining("401 SDK_AUTHENTICATION_FAILED. It does not say why")
+                            .hasMessageContaining("revoked or replaced")
+                            .hasMessageContaining("allowed networks");
                     assertThat(exception.toString()).doesNotContain(OTHER_SECRET);
                 });
     }
