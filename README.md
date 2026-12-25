@@ -64,7 +64,16 @@ The application starts when it has loaded its flows. If something is missing or 
 | [guardian-console](https://github.com/Prottay-Ray/guardian-console) | Where people build and publish flows | Built |
 | **guardian-java-sdk** | Checks real requests against the published flows | In progress |
 
-The SDK loads its configuration in the background. It never calls guardian-server while it handles a request. The state of each run is in a Redis that all protected services share. It should be separate from the Redis of guardian-server.
+The SDK loads its configuration in the background. It never calls guardian-server while it handles a request.
+
+The state of a run is in an encrypted cookie or in Redis. Each stage chooses:
+
+| Storage | Where the run is after the stage | What is certain |
+|---|---|---|
+| `CLIENT` | Only in the cookie. Redis is not used, not even for a lock | Nobody can skip a stage, or read, forge or change the run. But a browser can send an older cookie again, so a stage can be repeated |
+| `SERVER` | In a Redis that all services of the flow share. The cookie only refers to it | Also: a stage counts exactly once in a run |
+
+A stage counts once when the run is in Redis before or after it. **An application whose flows only use `CLIENT` needs no Redis.** Otherwise, use one that is separate from the Redis of guardian-server and of the application. [Decision 27](docs/decisions.md#27-old-cookies) says what to watch out for with old cookies.
 
 ## Words
 
@@ -79,14 +88,15 @@ The SDK loads its configuration in the background. It never calls guardian-serve
 | Setting | What a flow does in an environment, or for some audiences in it: the version for new runs, the enforcement mode, and on or off |
 | Run | One user's way through a flow. It keeps the version it started with. |
 | Context | Values that the application stores in a run |
+| Storage policy | Says where the run is after a stage: `CLIENT` or `SERVER` |
 
 ## What happens to a request
 
 1. Find the stages of this service whose `requestMatcher` matches. Without a match, the request continues untouched and without Redis.
-2. Find the run: start a new one, read it from the cookie, or look it up in Redis by values in the request.
-3. Lock the run and check the order, timing, repetition and `requestValidator`.
+2. Find the run: start a new one, read it from the cookie of the flow, or look it up in Redis by values in the request.
+3. Check the order, timing, repetition and `requestValidator`. When the run is in Redis before or after this stage, lock it first.
 4. Run the application code once. It can read and write the context.
-5. Check the response, store the new state, and send the response with the updated cookie.
+5. Check the response, store the new state in Redis or in the cookie, and send the response.
 
 ## What the SDK can rely on
 
@@ -111,7 +121,8 @@ items[]
   contextPropagationEnabled
   stages[]        all stages, also those of other services
     id, stageKey, serviceId, serviceName, name, type
-    contextStoragePolicy CLIENT | SERVER, null on the last stages
+    contextStoragePolicy CLIENT | SERVER, null on the last stages.
+                         For the whole run. Will be renamed to storagePolicy
     ttlMs                null on the last stages
     contextWhitelist     null keeps everything, [] keeps nothing
     identifier    requestMatcher, resolutionPolicy, lookupParams, indexParams
@@ -160,25 +171,12 @@ Expressions that can never work are rejected too: unknown fields such as `reques
 
 The server only *warns* about two stages with the same matcher, about groups it cannot compare, and about a matcher that tests neither the method nor the path. The SDK must handle all of them.
 
-## Where the server differs from the specification
-
-The specification was written before the code. Where they disagree, the server is right.
-
-| Topic | Server |
-|---|---|
-| Delivered versions | Those that were published at least once, not every finalized one |
-| Secrets | Encrypted in PostgreSQL, without an external secret manager |
-| Signature | Fixed, with test vectors |
-| Enforcement mode | Belongs to the setting of an environment, not to the version |
-| Environments and audiences | Not in the specification |
-| Inactive service | Its SDK cannot sign in any more, so it no longer receives changes |
-
 ## Modules
 
 | Module | Contains | Still to come |
 |---|---|---|
-| `guardian-core` | Configuration and expressions. No Spring and no Servlet API | Flow rules, cookie and storage contracts |
-| `guardian-spring-boot-starter` | Properties and auto-configuration. The only dependency an application adds | The request filter, Redis storage and `FlowContext` |
+| `guardian-core` | Configuration and expressions. No Spring and no Servlet API | Flow rules, the encrypted cookie and storage contracts |
+| `guardian-spring-boot-starter` | Properties and auto-configuration. The only dependency an application adds | The request filter, `FlowContext` and the optional Redis storage |
 
 ## Order of work
 
@@ -186,8 +184,8 @@ Each step ends in something that works and is tested. [docs/decisions.md](docs/d
 
 1. **Configuration (built):** Gradle modules and checks, signed loading, refresh, compiled expressions.
 2. **Flow rules:** stages, order, timing, repetition and modes, in memory and without Spring.
-3. **Requests with Redis:** the filter, `SERVER` storage, the encrypted cookie that refers to a run, locks and `FlowContext`.
-4. **Context in the cookie:** `CLIENT` storage, and changing between both storages.
+3. **Requests with the cookie:** the filter, `CLIENT` storage in the encrypted cookie, keys, `FlowContext`, and a saved configuration in a file. All of it without Redis.
+4. **Requests with Redis:** `SERVER` storage, locks, changing between both storages, protection against old cookies, and behaviour when Redis is slow or down.
 5. **Lookups:** indexes in Redis, and the optional owner of a run.
 6. **Operation:** metrics, health, failure tests and user documentation.
 7. **Proof:** two sample services that share one flow, against a real guardian-server.
