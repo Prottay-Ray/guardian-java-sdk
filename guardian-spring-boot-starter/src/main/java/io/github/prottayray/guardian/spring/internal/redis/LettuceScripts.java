@@ -70,7 +70,14 @@ public final class LettuceScripts implements ScriptRunner {
     @Override
     public void send(Script script, List<String> keys, List<String> arguments) {
         try {
-            start(connector.commands(), script, keys, arguments);
+            // With the whole text. Otherwise Redis could ask for it, and a later command would come first.
+            connector
+                    .commands()
+                    .eval(
+                            script.source(),
+                            ScriptOutputType.MULTI,
+                            keys.toArray(String[]::new),
+                            arguments.toArray(String[]::new));
         } catch (RedisException ignored) {
             // Whoever sends this does not need an answer.
         }

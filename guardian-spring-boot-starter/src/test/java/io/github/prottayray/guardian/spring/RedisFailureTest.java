@@ -164,6 +164,20 @@ class RedisFailureTest {
     }
 
     @Test
+    void whenRedisForgotTheScripts_thenBlockedRequestReleasesItsRunBeforeTheNextOne() {
+        try (TestApplication application = start()) {
+            Browser user = application.newBrowser();
+            user.post("/bookings");
+            assertThat(user.post("/payments").statusCode()).isEqualTo(200);
+            redis.cli("SCRIPT", "FLUSH");
+            network.delay(100);
+
+            assertThat(user.post("/payments").body()).contains("FLOW_VIOLATION");
+            assertThat(user.post("/echo").statusCode()).isEqualTo(200);
+        }
+    }
+
+    @Test
     void whenRedisIsLostWhileTheHandlerRuns_thenUserGetsTheResponseAndLogHasAnError(CapturedOutput output) {
         try (TestApplication application = start(ChangingHandler.class)) {
             Browser user = application.newBrowser();
