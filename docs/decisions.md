@@ -407,9 +407,28 @@ The script begins with a delete. After that, Redis accepts the rest of it even w
 - What a response check reads of the request body is read before the handler, because the handler uses the body up.
 - Hold back the response of a protected request up to 256 KiB, because the cookie has to be sent before the body. For a larger one, decide at that point. If the response check reads `response.body`, the stage is not done.
 - Support asynchronous handlers. Do not support endless responses on a stage. **Server-sent events** and `application/x-ndjson` are an exception, because in `MONITOR` too they would otherwise never arrive: the first part ends the holding, and Guardian decides at that point.
+- Only the thread of the request adds cookies while it is still in the filters (below).
 - Both limits are configurable: `guardian.body.max-request-size` and `guardian.body.max-response-size`.
 
 The limit was 1 MiB at first. It is lower now because the cost of an expression grows with the size of the body ([decision 28](#28-failures-and-load)).
+
+**Handlers that answer on another thread.** The response of a server is not made for two threads. When a handler calls `startAsync()` and another thread calls `complete()`, the request thread can still be in the filters outside of Guardian, where Spring Security adds its headers. When two threads add a header at exactly the same moment, one of them gets lost or damaged in about 1 of 2,200 attempts, with Tomcat 10.1 and 11.
+
+| Moment | What Guardian does |
+|---|---|
+| `complete()` while the request thread is in the application or in a filter | The request thread sends the response and completes, as soon as it leaves the application or the filters. Nobody waits |
+| `complete()` afterwards | The calling thread does it |
+| The first event, or more than fits into memory, while the request thread is in a filter outside of Guardian | The writing thread waits until it has left, at most 5 seconds |
+| The same while the request thread is still in the application | The writing thread goes on, because the request thread may wait for it |
+
+A first filter with the highest precedence notices when all others are done. No filter runs more often than without Guardian.
+
+**What remains:**
+
+- In the last row of the table, a filter *behind* Guardian that adds a header at the same moment can damage a header. Without Guardian, the same filter already races with the thread that sends the response.
+- Another filter with the highest precedence can be outside of the first filter of Guardian. The same is true for parts of the server, such as a valve that adds headers.
+
+**Rejected:** come back with a dispatch, and add the cookies there. It would be safe, but all filters would run once more. Many applications find their user in a filter that does not run then, so Spring Security would answer 403 after the handler has done its work.
 
 ### 17. Place in the filter chain
 

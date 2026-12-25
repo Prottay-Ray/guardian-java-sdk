@@ -11,18 +11,23 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** Sends the held response before a request ends without coming back to the filter. */
-record HeldAsyncContext(AsyncContext context, HeldResponse response) implements AsyncContext {
+record HeldAsyncContext(AsyncContext context, HeldResponse response, RequestThread thread) implements AsyncContext {
 
     private static final Logger LOG = LoggerFactory.getLogger(HeldAsyncContext.class);
 
     @Override
     public void complete() {
+        thread.end(this::finishAndComplete);
+    }
+
+    private void finishAndComplete() {
         try {
             response.finish();
         } catch (IOException exception) {
             LOG.debug("The client did not wait for the response", exception);
+        } finally {
+            context.complete();
         }
-        context.complete();
     }
 
     @Override
@@ -62,12 +67,12 @@ record HeldAsyncContext(AsyncContext context, HeldResponse response) implements 
 
     @Override
     public void addListener(AsyncListener listener) {
-        context.addListener(listener);
+        context.addListener(new HeldAsyncListener(listener, this));
     }
 
     @Override
     public void addListener(AsyncListener listener, ServletRequest request, ServletResponse asyncResponse) {
-        context.addListener(listener, request, asyncResponse);
+        context.addListener(new HeldAsyncListener(listener, this), request, asyncResponse);
     }
 
     @Override

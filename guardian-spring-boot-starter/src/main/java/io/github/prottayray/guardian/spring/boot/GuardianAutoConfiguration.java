@@ -53,6 +53,7 @@ public class GuardianAutoConfiguration {
     @EnableConfigurationProperties(GuardianProperties.class)
     @Import({
         DecisionConfiguration.class,
+        FirstFilterConfiguration.class,
         RefreshConfiguration.class,
         StorageConfiguration.class,
         OwnerConfiguration.class,

@@ -62,13 +62,14 @@ public final class GuardianFilter extends OncePerRequestFilter {
             response.setStatus(reason.status());
             blockedRequestHandler.handle(next, response, reason);
         } else if (guarded.canMoveRuns()) {
+            RequestThread thread = RequestThread.of(request);
             HeldResponse held = new HeldResponse(
                     response,
                     settings.limits().response(),
-                    (sent, isComplete) -> moveRuns(guarded, sent, isComplete),
+                    (sent, isComplete) -> thread.addHeaders(() -> moveRuns(guarded, sent, isComplete)),
                     guarded::abandon);
-            wrapped.hold(held);
-            Exchange exchange = new Exchange(guarded, held);
+            wrapped.hold(held, thread);
+            Exchange exchange = new Exchange(guarded, held, thread);
             request.setAttribute(EXCHANGE, exchange);
             handle(exchange, wrapped, held, chain);
         } else {
@@ -93,6 +94,7 @@ public final class GuardianFilter extends OncePerRequestFilter {
             Exchange exchange, HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         CurrentFlowContext.set(exchange.guarded().context());
+        exchange.thread().enterApplication();
         boolean returned = false;
         try {
             chain.doFilter(request, response);
@@ -102,11 +104,13 @@ public final class GuardianFilter extends OncePerRequestFilter {
             if (!returned) {
                 // An exception of the application leaves the run where it was, and what was written is dropped.
                 exchange.response().abandon();
+                exchange.thread().leaveApplication(true);
             }
         }
         if (!request.isAsyncStarted()) {
             exchange.response().finish();
         }
+        exchange.thread().leaveApplication(false);
     }
 
     private void moveRuns(GuardedRequest guarded, HeldResponse response, boolean isComplete) {
@@ -140,5 +144,5 @@ public final class GuardianFilter extends OncePerRequestFilter {
     }
 
     /** What an asynchronous request needs when it comes back. */
-    private record Exchange(GuardedRequest guarded, HeldResponse response) {}
+    private record Exchange(GuardedRequest guarded, HeldResponse response, RequestThread thread) {}
 }

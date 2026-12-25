@@ -11,7 +11,9 @@ class GuardedServletRequestTest {
     @Test
     void whenMockMvcAsksForAsyncContextOfNormalRequest_thenThereIsNone() {
         GuardedServletRequest request = new GuardedServletRequest(new MockHttpServletRequest(), 1);
-        request.hold(new HeldResponse(new MockHttpServletResponse(), 1, (response, isComplete) -> {}, () -> {}));
+        request.hold(
+                new HeldResponse(new MockHttpServletResponse(), 1, (response, isComplete) -> {}, () -> {}),
+                RequestThread.of(request));
 
         assertThat(request.getAsyncContext()).isNull();
     }
