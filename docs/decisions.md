@@ -42,6 +42,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [28](#28-failures-and-load) | What if Redis is slow, or an expression expensive? | Short limits, a pause after failures, and a limit for the work of an expression | Steps 2 to 4 | Changed |
 | [29](#29-coming-back-from-another-site) | A payment page sends the user back with a `POST`? | Find the run with a lookup, or redirect to a `GET` | Step 3 | Changed |
 | [30](#30-lookups) | A request has no cookie. How does it find its run, and what can somebody do who guesses? | By values that the application put into the context. A guess looks like no run, and never gets a cookie | Step 5 | Agreed |
+| [34](#34-many-refused-requests-in-the-log) | What if many requests are refused? | 5 lines a minute for each reason, then their number | Step 6 | Agreed |
 
 ## Configuration
 
@@ -688,7 +689,7 @@ The most expensive expressions that we found, each with a body of 256 KiB, on on
 | Failing conversions, as in the last row, cost more than their length | All loops of an expression together have at most 10,000 rounds |
 | Building the values from JSON, before the expression runs | The body has at most 256 KiB |
 
-**A defect in Guardian:** the filter catches every unexpected exception of its own, and never one of the application. In `MONITOR` and `DISABLED` the request continues. In `ENFORCE` it is answered with 503, only when it belongs to a stage. Once the handler has run, its response is returned in every mode.
+**A defect in Guardian:** the filter catches every unexpected exception of its own, and never one of the application. In `MONITOR` and `DISABLED` the request continues, and `MONITOR` reports that it would have been blocked. In `ENFORCE` it is answered with 503, only when it belongs to a stage. Once the handler has run, its response is returned in every mode.
 
 ### 29. Coming back from another site
 
@@ -754,6 +755,18 @@ A stage with a lookup that stores the run with `CLIENT` contradicts this, becaus
 - When Redis is not available, the answer is 503, whatever the value is.
 
 **The documentation has to say:** a webhook can be faster than the response of the stage that binds the value. It finds nothing then and gets 409. Payment providers send it again.
+
+## Operation
+
+### 34. Many refused requests in the log
+
+A flow in `MONITOR` can refuse every request, for example when its first stage is missing. One line for each would fill the disk.
+
+For the same flow, stage and reason, the log has the first 5 requests of a minute in full, and then one line that says how many more there were. A new reason is always seen at once, however many others there are.
+
+This also applies in `ENFORCE`, where somebody could send blocked requests on purpose.
+
+**Rejected:** a sample, such as every hundredth request. A rare problem would then be missing.
 
 ## Changes needed on the server
 

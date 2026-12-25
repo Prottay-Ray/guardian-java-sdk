@@ -61,16 +61,16 @@ public final class FlowGuard {
                 : Optional.of(new GuardedRequest(new RequestDecision(results), request, storage, clock, listener));
     }
 
-    // A defect in Guardian affects only the flow in which it happens, and never one that is not enforced.
+    // A defect in Guardian affects only the flow in which it happens, and blocks only when it is enforced.
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     private static Optional<FlowResult> check(RequestCheck check, Flow flow) {
         try {
             return check.check(flow);
         } catch (RuntimeException exception) {
             LOG.error("Checking a request against flow \"{}\" ({}) failed", flow.name(), flow.id(), exception);
-            return flow.enforcementMode() == EnforcementMode.ENFORCE
-                    ? Optional.of(FlowResult.unavailable(flow, "Guardian has a defect"))
-                    : Optional.empty();
+            return flow.enforcementMode() == EnforcementMode.DISABLED
+                    ? Optional.empty()
+                    : Optional.of(FlowResult.unavailable(flow, "Guardian has a defect"));
         }
     }
 

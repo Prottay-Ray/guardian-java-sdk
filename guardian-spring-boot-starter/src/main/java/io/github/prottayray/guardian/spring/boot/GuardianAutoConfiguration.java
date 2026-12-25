@@ -4,7 +4,7 @@ import io.github.prottayray.guardian.core.internal.client.ConfigurationClient;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
 import io.github.prottayray.guardian.core.internal.configuration.RefreshSettings;
 import io.github.prottayray.guardian.core.internal.redis.RunStores;
-import io.github.prottayray.guardian.core.internal.request.DecisionLog;
+import io.github.prottayray.guardian.core.internal.request.DecisionListener;
 import io.github.prottayray.guardian.core.internal.request.FlowGuard;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
 import io.github.prottayray.guardian.spring.BlockedRequestHandler;
@@ -26,6 +26,7 @@ import org.springframework.boot.ssl.SslBundles;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 /** Sets up Guardian in a Servlet application. */
@@ -44,6 +45,7 @@ public class GuardianAutoConfiguration {
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     @ConditionalOnProperty(name = "guardian.enabled", matchIfMissing = true)
     @EnableConfigurationProperties(GuardianProperties.class)
+    @Import(DecisionConfiguration.class)
     static class ProtectionConfiguration {
 
         // Spring Security has the order -100. Requests that it refuses never come to Guardian.
@@ -96,13 +98,14 @@ public class GuardianAutoConfiguration {
                 GuardianProperties properties,
                 ConfigurationRefresher refresher,
                 GuardianSettings settings,
-                RunStores stores) {
+                RunStores stores,
+                ObjectProvider<DecisionListener> listeners) {
             int maxContextInRedis = (int) properties.redis().maxContextSize().toBytes();
             return new FlowGuard(
                     refresher,
                     new StorageSettings(settings.keyRing(), settings.cookies(), stores, maxContextInRedis),
                     Clock.systemUTC(),
-                    new DecisionLog());
+                    DecisionListener.all(listeners.orderedStream().toList()));
         }
 
         @Bean

@@ -14,7 +14,7 @@ public enum Rule {
     TOO_LATE,
     REQUEST_CHECK,
     RESPONSE_CHECK,
-    /** The stage has no response check, and the status says that it failed. */
+    /** The application threw an exception, or the status says that it failed and the stage has no response check. */
     RESPONSE_STATUS,
     /** Another request of the same run is being handled. */
     BUSY,

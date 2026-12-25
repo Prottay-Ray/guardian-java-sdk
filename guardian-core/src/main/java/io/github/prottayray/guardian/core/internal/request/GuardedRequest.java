@@ -10,7 +10,7 @@ import io.github.prottayray.guardian.core.internal.run.RunLock;
 import io.github.prottayray.guardian.core.internal.run.RunLockException;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
 import java.time.Clock;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -50,6 +50,9 @@ public final class GuardedRequest {
                         result.isEnforced(),
                         storage.contextSize()))
                 .toList());
+        decision.results().stream()
+                .filter(result -> result.verdict() == Verdict.ALLOWED)
+                .forEach(listener::allowed);
         decision.problems().forEach(listener::refused);
         if (decision.blockedWith().isPresent()) {
             decision.results().stream()
@@ -88,43 +91,64 @@ public final class GuardedRequest {
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     public List<CookieChange> complete(int status, Map<String, ?> response) {
         context.close();
-        List<CookieChange> changes = new ArrayList<>();
+        Map<RunContext, Optional<CookieChange>> done = new LinkedHashMap<>();
         for (RunContext run : context.runs()) {
             try {
                 Rule failed = findProblem(run, status, response);
                 if (failed == null) {
-                    storage.moveOn(run.flowId(), run.execution(), run.values(), clock)
-                            .ifPresent(changes::add);
+                    done.put(run, storage.moveOn(run.flowId(), run.execution(), run.values(), clock));
+                } else {
+                    listener.handled(run.flow(), run.execution().stage(), failed);
                 }
-                listener.handled(run.flow(), run.execution().stage(), failed);
             } catch (RunLockException exception) {
                 LOG.error(
                         "The run could not be saved after {}: {}. The user got the response of the application, and the"
                                 + " run is still where it was before",
                         run.name(),
                         exception.getMessage());
+                listener.unsaved(run.flow(), run.execution().stage());
             } catch (RuntimeException exception) {
                 reportUnsaved(run, exception);
             }
             run.release();
         }
+        return fitCookies(done);
+    }
+
+    @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
+    private List<CookieChange> fitCookies(Map<RunContext, Optional<CookieChange>> done) {
         try {
-            return storage.cookies().fit(request.cookies(), changes);
+            List<CookieChange> wanted =
+                    done.values().stream().flatMap(Optional::stream).toList();
+            List<CookieChange> changes = storage.cookies().fit(request.cookies(), wanted);
+            done.forEach((run, change) -> {
+                if (change.isEmpty() || changes.contains(change.get())) {
+                    listener.handled(run.flow(), run.execution().stage(), null);
+                } else {
+                    // The cookie was too large, so the browser does not get it.
+                    listener.unsaved(run.flow(), run.execution().stage());
+                }
+            });
+            return changes;
         } catch (RuntimeException exception) {
-            context.runs().forEach(run -> reportUnsaved(run, exception));
+            done.keySet().forEach(run -> reportUnsaved(run, exception));
             return List.of();
         }
     }
 
     /** Leaves all runs where they are, because the handler failed. Has no effect after {@link #complete}. */
     public void abandon() {
-        context.close();
+        if (context.close()) {
+            context.runs()
+                    .forEach(run -> listener.handled(run.flow(), run.execution().stage(), Rule.RESPONSE_STATUS));
+        }
         context.runs().forEach(RunContext::release);
     }
 
-    private static void reportUnsaved(RunContext run, RuntimeException exception) {
+    private void reportUnsaved(RunContext run, RuntimeException exception) {
         LOG.error(
                 "The run could not be saved after {}, so the user has to start the flow again", run.name(), exception);
+        listener.unsaved(run.flow(), run.execution().stage());
     }
 
     private @Nullable Rule findProblem(RunContext run, int status, Map<String, ?> response) {

@@ -52,9 +52,11 @@ public final class RequestContext {
         }
     }
 
-    /** From now on, no value can be stored. */
-    void close() {
+    /** From now on, no value can be stored. Returns false when this was so already. */
+    boolean close() {
+        boolean wasOpen = !closed;
         closed = true;
+        return wasOpen;
     }
 
     /**
