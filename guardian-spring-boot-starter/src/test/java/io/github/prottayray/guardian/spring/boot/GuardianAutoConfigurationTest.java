@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
+import io.github.prottayray.guardian.spring.FlowContext;
 import io.github.prottayray.guardian.spring.TestApplication;
 import java.io.IOException;
 import java.util.concurrent.locks.LockSupport;
@@ -68,10 +69,13 @@ class GuardianAutoConfigurationTest {
     }
 
     @Test
-    void whenApplicationHasNoWebServer_thenGuardianStaysAway() {
+    void whenApplicationHasNoWebServer_thenOnlyTheContextIsThere() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(GuardianAutoConfiguration.class))
-                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(ConfigurationRefresher.class));
+                .run(context -> assertThat(context)
+                        .hasNotFailed()
+                        .hasSingleBean(FlowContext.class)
+                        .doesNotHaveBean(ConfigurationRefresher.class));
     }
 
     @Test
