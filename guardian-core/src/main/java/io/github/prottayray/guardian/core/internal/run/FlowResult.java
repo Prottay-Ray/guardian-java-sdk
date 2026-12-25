@@ -36,6 +36,13 @@ public record FlowResult(
         return withoutRun(flow, Verdict.UNAVAILABLE, new Problem(Rule.UNAVAILABLE, problem), null);
     }
 
+    /** Hides from the caller what is wrong with a run that a lookup found. The log still says it. */
+    FlowResult withoutHints() {
+        return execution == null || !execution.isLookedUp() || verdict == Verdict.ALLOWED
+                ? this
+                : new FlowResult(flow, Verdict.LOOKUP_REFUSED, problem, stage, execution);
+    }
+
     FlowResult with(RunLock lock) {
         return new FlowResult(flow, verdict, problem, stage, execution == null ? null : execution.with(lock));
     }

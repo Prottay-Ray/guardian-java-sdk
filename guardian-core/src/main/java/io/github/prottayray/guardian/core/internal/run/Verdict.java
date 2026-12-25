@@ -11,6 +11,11 @@ public enum Verdict {
     BUSY,
     /** The request belongs to the flow but to no run of it. */
     RUN_NOT_FOUND,
+    /**
+     * A lookup found a run, but the request may not use it now. The answer is the one for a missing run, because
+     * others must not learn that a run has this value.
+     */
+    LOOKUP_REFUSED,
     /** Guardian cannot check the request. */
     UNAVAILABLE
 }

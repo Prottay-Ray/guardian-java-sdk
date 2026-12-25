@@ -2,7 +2,7 @@
 
 The Java SDK for Guardian. It runs inside your backend services and makes sure that requests follow the flows you defined, such as *create booking → pay → confirm*. It also carries values, such as a booking ID, from one request to the next.
 
-> **Status, 25 December 2026: flows with both kinds of storage work.** Steps 1 to 4 of the [order of work](#order-of-work) are built. A version with a lookup cannot be used yet, and the log says so. The SDK is not released. [docs/decisions.md](docs/decisions.md) explains the choices behind the SDK.
+> **Status, 25 December 2026: flows work, with both kinds of storage and with webhooks.** Steps 1 to 5 of the [order of work](#order-of-work) are built. Metrics and health are missing. The SDK is not released. [docs/decisions.md](docs/decisions.md) explains the choices behind the SDK.
 
 ## Use it
 
@@ -132,7 +132,7 @@ The password belongs in the environment variable `GUARDIAN_REDIS_PASSWORD`. Guar
 Guardian encrypts what it stores. Its user needs only these rights:
 
 ```text
-ACL SETUSER guardian on >password resetkeys ~guardian:* -@all +evalsha +eval +get +set +del +hset +hget +hmget +pttl +pexpire +pexpireat +time +ping
+ACL SETUSER guardian on >password resetkeys ~guardian:* -@all +evalsha +eval +get +set +del +hset +hget +hmget +pttl +pexpire +pexpireat +zadd +zrem +zremrangebyscore +zrangebyscore +time +ping
 ```
 
 Add `+select` for another database than 0. Lettuce also tells Redis its name and version. When this is not allowed, everything still works, and `+client|setinfo` avoids the entries in the `ACL LOG` of Redis 7.2 and later.
@@ -144,6 +144,29 @@ Add `+select` for another database than 0. Lettuce also tells Redis its name and
 - Values that the user must not go back to, such as a price, belong in a stage with `SERVER`. The same is true for limits that must hold, for example how often a code can be tried.
 - When only one of two branches may be taken, the stage before them uses `SERVER`.
 - After the last payment, stay in `SERVER`. When the browser loses one response while a run moves back to the cookie, the run is lost.
+
+### Let a webhook find its run
+
+A payment provider has no cookie of your user. A **lookup** finds the run by a value that both sides know, such as the ID of the payment. It needs two stages with `SERVER` storage:
+
+| Stage | Setting in the console | Example |
+|---|---|---|
+| *Pay*, a request of the browser | Index parameters. They read the `context` | `{"payment": [context.paymentId]}` |
+| *Payment result*, the webhook | `IDENTIFIER_ONLY` and lookup parameters. They read the `request` | `{"payment": [request.body.paymentId]}` |
+
+The handler of *Pay* puts the ID into the context, with `flowContext.put("paymentId", payment.id())`. After the webhook, the browser goes on with the cookie that it already has. The webhook never gets one.
+
+**Anybody can send a request to the address of a webhook,** so:
+
+- **Check the signature of the provider before Guardian,** in Spring Security or in a filter with an order below -50. A lookup only says which run is meant, not who is calling.
+- **Index only values that your application created or got from the provider.** If you copy an ID from a request without checking it, somebody can bind the payment of another user to their own run.
+- **Use a value that is new for every run and hard to guess,** such as the ID of a payment. When two runs have the same value, a lookup finds neither, and the log says so. A booking ID is not enough, because a user can start again with the same booking.
+
+A caller that guesses gets the same answer whether the value exists or not: 409 with `FLOW_RUN_NOT_FOUND`. A webhook that is faster than the response of *Pay* gets it too. Payment providers send it again.
+
+The number `5` does not match the text `"5"`. Convert it in the expression, for example with `string(context.paymentId)`. [Decision 30](docs/decisions.md#30-lookups) has all rules.
+
+**When a payment page sends the user back with a `POST`,** the browser leaves out the cookie. The same lookup helps there, with `COOKIE_OR_IDENTIFIER` or `IDENTIFIER_ONLY`.
 
 ### Properties
 
@@ -194,6 +217,7 @@ Add `+select` for another database than 0. Lettuce also tells Redis its name and
 | A flow needs Redis, but the application has none for Guardian | Enforced flows answer the stages that need it with 503. The log has an error that names them and the missing properties |
 | Redis is down, slow or full | Only the stages that need it are affected: enforced flows answer them with 503. After 5 failures in a row, Guardian asks only every 5 seconds, so requests do not wait. Everything else keeps its speed |
 | Redis fails while your code runs | The user gets your response. The stage does not count, and the log has an error. The user can repeat it |
+| A lookup finds more than one run, or index parameters fail | The request is treated as if it had no run. The log says why |
 | Redis restarts without its data | The users have to start their flows again |
 | Guardian itself has a defect | An enforced flow answers 503. All others let the request pass. The log has an error |
 
@@ -359,7 +383,7 @@ The server only *warns* about two stages with the same matcher, about groups it 
 
 | Module | Contains | Still to come |
 |---|---|---|
-| `guardian-core` | Configuration, expressions, flow rules, and runs in the cookie and in Redis. No Spring and no Servlet API | Lookups |
+| `guardian-core` | Configuration, expressions, flow rules, runs in the cookie and in Redis, and lookups. No Spring and no Servlet API | The optional owner of a run |
 | `guardian-spring-boot-starter` | Properties, auto-configuration, the request filter, `FlowContext` and the connection to Redis | Metrics and health |
 
 ## Order of work
@@ -370,9 +394,10 @@ Each step ends in something that works and is tested. [docs/decisions.md](docs/d
 2. **Flow rules (built):** stages, order, timing, repetition and modes, in memory and without Spring.
 3. **Requests with the cookie (built):** the filter, `CLIENT` storage in the encrypted cookie, keys, `FlowContext`, and a saved configuration in a file. All of it without Redis.
 4. **Requests with Redis (built):** `SERVER` storage, locks, changing between both storages, protection against old cookies, and behaviour when Redis is slow or down.
-5. **Lookups:** indexes in Redis, and the optional owner of a run.
+5. **Lookups (built):** requests without a cookie, such as webhooks, find their run by a value in Redis.
 6. **Operation:** metrics, health, failure tests and user documentation.
-7. **Proof:** two sample services that share one flow, against a real guardian-server.
+7. **Owner of a run:** optional, so that a run belongs to a signed-in user.
+8. **Proof:** two sample services that share one flow, against a real guardian-server.
 
 ## Not in version 1
 

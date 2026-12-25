@@ -4,6 +4,7 @@ import dev.cel.runtime.CelEvaluationException;
 import dev.cel.runtime.CelRuntime;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /** A compiled expression. Threads can share it. */
 public final class Expression {
@@ -55,6 +56,11 @@ public final class Expression {
             requireWithinLimit(counter);
             throw toException(exception);
         }
+    }
+
+    /** Evaluates an expression that returns groups of values. */
+    public Set<ValueGroup> evaluateGroups(Map<String, ?> variables) throws ExpressionException {
+        return ValueGroup.read(evaluate(variables));
     }
 
     private static void requireWithinLimit(WorkLimit.Counter counter) throws ExpressionException {

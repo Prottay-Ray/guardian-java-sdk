@@ -24,6 +24,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Several instances of an application that share a real Redis. */
@@ -51,6 +52,17 @@ class RedisTest {
             flow(4).stage("monitored-bookings")
                     .stage("monitored-payments")
                     .stage("writer")
+                    .build(),
+            flow(5).stage("charges", "storagePolicy", "SERVER", "indexParams", "{'charge': [context.chargeId]}")
+                    .stage(
+                            "charge-webhooks",
+                            "storagePolicy",
+                            "SERVER",
+                            "resolutionPolicy",
+                            "IDENTIFIER_ONLY",
+                            "lookupParams",
+                            "{'charge': [request.query.id]}")
+                    .stage("echo")
                     .build());
 
     private static RedisServer redis;
@@ -144,6 +156,49 @@ class RedisTest {
     }
 
     @Test
+    void whenWebhookComesManyTimesToAllInstances_thenItCountsOnceAndNobodyElseGetsTheRun()
+            throws InterruptedException, ExecutionException {
+        List<Browser> addresses =
+                instances.stream().map(TestApplication::newBrowser).toList();
+        ExecutorService callers = Executors.newFixedThreadPool(PARALLEL_REQUESTS);
+        try {
+            Browser user = instances.get(0).newBrowser();
+            assertThat(user.post("/charges?id=ch-1").statusCode()).isEqualTo(200);
+            Browser provider = instances.get(1).newBrowser();
+            assertThat(provider.post("/charge-webhooks?id=ch-2").body()).contains("FLOW_RUN_NOT_FOUND");
+            SlowHandlers.SUCCESSES.set(0);
+
+            List<HttpResponse<String>> responses = sendAll(callers, provider, addresses, "/charge-webhooks?id=ch-1");
+
+            assertThat(SlowHandlers.SUCCESSES).hasValue(1);
+            assertThat(responses).allSatisfy(response -> {
+                assertThat(response.headers().allValues("Set-Cookie")).isEmpty();
+                assertThat(response.statusCode() == 200 || response.body().contains("FLOW_RUN_NOT_FOUND"))
+                        .isTrue();
+            });
+            assertThat(user.at(instances.get(2).newBrowser()).post("/echo").statusCode())
+                    .isEqualTo(200);
+        } finally {
+            callers.shutdownNow();
+        }
+    }
+
+    @Test
+    void whenTwoUsersHaveTheSameValue_thenWebhookFindsNeither() {
+        assertThat(instances.get(0).newBrowser().post("/charges?id=same").statusCode())
+                .isEqualTo(200);
+        assertThat(instances.get(1).newBrowser().post("/charges?id=same").statusCode())
+                .isEqualTo(200);
+
+        assertThat(instances
+                        .get(2)
+                        .newBrowser()
+                        .post("/charge-webhooks?id=same")
+                        .body())
+                .contains("FLOW_RUN_NOT_FOUND");
+    }
+
+    @Test
     void whenFlowOnlyUsesClientStorage_thenRedisReceivesNoCommand() {
         Browser user = instances.get(0).newBrowser();
         Map<String, Long> before = redis.commands();
@@ -179,7 +234,12 @@ class RedisTest {
             this.flowContext = flowContext;
         }
 
-        @PostMapping({"/slow-payments", "/slow-refunds", "/slow-exports"})
+        @PostMapping("/charges")
+        void charge(@RequestParam String id) {
+            flowContext.put("chargeId", id);
+        }
+
+        @PostMapping({"/slow-payments", "/slow-refunds", "/slow-exports", "/charge-webhooks"})
         String pay() throws InterruptedException {
             Thread.sleep(20);
             SlowHandlers.SUCCESSES.incrementAndGet();

@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 import org.luaj.vm2.Globals;
@@ -46,6 +47,7 @@ public final class InMemoryRedis implements ScriptRunner {
         this.milliseconds = milliseconds;
         addCommandsForReading();
         addCommandsForWriting();
+        addCommandsForSortedSets();
         LuaTable redis = new LuaTable();
         redis.set("call", new VarArgFunction() {
             @Override
@@ -129,10 +131,7 @@ public final class InMemoryRedis implements ScriptRunner {
                 "HMGET",
                 (key, entry, arguments) -> LuaValue.listOf(
                         new LuaValue[] {field(entry, arguments.arg(3)), field(entry, arguments.arg(4))}));
-        commands.put(
-                "PTTL",
-                (key, entry, arguments) ->
-                        LuaValue.valueOf(entry == null ? -2 : entry.expiresAt - milliseconds.getAsLong()));
+        commands.put("PTTL", (key, entry, arguments) -> LuaValue.valueOf(timeLeft(entry)));
     }
 
     private void addCommandsForWriting() {
@@ -161,6 +160,53 @@ public final class InMemoryRedis implements ScriptRunner {
             entries.put(key, new Entry(fields, Long.MAX_VALUE));
             return LuaValue.ONE;
         });
+    }
+
+    // A sorted set has a field for each member, with its score.
+    private void addCommandsForSortedSets() {
+        commands.put("ZADD", (key, entry, arguments) -> {
+            Entry set = entry == null ? new Entry(new TreeMap<>(), Long.MAX_VALUE) : entry;
+            set.fields.put(arguments.arg(4).tojstring(), arguments.arg(3).tojstring());
+            entries.put(key, set);
+            return LuaValue.ONE;
+        });
+        commands.put("ZREM", (key, entry, arguments) -> {
+            removeMembers(
+                    key,
+                    entry,
+                    member -> member.getKey().equals(arguments.arg(3).tojstring()));
+            return LuaValue.ONE;
+        });
+        commands.put("ZREMRANGEBYSCORE", (key, entry, arguments) -> {
+            long until = arguments.arg(4).tolong();
+            removeMembers(key, entry, member -> Long.parseLong(member.getValue()) <= until);
+            return LuaValue.ONE;
+        });
+        commands.put("ZRANGEBYSCORE", (key, entry, arguments) -> {
+            long after = Long.parseLong(arguments.arg(3).tojstring().substring(1));
+            Map<String, String> members = entry == null ? Map.of() : entry.fields;
+            return toTable(members.entrySet().stream()
+                    .filter(member -> Long.parseLong(member.getValue()) > after)
+                    .map(Map.Entry::getKey)
+                    .limit(arguments.arg(7).tolong())
+                    .toList());
+        });
+    }
+
+    private void removeMembers(String key, Entry set, Predicate<Map.Entry<String, String>> which) {
+        if (set != null) {
+            set.fields.entrySet().removeIf(which);
+            if (set.fields.isEmpty()) {
+                entries.remove(key);
+            }
+        }
+    }
+
+    private long timeLeft(Entry entry) {
+        if (entry == null) {
+            return -2;
+        }
+        return entry.expiresAt == Long.MAX_VALUE ? -1 : entry.expiresAt - milliseconds.getAsLong();
     }
 
     private static void requireExpiry(String option) {

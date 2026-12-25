@@ -1,25 +1,19 @@
 package io.github.prottayray.guardian.core.internal.run;
 
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
-import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
-import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
-import org.jspecify.annotations.Nullable;
 
 /** Checks one request against flows. */
 public final class RequestCheck {
 
     private final Map<String, ?> request;
     private final RunSource runs;
-    private final RunStore store;
-    private final Instant now;
     private final StageMatcher matcher;
-    private final StageLocks locks;
     private final NewRuns newRuns;
+    private final CookieCheck cookieCheck;
+    private final RunLookup lookup;
 
     /**
      * Prepares the check.
@@ -32,11 +26,12 @@ public final class RequestCheck {
     public RequestCheck(Map<String, ?> request, RunSource runs, RunStore store, Instant now) {
         this.request = request;
         this.runs = runs;
-        this.store = store;
-        this.now = now;
         this.matcher = new StageMatcher(request);
-        this.locks = new StageLocks(store);
+        StageLocks locks = new StageLocks(store);
         this.newRuns = new NewRuns(request, matcher, locks, now);
+        RunCheck runCheck = new RunCheck(request, newRuns);
+        this.lookup = new RunLookup(request, matcher, store, locks, runCheck);
+        this.cookieCheck = new CookieCheck(matcher, store, locks, runCheck, lookup, now);
     }
 
     /**
@@ -48,76 +43,12 @@ public final class RequestCheck {
             return Optional.empty();
         }
         FoundRun found = runs.find(flow.id());
-        if (found.problem() != null) {
-            return newRuns.startOr(flow, found.problem() + (found.isCookieMissing() ? crossSiteHint() : ""));
+        if (found.problem() == null) {
+            return cookieCheck.check(flow, found);
         }
-        Run run = found.run();
-        RunReference reference = run == null
-                ? Objects.requireNonNull(found.reference())
-                : new RunReference(run.id(), run.flowVersionId());
-        FlowVersion version = flow.version(reference.flowVersionId()).orElse(null);
-        if (version == null) {
-            return newRuns.start(flow)
-                    .or(() -> Optional.of(FlowResult.unavailable(
-                            flow,
-                            "version " + reference.flowVersionId() + " of its run is not loaded or cannot be used")));
-        }
-        return checkVersion(flow, version, run, reference);
-    }
-
-    private Optional<FlowResult> checkVersion(
-            Flow flow, FlowVersion version, @Nullable Run run, RunReference reference) {
-        StageMatcher.Matches matches = matcher.find(version);
-        if (matches.error() != null) {
-            return NewRuns.matcherFailed(flow, matches.error());
-        }
-        List<Stage> candidates = matches.stages().stream()
-                .filter(stage -> !stage.startsRun() || version.hasPredecessor(stage))
-                .toList();
-        // Otherwise somebody could keep an old run to use a stage that was just added.
-        String otherVersion =
-                "its run is from the older version " + version.number() + ", in which this request is no later stage";
-        if (candidates.isEmpty()) {
-            return newRuns.startOr(flow, otherVersion);
-        }
-        try {
-            Optional<FlowResult> result = run == null
-                    ? checkInRedis(flow, version, candidates, reference)
-                    : checkRun(flow, new StageCandidates(version, run, null), candidates, now);
-            return result.isEmpty() ? newRuns.missingRun(flow, otherVersion) : Optional.of(locks.lock(result.get()));
-        } catch (RunLockException exception) {
-            return exception.verdict() == Verdict.RUN_NOT_FOUND
-                    ? newRuns.startOr(flow, String.valueOf(exception.getMessage()))
-                    : Optional.of(StageLocks.cannotLock(flow, exception, candidates.get(0)));
-        }
-    }
-
-    private Optional<FlowResult> checkInRedis(
-            Flow flow, FlowVersion version, List<Stage> stages, RunReference reference) throws RunLockException {
-        RunLock lock = store.open(flow.id(), reference);
-        Optional<FlowResult> result = Optional.empty();
-        try {
-            StageCandidates candidates = new StageCandidates(version, Objects.requireNonNull(lock.run()), lock);
-            result = checkRun(flow, candidates, stages, lock.now());
-            return result;
-        } finally {
-            // Also after a defect, and when the request starts another run instead.
-            if (!lock.equals(result.map(FlowResult::lock).orElse(null))) {
-                lock.release();
-            }
-        }
-    }
-
-    private Optional<FlowResult> checkRun(Flow flow, StageCandidates candidates, List<Stage> stages, Instant time) {
-        StageCheck stageCheck = new StageCheck(request, time);
-        List<StageExecution> executions = candidates.inOrder(stages);
-        // Evaluated one after another, until one is allowed.
-        return executions.stream()
-                .map(execution -> stageCheck.check(flow, execution))
-                .filter(result -> result.verdict() == Verdict.ALLOWED)
-                .findFirst()
-                .or(() -> newRuns.firstStage(flow))
-                .or(() -> executions.stream().findFirst().map(execution -> stageCheck.check(flow, execution)));
+        return lookup.isNeeded(flow, found.isCookieMissing())
+                ? lookup.check(flow, found.isCookieMissing())
+                : newRuns.startOr(flow, found.problem() + (found.isCookieMissing() ? crossSiteHint() : ""));
     }
 
     // Browsers leave out the cookie when a payment page sends the user back with a POST.
@@ -125,7 +56,7 @@ public final class RequestCheck {
         Object origin = request.get("headers") instanceof Map<?, ?> headers ? headers.get("sec-fetch-site") : null;
         return "cross-site".equals(origin) && "POST".equals(request.get("method"))
                 ? ". Another site sent this POST, and browsers leave out the cookie then. Answer it with a redirect"
-                        + " (303) to a GET request, and make that one the stage"
+                        + " (303) to a GET request, and make that one the stage, or let the stage find its run with a lookup"
                 : "";
     }
 }

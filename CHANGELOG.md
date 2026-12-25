@@ -17,7 +17,4 @@ The first release will be 1.0.0.
 - `guardian.cookie.domain` lets services under different host names share a flow
 - `BlockedRequestHandler` replaces the response to a blocked request
 - An application starts with the last flows while guardian-server is down. They are saved in the Redis of Guardian, or in the file in `guardian.configuration.file`
-
-### Not yet available
-
-- Lookups. A version that uses them is reported in the log, and new runs use the version before it
+- Lookups: a request without a cookie, such as a webhook of a payment provider, finds its run by a value that the application stored. It never receives the cookie of the user

@@ -34,7 +34,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [20](#20-context-too-large) | The context does not fit in the cookie? | `put` fails at once. Context never moves to Redis on its own | Step 3 | Changed |
 | [21](#21-shared-keys) | Where do the cookie and index keys come from? | One configured key for each key ID. All others are derived from it | Step 3 | Changed |
 | [22](#22-types-in-lookups) | Is `12345` the same as `"12345"` in a lookup? | No | Step 5 | Accepted |
-| [23](#23-who-a-run-belongs-to) | Is a run tied to a signed-in user? | Optional. One property with Spring Security | Step 5 | Changed |
+| [23](#23-who-a-run-belongs-to) | Is a run tied to a signed-in user? | Optional. One property with Spring Security | Step 7 | Changed |
 | [24](#24-stage-ttl) | Is the stage TTL required? | Yes, except on the last stages. A run is in a cookie for 24 hours at most | Step 2 | Changed |
 | [25](#25-environments-and-audiences) | How are environments and audiences kept apart? | Separate keys and Redis data | Step 3 | Accepted |
 | [26](#26-encryption-of-the-cookie) | How is the cookie encrypted? | JWE with `dir` and `A256CBC-HS512` | Step 3 | Agreed |

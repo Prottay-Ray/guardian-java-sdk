@@ -24,6 +24,18 @@ public record Stage(
         return identifier.resolutionPolicy() == ResolutionPolicy.INITIALIZE;
     }
 
+    /** Whether the cookie can say which run a request belongs to. */
+    public boolean findsRunByCookie() {
+        return identifier.resolutionPolicy() == ResolutionPolicy.COOKIE_ONLY
+                || identifier.resolutionPolicy() == ResolutionPolicy.COOKIE_OR_IDENTIFIER;
+    }
+
+    /** Whether values in the request say which run it belongs to. */
+    public boolean findsRunByLookup(boolean isCookieMissing) {
+        return identifier.resolutionPolicy() == ResolutionPolicy.IDENTIFIER_ONLY
+                || isCookieMissing && identifier.resolutionPolicy() == ResolutionPolicy.COOKIE_OR_IDENTIFIER;
+    }
+
     /** Whether the run is there after this stage. */
     public boolean isStoredIn(StoragePolicy storage) {
         return state != null && state.storagePolicy() == storage;

@@ -23,7 +23,7 @@ public final class RunLockException extends Exception {
     Problem problem() {
         Rule rule = switch (verdict) {
             case RUN_NOT_FOUND -> Rule.RUN;
-            case BUSY -> Rule.BUSY;
+            case BUSY, LOOKUP_REFUSED -> Rule.BUSY;
             default -> Rule.UNAVAILABLE;
         };
         return new Problem(rule, String.valueOf(getMessage()));

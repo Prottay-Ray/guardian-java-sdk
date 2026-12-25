@@ -16,20 +16,27 @@ import org.jspecify.annotations.Nullable;
  * @param before the run so far, null when this stage starts one
  * @param lock the lock of the run, null when it is not in Redis before or after the stage
  * @param deviates whether the request breaks a rule that is not enforced
+ * @param isLookedUp whether a lookup found the run. Then nobody knows who sent the request, so it gets no cookie
  */
 public record StageExecution(
         FlowVersion version,
         Stage stage,
         @Nullable Run before,
         @Nullable RunLock lock,
-        boolean deviates) {
+        boolean deviates,
+        boolean isLookedUp) {
 
-    StageExecution with(RunLock newLock) {
-        return new StageExecution(version, stage, before, newLock, deviates);
+    /** A stage that starts a run. */
+    public static StageExecution first(FlowVersion version, Stage stage) {
+        return new StageExecution(version, stage, null, null, false, false);
+    }
+
+    public StageExecution with(RunLock newLock) {
+        return new StageExecution(version, stage, before, newLock, deviates, isLookedUp);
     }
 
     StageExecution deviating() {
-        return new StageExecution(version, stage, before, lock, true);
+        return new StageExecution(version, stage, before, lock, true, isLookedUp);
     }
 
     /** Whether the run still has to be locked, because this stage brings it to Redis. */
@@ -60,6 +67,11 @@ public record StageExecution(
         }
         Map<String, Object> kept = keepsContext() ? keep(context, state.contextWhitelist()) : Map.of();
         return Optional.of(before == null ? start(state, kept, now) : moveOn(before, state, kept, now));
+    }
+
+    /** By which values lookups find the run from now on. */
+    public IndexChange indexChange(@Nullable Run next) {
+        return RunIndex.change(version, before, next);
     }
 
     private Run start(Stage.StoredState state, Map<String, Object> context, Instant now) {

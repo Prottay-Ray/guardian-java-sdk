@@ -1,5 +1,6 @@
 package io.github.prottayray.guardian.core.internal.redis;
 
+import io.github.prottayray.guardian.core.internal.run.IndexChange;
 import io.github.prottayray.guardian.core.internal.run.Run;
 import io.github.prottayray.guardian.core.internal.run.RunLock;
 import io.github.prottayray.guardian.core.internal.run.RunLockException;
@@ -21,6 +22,7 @@ final class LockedRun implements RunLock {
     private final LockRenewal renewal;
     private final RunSeal seal;
     private final RunKeys keys;
+    private final IndexKeys indexKeys;
     private final String owner = Run.newId();
     private final AtomicBoolean ended = new AtomicBoolean();
 
@@ -30,11 +32,12 @@ final class LockedRun implements RunLock {
     private Instant beganAt = Instant.EPOCH;
     private long beganAtNanos;
 
-    LockedRun(PausingScripts scripts, LockRenewal renewal, RunSeal seal, RunKeys keys) {
+    LockedRun(PausingScripts scripts, LockRenewal renewal, RunSeal seal, RunKeys keys, IndexKeys indexKeys) {
         this.scripts = scripts;
         this.renewal = renewal;
         this.seal = seal;
         this.keys = keys;
+        this.indexKeys = indexKeys;
     }
 
     List<String> begin(List<String> how) throws RunLockException {
@@ -80,13 +83,20 @@ final class LockedRun implements RunLock {
     }
 
     @Override
-    public void save(@Nullable Run next, boolean cookiesCanReturn) throws RunLockException {
+    public void save(@Nullable Run next, boolean cookiesCanReturn, IndexChange index) throws RunLockException {
         List<String> arguments = new ArrayList<>(List.of(owner));
         arguments.addAll(new RunChange(cookieRun, revision, next, cookiesCanReturn)
                 .arguments(run -> seal.seal(keys.flowId(), run)));
+        List<String> removed = index.before().stream()
+                .flatMap(group -> indexKeys.all(index.flowVersionId(), group).stream())
+                .toList();
+        arguments.addAll(List.of(keys.runId(), Integer.toString(removed.size())));
+        List<String> names = new ArrayList<>(keys.all());
+        names.addAll(removed);
+        index.after().forEach(group -> names.add(indexKeys.active(index.flowVersionId(), group)));
         try {
             if (!RunScripts.OK.equals(
-                    scripts.runTwice(RunScripts.SAVE, keys.all(), arguments).get(0))) {
+                    scripts.runTwice(RunScripts.SAVE, names, arguments).get(0))) {
                 throw new RunLockException(
                         Verdict.UNAVAILABLE, "the lock of the run was lost, or Redis lost data while the handler ran");
             }

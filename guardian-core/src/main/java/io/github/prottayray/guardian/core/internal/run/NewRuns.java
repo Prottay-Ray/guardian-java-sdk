@@ -8,6 +8,7 @@ import io.github.prottayray.guardian.core.internal.expression.ExpressionExceptio
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /** Checks a request against the version for new runs. */
 record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, Instant now) {
@@ -15,6 +16,13 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, I
     /** Starts a run, or says why the request has none. Empty when nothing protects the request. */
     Optional<FlowResult> startOr(Flow flow, String problem) {
         return start(flow).or(() -> missingRun(flow, problem));
+    }
+
+    /** Starts a run when there is none to continue. Any other problem with the run is the result. */
+    Optional<FlowResult> insteadOf(Flow flow, RunLockException exception, @Nullable Stage stage) {
+        return exception.verdict() == Verdict.RUN_NOT_FOUND
+                ? startOr(flow, String.valueOf(exception.getMessage()))
+                : Optional.of(StageLocks.cannotLock(flow, exception, stage));
     }
 
     /** Starts a run when the request is the first stage. */
@@ -40,8 +48,7 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, I
         return matches.stages().stream()
                 .filter(Stage::startsRun)
                 .findFirst()
-                .map(stage -> new StageCheck(request, now)
-                        .check(flow, new StageExecution(version, stage, null, null, false)));
+                .map(stage -> new StageCheck(request, now).check(flow, StageExecution.first(version, stage)));
     }
 
     /** Empty when the request is no stage of the version for new runs. Then nothing protects it any more. */

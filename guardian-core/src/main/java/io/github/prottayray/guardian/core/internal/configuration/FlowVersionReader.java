@@ -41,7 +41,7 @@ final class FlowVersionReader {
                 stages.add(readStage(stage, stagesWithSuccessor.contains(stage.required("id", JsonType.NUMBER))));
             }
             requireStages(connectors, stages);
-            requireNoLookups(stages);
+            requireUsableLookups(stages);
             return new FlowVersion(
                     version.required("flowVersionId", JsonType.NUMBER),
                     version.required("version", JsonType.NUMBER),
@@ -72,13 +72,19 @@ final class FlowVersionReader {
         }
     }
 
-    // Lookups come with step 5 of the order of work in the README.
-    private static void requireNoLookups(List<Stage> stages) throws UnusableVersionException {
+    private static void requireUsableLookups(List<Stage> stages) throws UnusableVersionException {
         for (Stage stage : stages) {
-            if (stage.identifier().lookupParams() != null) {
-                throw new UnusableVersionException("Stage \"" + stage.name() + "\" uses a lookup, and this version of"
-                        + " the Guardian SDK does not support lookups yet. Use only stages that find their run with the"
-                        + " cookie");
+            if (!stage.findsRunByLookup(true)) {
+                continue;
+            }
+            if (stage.identifier().lookupParams() == null) {
+                throw new UnusableVersionException(
+                        "Stage \"" + stage.name() + "\" finds its run with a lookup, but has no lookup parameters");
+            }
+            if (stage.isStoredIn(StoragePolicy.CLIENT)) {
+                throw new UnusableVersionException("Stage \"" + stage.name() + "\" finds its run with a lookup and"
+                        + " stores it with CLIENT. Then whoever sends the request would get the run in a cookie. Use"
+                        + " SERVER for this stage");
             }
         }
     }

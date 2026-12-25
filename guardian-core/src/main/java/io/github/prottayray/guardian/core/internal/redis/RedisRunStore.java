@@ -1,5 +1,6 @@
 package io.github.prottayray.guardian.core.internal.redis;
 
+import io.github.prottayray.guardian.core.internal.expression.ValueGroup;
 import io.github.prottayray.guardian.core.internal.key.KeyPurpose;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
@@ -14,8 +15,12 @@ import io.github.prottayray.guardian.core.internal.seal.RunSeal;
 import io.github.prottayray.guardian.core.internal.seal.UnreadableRunException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /** The runs of one environment and audience in Redis. Everything in them is encrypted. */
 final class RedisRunStore implements RunStore {
@@ -27,6 +32,7 @@ final class RedisRunStore implements RunStore {
     private final LockRenewal renewal;
     private final RunSeal seal;
     private final String prefix;
+    private final IndexKeys indexKeys;
 
     RedisRunStore(PausingScripts scripts, LockRenewal renewal, KeyRing keyRing, KeyScope scope) {
         this.scripts = scripts;
@@ -34,6 +40,7 @@ final class RedisRunStore implements RunStore {
         this.seal = new RunSeal(keyRing, KeyPurpose.RUN, scope);
         String audience = scope.audienceId() == null ? "" : scope.audienceId();
         this.prefix = "guardian:" + scope.environmentId() + ":" + URLEncoder.encode(audience, StandardCharsets.UTF_8);
+        this.indexKeys = new IndexKeys(keyRing, scope, prefix);
     }
 
     @Override
@@ -53,6 +60,30 @@ final class RedisRunStore implements RunStore {
         begin(lock, List.of("enter", Long.toString(run.visit()), Long.toString(stayEndsAt)));
         lock.comesFromCookie(run);
         return lock;
+    }
+
+    @Override
+    public List<RunReference> find(Map<Long, Set<ValueGroup>> wanted) throws RunLockException {
+        List<String> names = new ArrayList<>();
+        List<Long> versions = new ArrayList<>();
+        wanted.forEach((version, groups) -> groups.stream()
+                .flatMap(group -> indexKeys.all(version, group).stream())
+                .forEach(name -> {
+                    names.add(name);
+                    versions.add(version);
+                }));
+        try {
+            List<String> answer = scripts.run(RunScripts.FIND, names, List.of());
+            Set<RunReference> found = new LinkedHashSet<>();
+            for (int index = 0; index < answer.size(); index += 2) {
+                // Lua counts from 1.
+                long version = versions.get(Integer.parseInt(answer.get(index)) - 1);
+                found.add(new RunReference(answer.get(index + 1), version));
+            }
+            return List.copyOf(found);
+        } catch (RedisException exception) {
+            throw new RunLockException(Verdict.UNAVAILABLE, "Redis " + exception.getMessage(), exception);
+        }
     }
 
     @Override
@@ -82,7 +113,7 @@ final class RedisRunStore implements RunStore {
     }
 
     private LockedRun newLock(long flowId, String runId) {
-        return new LockedRun(scripts, renewal, seal, new RunKeys(flowId, runId, prefix));
+        return new LockedRun(scripts, renewal, seal, new RunKeys(flowId, runId, prefix), indexKeys);
     }
 
     private List<String> begin(LockedRun lock, List<String> how) throws RunLockException {

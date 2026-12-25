@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import io.github.prottayray.guardian.core.internal.json.JsonException;
+import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.time.Clock;
 import java.time.Duration;
@@ -90,16 +91,26 @@ class ConfigurationCompilerTest {
     }
 
     @Test
-    void whenVersionHasLookup_thenItCannotBeUsedAndTheProblemSaysWhy() throws JsonException {
-        use(SampleFlow.of(1, 10).with("lookupParams", "\"{'id': [request.body.id]}\""), SampleFlow.of(2, 20));
+    void whenStageWithLookupStoresItsRunInTheCookie_thenVersionCannotBeUsedAndTheProblemSaysWhy() throws JsonException {
+        assertThat(problemOfLookup("resolutionPolicy", "IDENTIFIER_ONLY", "lookupParams", "{'id': [request.body.id]}"))
+                .startsWith("Stage \"webhook\" finds its run with a lookup and stores it with CLIENT")
+                .contains("Use SERVER");
+    }
 
+    @Test
+    void whenLookupHasNoParameters_thenVersionCannotBeUsed() throws JsonException {
+        assertThat(problemOfLookup("resolutionPolicy", "COOKIE_OR_IDENTIFIER", "storagePolicy", "SERVER"))
+                .isEqualTo("Stage \"webhook\" finds its run with a lookup, but has no lookup parameters");
+    }
+
+    private String problemOfLookup(String... settings) throws JsonException {
+        use(FlowBuilder.flow(1)
+                .stage("pay", "storagePolicy", "SERVER")
+                .stage("webhook", settings)
+                .stage("confirm")
+                .build());
         assertThat(versionForNewRuns(NOW)).isEmpty();
-        assertThat(current.flow(2).orElseThrow().versionForNewRuns(NOW)).isPresent();
-        assertThat(current.unusableVersions())
-                .singleElement()
-                .satisfies(unusable -> assertThat(unusable.problem())
-                        .startsWith("Stage \"Create booking\" uses a lookup")
-                        .contains("does not support lookups yet"));
+        return current.unusableVersions().get(0).problem();
     }
 
     @Test

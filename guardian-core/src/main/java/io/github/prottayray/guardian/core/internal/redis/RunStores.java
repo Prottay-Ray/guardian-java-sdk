@@ -2,6 +2,7 @@ package io.github.prottayray.guardian.core.internal.redis;
 
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationFormat;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationStore;
+import io.github.prottayray.guardian.core.internal.expression.ValueGroup;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.run.Run;
@@ -10,7 +11,10 @@ import io.github.prottayray.guardian.core.internal.run.RunLockException;
 import io.github.prottayray.guardian.core.internal.run.RunReference;
 import io.github.prottayray.guardian.core.internal.run.RunStore;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Creates the store for an environment and audience, which are only known when the configuration is loaded. */
 public interface RunStores extends AutoCloseable {
@@ -78,6 +82,11 @@ public interface RunStores extends AutoCloseable {
 
         @Override
         public RunLock enter(long flowId, Run run) throws RunLockException {
+            throw notConfigured();
+        }
+
+        @Override
+        public List<RunReference> find(Map<Long, Set<ValueGroup>> wanted) throws RunLockException {
             throw notConfigured();
         }
 

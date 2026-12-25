@@ -93,7 +93,8 @@ public final class GuardedRequest {
             try {
                 Rule failed = findProblem(run, status, response);
                 if (failed == null) {
-                    changes.add(storage.moveOn(run.flowId(), run.execution(), run.values(), clock));
+                    storage.moveOn(run.flowId(), run.execution(), run.values(), clock)
+                            .ifPresent(changes::add);
                 }
                 listener.handled(run.flow(), run.execution().stage(), failed);
             } catch (RunLockException exception) {

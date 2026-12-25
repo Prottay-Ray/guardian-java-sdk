@@ -114,7 +114,7 @@ public final class GuardianFilter extends OncePerRequestFilter {
 
     private static BlockedReason reasonFor(Verdict verdict) {
         return switch (verdict) {
-            case RUN_NOT_FOUND -> BlockedReason.FLOW_RUN_NOT_FOUND;
+            case RUN_NOT_FOUND, LOOKUP_REFUSED -> BlockedReason.FLOW_RUN_NOT_FOUND;
             case BUSY -> BlockedReason.FLOW_RUN_BUSY;
             case BODY_TOO_LARGE -> BlockedReason.FLOW_BODY_TOO_LARGE;
             case UNAVAILABLE -> BlockedReason.FLOW_UNAVAILABLE;

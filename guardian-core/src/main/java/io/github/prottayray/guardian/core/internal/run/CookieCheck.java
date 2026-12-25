@@ -1,0 +1,69 @@
+package io.github.prottayray.guardian.core.internal.run;
+
+import io.github.prottayray.guardian.core.internal.configuration.Flow;
+import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
+import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/** Checks a request with the run that its cookie contains or refers to. */
+record CookieCheck(
+        StageMatcher matcher, RunStore store, StageLocks locks, RunCheck runCheck, RunLookup lookup, Instant now) {
+
+    Optional<FlowResult> check(Flow flow, FoundRun found) {
+        Run run = found.run();
+        RunReference reference = run == null
+                ? Objects.requireNonNull(found.reference())
+                : new RunReference(run.id(), run.flowVersionId());
+        FlowVersion version = flow.version(reference.flowVersionId()).orElse(null);
+        StageMatcher.Matches matches =
+                version == null ? new StageMatcher.Matches(List.of(), null) : matcher.find(version);
+        if (matches.error() != null) {
+            return NewRuns.matcherFailed(flow, matches.error());
+        }
+        List<Stage> candidates = matches.stages().stream()
+                .filter(stage -> stage.findsRunByCookie() || stage.startsRun() && version.hasPredecessor(stage))
+                .toList();
+        if (version != null && !candidates.isEmpty()) {
+            return checkCandidates(flow, version, candidates, found);
+        }
+        if (lookup.isNeeded(flow, false)) {
+            return lookup.check(flow, false);
+        }
+        return version == null
+                ? runCheck.newRuns()
+                        .start(flow)
+                        .or(() -> Optional.of(FlowResult.unavailable(
+                                flow,
+                                "version " + reference.flowVersionId()
+                                        + " of its run is not loaded or cannot be used")))
+                : runCheck.newRuns().startOr(flow, otherVersion(version));
+    }
+
+    private Optional<FlowResult> checkCandidates(
+            Flow flow, FlowVersion version, List<Stage> candidates, FoundRun found) {
+        Run run = found.run();
+        try {
+            Optional<FlowResult> result;
+            if (run == null) {
+                RunLock lock = store.open(flow.id(), Objects.requireNonNull(found.reference()));
+                StageCandidates locked = new StageCandidates(version, Objects.requireNonNull(lock.run()), lock, false);
+                result = runCheck.checkLocked(flow, locked, candidates, lock);
+            } else {
+                result = runCheck.check(flow, new StageCandidates(version, run, null, false), candidates, now);
+            }
+            return result.isEmpty()
+                    ? runCheck.newRuns().missingRun(flow, otherVersion(version))
+                    : Optional.of(locks.lock(result.get()));
+        } catch (RunLockException exception) {
+            return runCheck.newRuns().insteadOf(flow, exception, candidates.get(0));
+        }
+    }
+
+    // Otherwise somebody could keep an old run to use a stage that was just added.
+    private static String otherVersion(FlowVersion version) {
+        return "its run is from the older version " + version.number() + ", in which this request is no later stage";
+    }
+}

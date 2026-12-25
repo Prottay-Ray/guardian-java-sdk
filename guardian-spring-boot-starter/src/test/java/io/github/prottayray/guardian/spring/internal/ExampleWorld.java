@@ -142,16 +142,14 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
                 .findFirst()
                 .orElseThrow();
         if ("CLIENT".equals(stage.state().storagePolicy().name())) {
-            Run run = new StageExecution(version(), stage, null, null, false)
-                    .succeed(context, now)
-                    .orElseThrow();
+            Run run =
+                    StageExecution.first(version(), stage).succeed(context, now).orElseThrow();
             return cookies().set(flowId, run, now);
         }
         RunLock lock = stores.forScope(scope()).start(flowId);
-        Run run = new StageExecution(version(), stage, null, lock, false)
-                .succeed(context, now)
-                .orElseThrow();
-        lock.save(run, true);
+        StageExecution execution = StageExecution.first(version(), stage).with(lock);
+        Run run = execution.succeed(context, now).orElseThrow();
+        lock.save(run, true, execution.indexChange(run));
         return cookies().refer(flowId, new RunReference(run.id(), run.flowVersionId()), now, run.endsAt());
     }
 

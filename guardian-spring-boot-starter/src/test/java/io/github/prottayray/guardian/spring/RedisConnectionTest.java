@@ -25,8 +25,13 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 class RedisConnectionTest {
 
     private static final List<SampleFlow> FLOWS = List.of(flow(1).stage("bookings")
-            .stage("payments", "storagePolicy", "SERVER")
-            .stage("echo")
+            .stage("payments", "storagePolicy", "SERVER", "indexParams", "{'booking': [context.bookingId]}")
+            .stage(
+                    "echo",
+                    "resolutionPolicy",
+                    "IDENTIFIER_ONLY",
+                    "lookupParams",
+                    "{'booking': [int(request.query.id)]}")
             .build());
     /** The README has the same list. */
     private static final String[] RIGHTS = {
@@ -44,6 +49,10 @@ class RedisConnectionTest {
         "+pttl",
         "+pexpire",
         "+pexpireat",
+        "+zadd",
+        "+zrem",
+        "+zremrangebyscore",
+        "+zrangebyscore",
         "+time",
         "+ping",
         "+client|setinfo"
@@ -140,7 +149,7 @@ class RedisConnectionTest {
         all[properties.length] = "guardian.redis.timeout=2s";
         try (TestApplication application = TestApplication.start(FLOWS, all)) {
             Browser user = application.newBrowser();
-            for (String path : List.of("/bookings", "/payments", "/echo")) {
+            for (String path : List.of("/bookings", "/payments", "/echo?id=42")) {
                 assertThat(user.post(path).statusCode()).as(path).isEqualTo(200);
             }
         }

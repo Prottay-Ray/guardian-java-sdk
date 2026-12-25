@@ -121,8 +121,8 @@ public final class FlowBuilder {
         return """
                 {"id": %d, "stageKey": "%d", "serviceId": 7, "serviceName": "%s", "name": "%s", "type": "API",
                  "storagePolicy": %s, "ttlMs": %s, "contextWhitelist": %s,
-                 "identifier": {"requestMatcher": %s, "resolutionPolicy": "%s", "lookupParams": null,
-                                "indexParams": null},
+                 "identifier": {"requestMatcher": %s, "resolutionPolicy": "%s", "lookupParams": %s,
+                                "indexParams": %s},
                  "validator": {"delayMinMs": %s, "delayMaxMs": %s, "repeatMin": %s, "repeatMax": %s,
                                "requestValidator": %s, "responseValidator": %s}}
                 """.formatted(
@@ -135,6 +135,8 @@ public final class FlowBuilder {
                         stage.getOrDefault("contextWhitelist", "null"),
                         quote(stage.get("requestMatcher")),
                         stage.get("resolutionPolicy"),
+                        quote(stage.get("lookupParams")),
+                        quote(stage.get("indexParams")),
                         stage.getOrDefault("delayMinMs", "0"),
                         stage.getOrDefault("delayMaxMs", "null"),
                         stage.getOrDefault("repeatMin", "1"),

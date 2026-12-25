@@ -20,8 +20,9 @@ public interface RunLock {
      * @param next the run after the stage, null when it has ended. Redis keeps it, or forgets it when it moves to the
      *     cookie
      * @param cookiesCanReturn whether the flow can move a run from the cookie to Redis, so that old cookies matter
+     * @param index by which values lookups find the run
      */
-    void save(@Nullable Run next, boolean cookiesCanReturn) throws RunLockException;
+    void save(@Nullable Run next, boolean cookiesCanReturn, IndexChange index) throws RunLockException;
 
     /** Ends the lock and leaves the run as it was. Has no effect after saving. Never waits and never fails. */
     void release();

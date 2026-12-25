@@ -6,6 +6,8 @@ public enum KeyPurpose {
     COOKIE("cookie", 64),
     /** Encrypts runs in Redis. Another key than for cookies, so that nobody can use one as the other. */
     RUN("run", 64),
+    /** Hides the values by which lookups find a run. */
+    INDEX("index", 32),
     /** Signs the saved configuration. */
     CONFIGURATION("configuration", 32),
     /** Shows whether two services have the same key. */

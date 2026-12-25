@@ -1,9 +1,9 @@
 package io.github.prottayray.guardian.core.internal.redis;
 
 /**
- * What Guardian does in Redis. Decisions 14, 15 and 27 explain the rules.
+ * What Guardian does in Redis. Decisions 14, 15, 27 and 30 explain the rules.
  *
- * <p>All scripts get the same three keys:
+ * <p>All scripts except {@link #FIND} begin with the same three keys:
  *
  * <ol>
  *   <li>The lock: the owner while a request has it, and for a moment after saving a plus sign and the last owner.
@@ -69,7 +69,9 @@ final class RunScripts {
     /**
      * Arguments, each of them empty when it does not apply: owner, revision that the run has to have, visit number that
      * the marker has to have, new revision, new content, its expiry, visit number for the marker, time until which the
-     * marker is needed. Without new content, the run is deleted.
+     * marker is needed, ID of the run, number of index entries to remove. Without new content, the run is deleted.
+     *
+     * <p>More keys follow the first three: the index entries that no longer apply, and then those that apply now.
      *
      * <p>It always begins with a delete. After that, Redis accepts the other writes even when it is full, so what the
      * handler did is not lost.
@@ -83,18 +85,48 @@ final class RunScripts {
               return {'OUTDATED'}
             end
             redis.call('DEL', KEYS[2])
+            local time = redis.call('TIME')
+            local now = time[1] * 1000 + math.floor(time[2] / 1000)
             if ARGV[5] ~= '' then
               redis.call('HSET', KEYS[2], 'revision', ARGV[4], 'run', ARGV[5])
               redis.call('PEXPIREAT', KEYS[2], ARGV[6])
             end
+            local added = 4 + tonumber(ARGV[10])
+            for i = 4, #KEYS do
+              if i < added then
+                redis.call('ZREM', KEYS[i], ARGV[9])
+              else
+                redis.call('ZREMRANGEBYSCORE', KEYS[i], '-inf', string.format('%.0f', now))
+                redis.call('ZADD', KEYS[i], ARGV[6], ARGV[9])
+                if redis.call('PTTL', KEYS[i]) < tonumber(ARGV[6]) - now then
+                  redis.call('PEXPIREAT', KEYS[i], ARGV[6])
+                end
+              end
+            end
             if ARGV[7] ~= '' then
-              local time = redis.call('TIME')
-              local now = time[1] * 1000 + math.floor(time[2] / 1000)
               local needed = math.max(tonumber(ARGV[8]) - now, redis.call('PTTL', KEYS[3]), 1)
               redis.call('SET', KEYS[3], ARGV[7], 'PX', string.format('%.0f', needed))
             end
             redis.call('SET', KEYS[1], '+' .. ARGV[1], 'PX', 5000)
             return {'OK'}
+            """);
+
+    /**
+     * The keys are index entries. Answers for each run with the number of the key and the ID of the run. Two runs of a
+     * key are enough to know that there is not exactly one.
+     */
+    static final Script FIND = Script.of("""
+            local time = redis.call('TIME')
+            local now = string.format('%.0f', time[1] * 1000 + math.floor(time[2] / 1000))
+            local found = {}
+            for i = 1, #KEYS do
+              local runs = redis.call('ZRANGEBYSCORE', KEYS[i], '(' .. now, '+inf', 'LIMIT', 0, 2)
+              for j = 1, #runs do
+                found[#found + 1] = tostring(i)
+                found[#found + 1] = runs[j]
+              end
+            end
+            return found
             """);
 
     private RunScripts() {}

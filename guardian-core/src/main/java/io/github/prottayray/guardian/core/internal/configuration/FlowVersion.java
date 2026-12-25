@@ -21,11 +21,12 @@ public record FlowVersion(
                 && stages.stream().anyMatch(stage -> stage.isStoredIn(StoragePolicy.SERVER));
     }
 
-    /** The stages of this service whose run is in Redis before or after them. */
+    /** The stages of this service whose run is in Redis before or after them, or that look for it there. */
     List<Stage> stagesWithRedis() {
         return stages.stream()
                 .filter(Stage::ownedByThisService)
                 .filter(stage -> stage.isStoredIn(StoragePolicy.SERVER)
+                        || stage.findsRunByLookup(true)
                         || stages.stream()
                                 .anyMatch(before -> before.isStoredIn(StoragePolicy.SERVER) && connects(before, stage)))
                 .toList();

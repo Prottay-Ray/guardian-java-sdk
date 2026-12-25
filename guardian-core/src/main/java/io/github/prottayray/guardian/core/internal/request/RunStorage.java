@@ -11,23 +11,29 @@ import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /** The two places for runs, in one environment and audience. */
 record RunStorage(RunCookies cookies, RunStore store, ContextSize contextSize) {
 
     /**
-     * Moves a run on, and returns what to do with its cookie. Redis comes first, because the cookie must never be ahead
+     * Moves a run on, and returns what to do with its cookie, if anything. Redis comes first, because the cookie must never be ahead
      * of it.
      */
-    CookieChange moveOn(long flowId, StageExecution execution, Map<String, Object> context, Clock clock)
+    Optional<CookieChange> moveOn(long flowId, StageExecution execution, Map<String, Object> context, Clock clock)
             throws RunLockException {
         Instant now = clock.instant();
         RunLock lock = execution.lock();
         @Nullable Run next = execution.succeed(context, lock == null ? now : lock.now()).orElse(null);
         if (lock != null) {
-            lock.save(next, execution.version().usesBothStorages());
+            lock.save(next, execution.version().usesBothStorages(), execution.indexChange(next));
         }
+        // The browser of the user has its cookie already, and nobody else must get one.
+        return execution.isLookedUp() ? Optional.empty() : Optional.of(changeCookie(flowId, execution, next, now));
+    }
+
+    private CookieChange changeCookie(long flowId, StageExecution execution, @Nullable Run next, Instant now) {
         if (next == null) {
             return cookies.remove(flowId);
         }
