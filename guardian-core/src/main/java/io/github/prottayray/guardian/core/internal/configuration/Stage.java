@@ -25,7 +25,7 @@ public record Stage(
      * @param contextWhitelist names of the values to keep, null for all
      */
     public record StoredState(
-            ContextStoragePolicy storagePolicy,
+            StoragePolicy storagePolicy,
             Duration timeToLive,
             @Nullable Set<String> contextWhitelist) {}
 }

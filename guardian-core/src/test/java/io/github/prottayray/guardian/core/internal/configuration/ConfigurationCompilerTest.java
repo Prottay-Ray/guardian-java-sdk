@@ -39,8 +39,7 @@ class ConfigurationCompilerTest {
         assertThat(version.connectors()).containsExactly(new Connector(1, 2));
         Stage booking = version.stages().get(0);
         assertThat(booking.state())
-                .isEqualTo(
-                        new Stage.StoredState(ContextStoragePolicy.SERVER, Duration.ofMinutes(5), Set.of("bookingId")));
+                .isEqualTo(new Stage.StoredState(StoragePolicy.SERVER, Duration.ofMinutes(5), Set.of("bookingId")));
         assertThat(booking.identifier().resolutionPolicy()).isEqualTo(ResolutionPolicy.INITIALIZE);
         Stage payment = version.stages().get(1);
         assertThat(payment.validator().delayMax()).isEqualTo(Duration.ofMinutes(1));

@@ -79,7 +79,7 @@ final class FlowVersionReader {
 
     private static Stage.StoredState readState(JsonObject stage) throws JsonException {
         return new Stage.StoredState(
-                stage.required("contextStoragePolicy", JsonType.constantOf(ContextStoragePolicy.class)),
+                stage.required("storagePolicy", JsonType.constantOf(StoragePolicy.class)),
                 Duration.ofMillis(stage.required("ttlMs", JsonType.NUMBER)),
                 stage.optional("contextWhitelist", JsonType.listOf(JsonType.TEXT))
                         .map(Set::copyOf)

@@ -197,7 +197,8 @@ class ConfigurationClientTest {
 
     private static String firstPage(String snapshotId, String nextCursor) {
         return """
-                {"contractVersion": "1", "snapshotId": "%s", "environment": {}, "items": [], "nextCursor": "%s"}
+                {"contractVersion": "1", "snapshotId": "%s", "deliveredAt": "2026-12-25T12:00:00Z", "environment": {},
+                 "items": [], "nextCursor": "%s"}
                 """.formatted(snapshotId, nextCursor);
     }
 

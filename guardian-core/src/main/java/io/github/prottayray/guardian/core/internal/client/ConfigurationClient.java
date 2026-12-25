@@ -125,9 +125,7 @@ public final class ConfigurationClient {
                     page.optional("audienceId", JsonType.TEXT).orElse(null),
                     page.required("items", JsonType.listOf(JsonType.OBJECT)),
                     page.optional("nextCursor", JsonType.TEXT).orElse(null),
-                    page.optional("deliveredAt", JsonType.TIME)
-                            .map(deliveredAt -> Duration.between(deliveredAt, receivedAt))
-                            .orElse(Duration.ZERO));
+                    Duration.between(page.required("deliveredAt", JsonType.TIME), receivedAt));
         }
     }
 }

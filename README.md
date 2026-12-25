@@ -111,18 +111,19 @@ An application sets its audience with `guardian.audience-id`. It is optional, an
 ```text
 contractVersion   "1"
 snapshotId        also the ETag
+deliveredAt       time of the server. Not part of the snapshotId
 environment       id, name, type DEVELOPMENT | STAGING | PRODUCTION
 audienceId        null when the request had none
 nextCursor        null on the last page
 items[]
   flowVersionId, version
-  flow            id, name, enabled, enforcementMode, publishedVersionId
+  flow            id, name, enabled, enforcementMode, publishedVersionId,
+                  effectiveAt, previousVersionId
                   enforcementMode is DISABLED | MONITOR | ENFORCE
   contextPropagationEnabled
   stages[]        all stages, also those of other services
     id, stageKey, serviceId, serviceName, name, type
-    contextStoragePolicy CLIENT | SERVER, null on the last stages.
-                         For the whole run. Will be renamed to storagePolicy
+    storagePolicy        CLIENT | SERVER, for the whole run. Null on the last stages
     ttlMs                null on the last stages
     contextWhitelist     null keeps everything, [] keeps nothing
     identifier    requestMatcher, resolutionPolicy, lookupParams, indexParams
@@ -134,6 +135,7 @@ items[]
 - `limit` is 20 by default and 100 at most.
 - Send the ETag as `If-None-Match` on the first page. 304 means that nothing changed.
 - 409 `SNAPSHOT_CHANGED` means that something was published during the load. Start again without a cursor.
+- New runs use `flow.publishedVersionId` from `flow.effectiveAt` on, and `flow.previousVersionId` until then. The latter is null when there was none, and can name a version that is not in the list.
 - `flow.publishedVersionId` can name a version that is not in the list, when the newest version no longer uses this service.
 - `flow` is the current setting for the caller, so it is the same in every version of a flow. A new mode applies at once, also to runs in progress.
 - A flow that is switched off is still delivered, with `flow.enabled` set to `false`. A flow without a setting for the caller is not delivered.
@@ -144,7 +146,7 @@ items[]
 
 An administrator creates a credential for a service and an environment in the console, and receives a credential ID and a secret. The secret is shown once. It is Base64URL without padding, and 32 bytes long after decoding.
 
-- 401 `SDK_AUTHENTICATION_FAILED` covers every reason, from a wrong signature to an inactive service or environment. The reason is only in the server's log.
+- 401 `SDK_AUTHENTICATION_FAILED` covers every reason, from a wrong signature to an inactive service or an address outside its allowed networks. The reason is only in the server's log.
 - `X-Audience-ID` is optional and part of the signature. Without it, the last line of the signed text is empty.
 - The clock may differ by up to 5 minutes. Every request needs a new nonce.
 - During a rotation, the old and the new secret both work for a grace period.

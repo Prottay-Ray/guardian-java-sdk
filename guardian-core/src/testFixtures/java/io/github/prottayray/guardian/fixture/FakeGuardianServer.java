@@ -9,6 +9,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -146,10 +147,11 @@ public final class FakeGuardianServer implements AutoCloseable {
         return """
                 {"contractVersion": "%s", "snapshotId": "%s",
                  "environment": {"id": 1, "name": "Development", "type": "DEVELOPMENT"},
-                 "audienceId": %s, "items": [%s], "nextCursor": %s}
+                 "deliveredAt": "%s", "audienceId": %s, "items": [%s], "nextCursor": %s}
                 """.formatted(
                         contractVersion,
                         snapshotId,
+                        Instant.now(),
                         audienceId.isEmpty() ? "null" : '"' + audienceId + '"',
                         String.join(",", delivered.subList(start, end)),
                         end < delivered.size() ? '"' + snapshotId + ":" + end + '"' : "null");

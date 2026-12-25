@@ -29,9 +29,7 @@ record FlowSetting(
                 flow.required("enabled", JsonType.FLAG),
                 flow.required("enforcementMode", JsonType.constantOf(EnforcementMode.class)),
                 flow.required("publishedVersionId", JsonType.NUMBER),
-                flow.optional("effectiveAt", JsonType.TIME)
-                        .map(time -> time.plus(clockDifference))
-                        .orElse(Instant.MIN),
+                flow.required("effectiveAt", JsonType.TIME).plus(clockDifference),
                 flow.optional("previousVersionId", JsonType.NUMBER).orElse(null));
     }
 }
