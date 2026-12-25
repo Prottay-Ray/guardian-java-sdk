@@ -1,0 +1,96 @@
+package io.github.prottayray.guardian.core.internal.request;
+
+import io.github.prottayray.guardian.core.internal.configuration.Flow;
+import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import io.github.prottayray.guardian.core.internal.cookie.RunCookies;
+import io.github.prottayray.guardian.core.internal.run.StageExecution;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** The context of one run while the handler works with it. */
+public final class RunContext {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RunContext.class);
+
+    private final Flow flow;
+    private final StageExecution execution;
+    private final boolean enforced;
+    private final RunCookies cookies;
+    private Map<String, Object> values;
+
+    RunContext(Flow flow, StageExecution execution, boolean enforced, RunCookies cookies) {
+        this.flow = flow;
+        this.execution = execution;
+        this.enforced = enforced;
+        this.cookies = cookies;
+        this.values = execution.context();
+    }
+
+    public long flowId() {
+        return flow.id();
+    }
+
+    public String flowName() {
+        return flow.name();
+    }
+
+    /** When it does not enforce its flow, it never throws an exception. */
+    public <T> Optional<T> get(String key, Class<T> type) {
+        Object value = values.get(key);
+        try {
+            return value == null ? Optional.empty() : Optional.of(ContextValues.toType(key, value, type));
+        } catch (IllegalArgumentException exception) {
+            if (enforced) {
+                throw exception;
+            }
+            LOG.error("{} of a flow that is not enforced: {}", name(), exception.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    StageExecution execution() {
+        return execution;
+    }
+
+    boolean isEnforced() {
+        return enforced;
+    }
+
+    Map<String, Object> values() {
+        return values;
+    }
+
+    /**
+     * Returns the values together with a new one, without changing anything yet.
+     *
+     * @throws IllegalArgumentException when the new value is not allowed or does not fit
+     */
+    Map<String, Object> with(String key, Object value) {
+        if (!execution.version().contextPropagationEnabled()) {
+            return values;
+        }
+        Map<String, Object> changed = new LinkedHashMap<>(values);
+        changed.put(key, ContextValues.toStored(key, value));
+        if (execution.keepsContext()) {
+            execution
+                    .succeed(changed, Instant.now())
+                    .ifPresent(next -> ContextSize.requireFits(cookies, flow.id(), next, name()));
+        }
+        return changed;
+    }
+
+    void replace(Map<String, Object> newValues) {
+        values = newValues;
+    }
+
+    /** The stage and the flow, for messages. */
+    String name() {
+        Stage stage = execution.stage();
+        return "stage \"" + stage.name() + "\" (" + stage.id() + ") of flow \"" + flow.name() + "\" (" + flow.id()
+                + ")";
+    }
+}
