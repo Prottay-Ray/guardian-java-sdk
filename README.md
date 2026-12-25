@@ -194,6 +194,20 @@ Add `+select` for another database than 0. Lettuce also tells Redis its name and
 | Redis restarts without its data | The users have to start their flows again |
 | Guardian itself has a defect | An enforced flow answers 503. All others let the request pass. The log has an error |
 
+### What it costs
+
+The time that Guardian adds to a request, with 50 flows of 15 stages in one service and 20 versions of each flow:
+
+| Request | Median | 99% are faster than |
+|---|---|---|
+| Belongs to no flow | 0.07 ms | 0.11 ms |
+| A stage with `CLIENT` storage | 0.12 ms | 0.23 ms |
+| A stage with `SERVER` storage, Redis on the same computer | 0.62 ms | 1.5 ms |
+
+Measured with `./gradlew measureRequests` on an Apple M1 Pro with Java 17, while other programs were running.
+
+**Let every request matcher begin with the method and the path,** such as `request.method == 'POST' && request.path.startsWith('/bookings/')`. Guardian then rules out most of them without running the expression. It understands `==`, `startsWith` and `endsWith` with a fixed text, joined with `&&` and `||`. Any other matcher, for example with `matches`, costs about 0.002 ms for every request of the application.
+
 ### What to know about your application
 
 - **A run ends at the latest 30 days after it started,** whatever its stages say. The same is true for the values in its context. What you need for longer belongs in the database of your application.

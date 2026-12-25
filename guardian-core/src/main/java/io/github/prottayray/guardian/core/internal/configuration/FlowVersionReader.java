@@ -1,7 +1,6 @@
 package io.github.prottayray.guardian.core.internal.configuration;
 
 import io.github.prottayray.guardian.core.internal.expression.Expression;
-import io.github.prottayray.guardian.core.internal.expression.ExpressionCompiler;
 import io.github.prottayray.guardian.core.internal.expression.ExpressionException;
 import io.github.prottayray.guardian.core.internal.expression.ExpressionKind;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
@@ -18,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 /** Turns a delivered flow version into one that can be enforced. */
 final class FlowVersionReader {
 
-    private final ExpressionCompiler expressionCompiler = new ExpressionCompiler();
+    private final SharedExpressions expressions;
 
     private final String serviceName;
 
@@ -27,7 +26,8 @@ final class FlowVersionReader {
      *
      * @param serviceName the service that this application is
      */
-    FlowVersionReader(String serviceName) {
+    FlowVersionReader(String serviceName, SharedExpressions expressions) {
+        this.expressions = expressions;
         this.serviceName = serviceName;
     }
 
@@ -111,7 +111,7 @@ final class FlowVersionReader {
 
     private StageIdentifier readIdentifier(JsonObject identifier) throws JsonException, ExpressionException {
         return new StageIdentifier(
-                expressionCompiler.compile(
+                expressions.compile(
                         ExpressionKind.REQUEST_MATCHER, identifier.required("requestMatcher", JsonType.TEXT)),
                 identifier.required("resolutionPolicy", JsonType.constantOf(ResolutionPolicy.class)),
                 compileOptional(ExpressionKind.LOOKUP_PARAMS, identifier.optional("lookupParams", JsonType.TEXT)),
@@ -135,6 +135,6 @@ final class FlowVersionReader {
 
     private @Nullable Expression compileOptional(ExpressionKind kind, Optional<String> source)
             throws ExpressionException {
-        return source.isEmpty() ? null : expressionCompiler.compile(kind, source.get());
+        return source.isEmpty() ? null : expressions.compile(kind, source.get());
     }
 }

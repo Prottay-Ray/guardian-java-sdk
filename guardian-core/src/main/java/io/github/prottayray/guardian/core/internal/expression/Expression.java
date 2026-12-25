@@ -11,11 +11,21 @@ public final class Expression {
     private final String source;
     private final CelRuntime.Program program;
     private final WorkLimit workLimit;
+    private final QuickCheck quickCheck;
 
-    Expression(String source, CelRuntime.Program program, WorkLimit workLimit) {
+    Expression(String source, CelRuntime.Program program, WorkLimit workLimit, QuickCheck quickCheck) {
         this.source = source;
         this.program = program;
         this.workLimit = workLimit;
+        this.quickCheck = quickCheck;
+    }
+
+    /**
+     * Whether the method or the path alone already make this condition false. Takes a small part of the time of
+     * {@link #evaluate}, which would return false too.
+     */
+    public boolean isRuledOut(Map<?, ?> request) {
+        return quickCheck.isFalse(request);
     }
 
     /**

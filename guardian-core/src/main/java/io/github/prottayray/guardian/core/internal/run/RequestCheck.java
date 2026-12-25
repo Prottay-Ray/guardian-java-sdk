@@ -34,7 +34,7 @@ public final class RequestCheck {
         this.runs = runs;
         this.store = store;
         this.now = now;
-        this.matcher = new StageMatcher(Map.of("request", request));
+        this.matcher = new StageMatcher(request);
         this.locks = new StageLocks(store);
         this.newRuns = new NewRuns(request, matcher, locks, now);
     }
@@ -44,10 +44,7 @@ public final class RequestCheck {
      * whoever receives it has to save or release it.
      */
     public Optional<FlowResult> check(Flow flow) {
-        boolean belongsToFlow = flow.enabled()
-                && flow.versions().values().stream()
-                        .anyMatch(version -> !matcher.find(version).isEmpty());
-        if (!belongsToFlow) {
+        if (!flow.enabled() || !matcher.belongsTo(flow)) {
             return Optional.empty();
         }
         FoundRun found = runs.find(flow.id());

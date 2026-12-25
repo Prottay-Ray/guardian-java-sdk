@@ -24,13 +24,14 @@ final class ConfigurationCompiler {
 
     private static final String FLOW = "flow";
 
+    private final SharedExpressions expressions = new SharedExpressions();
     private final FlowVersionReader versionReader;
     private final Clock clock;
     // A published version never changes, so a refresh only compiles the new ones.
     private Map<JsonObject, CompiledVersion> knownVersions = Map.of();
 
     ConfigurationCompiler(String serviceName, Clock clock) {
-        this.versionReader = new FlowVersionReader(serviceName);
+        this.versionReader = new FlowVersionReader(serviceName, expressions);
         this.clock = clock;
     }
 
@@ -72,6 +73,7 @@ final class ConfigurationCompiler {
             flowOf(setting, flows).add(version);
         }
         knownVersions = compiledVersions;
+        expressions.removeUnused();
         return flows;
     }
 

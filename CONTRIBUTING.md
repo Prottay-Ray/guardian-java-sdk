@@ -100,6 +100,10 @@ A lasting problem is logged once, not at every refresh. Log IDs and names only. 
 - `OldCookieSearchTest` searches for an order of requests in which a stage counts twice. After a change to the rules for runs or to a script, let it search for longer: `./gradlew :guardian-core:test --tests '*OldCookieSearchTest' -PsearchFlows=20000 -PsearchSeed=1`. It takes about 6 minutes.
 - `hmac-vectors.json` is a copy of the file in guardian-server. Both sides test against it.
 
+## Measurements
+
+`./gradlew measureRequests` measures how long Guardian takes for a request. Run it before and after a change to the filter, matchers, cookies or Redis, on a computer that is not busy, and update the table in the README. It is not part of the build, because the result depends on the computer.
+
 ## Changes
 
 - Commits do one thing each. The message says what changed for the reader and why, in plain English.

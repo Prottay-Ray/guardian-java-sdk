@@ -1,5 +1,7 @@
 package io.github.prottayray.guardian.core.internal.configuration;
 
+import io.github.prottayray.guardian.core.internal.expression.Expression;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +40,18 @@ final class DeliveredFlow {
                 setting.enabled(),
                 setting.enforcementMode(),
                 Map.copyOf(usable),
-                new VersionsForNewRuns(previous, setting.effectiveAt(), published(usable, previous, lastUsed)));
+                new VersionsForNewRuns(previous, setting.effectiveAt(), published(usable, previous, lastUsed)),
+                matchers(usable.values()));
+    }
+
+    // Expressions with the same text are the same object.
+    private static List<Expression> matchers(Collection<FlowVersion> versions) {
+        return versions.stream()
+                .flatMap(version -> version.stages().stream())
+                .filter(Stage::ownedByThisService)
+                .map(stage -> stage.identifier().requestMatcher())
+                .distinct()
+                .toList();
     }
 
     private @Nullable FlowVersion published(

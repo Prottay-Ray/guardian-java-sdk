@@ -1,11 +1,12 @@
 package io.github.prottayray.guardian.core.internal.run;
 
+import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.expression.Expression;
 import io.github.prottayray.guardian.core.internal.expression.ExpressionException;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -13,11 +14,18 @@ import org.jspecify.annotations.Nullable;
 /** Finds the stages of this service that a request can be. Versions often share matchers, so each runs only once. */
 final class StageMatcher {
 
-    private final Map<String, ?> variables;
-    private final Map<String, Result> results = new HashMap<>();
+    private static final Result NO_MATCH = new Result(false, null);
 
-    StageMatcher(Map<String, ?> variables) {
-        this.variables = variables;
+    private final Map<String, ?> request;
+    private final Map<Expression, Result> results = new IdentityHashMap<>();
+
+    StageMatcher(Map<String, ?> request) {
+        this.request = request;
+    }
+
+    /** Whether a request can be a stage in any version of a flow. False for almost every request, so it is fast. */
+    boolean belongsTo(Flow flow) {
+        return flow.matchers().stream().map(this::match).anyMatch(result -> result.matches() || result.error() != null);
     }
 
     Matches find(FlowVersion version) {
@@ -36,13 +44,15 @@ final class StageMatcher {
     }
 
     private Result match(Expression matcher) {
-        return results.computeIfAbsent(matcher.toString(), source -> {
-            try {
-                return new Result(Boolean.TRUE.equals(matcher.evaluate(variables)), null);
-            } catch (ExpressionException exception) {
-                return new Result(false, exception);
-            }
-        });
+        return matcher.isRuledOut(request) ? NO_MATCH : results.computeIfAbsent(matcher, this::evaluate);
+    }
+
+    private Result evaluate(Expression matcher) {
+        try {
+            return new Result(Boolean.TRUE.equals(matcher.evaluate(Map.of("request", request))), null);
+        } catch (ExpressionException exception) {
+            return new Result(false, exception);
+        }
     }
 
     private record Result(boolean matches, @Nullable ExpressionException error) {}
@@ -52,10 +62,5 @@ final class StageMatcher {
      *
      * @param error the first matcher that failed, or null
      */
-    record Matches(List<Stage> stages, @Nullable ExpressionException error) {
-
-        boolean isEmpty() {
-            return stages.isEmpty() && error == null;
-        }
-    }
+    record Matches(List<Stage> stages, @Nullable ExpressionException error) {}
 }

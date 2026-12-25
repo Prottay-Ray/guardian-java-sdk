@@ -1,5 +1,6 @@
 package io.github.prottayray.guardian.core.internal.configuration;
 
+import io.github.prottayray.guardian.core.internal.expression.Expression;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,7 @@ import java.util.Optional;
  * A flow with its current setting and every version that a run can have.
  *
  * @param versions all versions that can be used, by their ID
+ * @param matchers the request matchers of this service in all of these versions, each of them once
  */
 public record Flow(
         long id,
@@ -16,7 +18,8 @@ public record Flow(
         boolean enabled,
         EnforcementMode enforcementMode,
         Map<Long, FlowVersion> versions,
-        VersionsForNewRuns versionsForNewRuns) {
+        VersionsForNewRuns versionsForNewRuns,
+        List<Expression> matchers) {
 
     /** The version of a run that is in progress. Empty when it is not loaded yet or cannot be used. */
     public Optional<FlowVersion> version(long versionId) {

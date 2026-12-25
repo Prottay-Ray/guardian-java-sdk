@@ -630,6 +630,13 @@ Guardian must never be the reason why an application is down. The table in secti
 
 So the caller, who chooses the body, could keep a CPU busy when a flow has such an expression. Regular expressions themselves are safe: their time grows only with the length of the text.
 
+**Matchers run for every request of the application,** also for those that belong to no flow. With 750 of them this took 1.5 ms. Two things made it 0.07 ms:
+
+- Each different matcher runs once for a request, however many versions have it.
+- Before CEL, a simple test looks at the method and the path. In CEL, `false && x` is false whatever `x` is. So when a comparison of the method or the path fails, the whole matcher is false. The test only knows comparisons with a fixed text, and leaves everything else to CEL.
+
+**Rejected:** an index of all paths, which would find the right matcher without looking at the others. It would save a part of the 0.07 ms and make the code harder to understand.
+
 **An expression has a limit for its work, not for its time.** The same request always gets the same answer, on a slow computer too.
 
 | What is counted | Work |

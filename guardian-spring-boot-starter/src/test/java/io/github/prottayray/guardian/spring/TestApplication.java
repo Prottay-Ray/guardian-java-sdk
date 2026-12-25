@@ -73,6 +73,11 @@ public final class TestApplication implements AutoCloseable {
         return new Browser("http://localhost:" + context.getEnvironment().getProperty("local.server.port"));
     }
 
+    /** A bean of the application. */
+    public <T> T bean(String name, Class<T> type) {
+        return context.getBean(name, type);
+    }
+
     @Override
     public void close() {
         context.close();
