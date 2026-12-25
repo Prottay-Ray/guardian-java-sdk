@@ -1,6 +1,10 @@
 package io.github.prottayray.guardian.spring;
 
-/** Why Guardian blocked a request. The name is the code that the client receives. */
+/**
+ * Why Guardian blocked a request. The name is the code that the client receives.
+ *
+ * <p>A later version can add reasons, so a {@code switch} needs a {@code default}.
+ */
 public enum BlockedReason {
     /** The request came in the wrong order, too early, too late or too often, or it failed a check. */
     FLOW_VIOLATION(409),

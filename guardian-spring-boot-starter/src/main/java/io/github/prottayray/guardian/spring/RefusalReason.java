@@ -1,6 +1,10 @@
 package io.github.prottayray.guardian.spring;
 
-/** What was wrong with a request that a flow refused. Metrics have the same names in lower case. */
+/**
+ * What was wrong with a request that a flow refused. Metrics have the same names in lower case.
+ *
+ * <p>A later version can add reasons, so a {@code switch} needs a {@code default}.
+ */
 public enum RefusalReason {
     /** The request belongs to no run: the user has not started the flow, or the run has expired. */
     NO_RUN,

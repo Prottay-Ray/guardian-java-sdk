@@ -48,6 +48,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [34](#34-many-requests-with-the-same-problem-in-the-log) | What if many requests are refused, or cause the same error? | 5 lines a minute for each problem, then their number | Changed |
 | [35](#35-tests-without-guardian-server) | How do people test their application with Guardian? | A module for tests, with flows from a file. Everything else is the real thing | Agreed |
 | [36](#36-publication) | How does a version get to Maven Central? | Somebody starts it by hand and publishes it by hand | Agreed |
+| [37](#37-what-stays-the-same-in-1x) | What can an application rely on? | Public classes, properties, codes, metrics and the flow file stay the same in 1.x | Agreed |
 
 ## Configuration
 
@@ -928,6 +929,32 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 - `./gradlew centralBundle` creates the same files on any computer, so the whole way up to the upload can be tried without publishing.
 
 **Rejected:** publishing with every tag. A tag is quickly created by mistake.
+
+### 37. What stays the same in 1.x
+
+**Agreed:** an application that works with 1.0 also works with every later 1.x, without a change to its code, its properties or its dashboards. This covers:
+
+| Part | Where it is written down |
+|---|---|
+| Public classes and methods | `api/*.api` in each module |
+| Properties, their types and defaults | `guardian-spring-boot-starter/api/properties.txt` |
+| Status and `code` of blocked requests | [Decision 12](#12-responses-to-blocked-requests) |
+| Names and labels of the metrics, and the health | [operation.md](operation.md) |
+| The flow file | [flow-file.md](flow-file.md) |
+
+A test fails when one of the first two changes, so nobody changes them by accident. Runs in cookies and in Redis, and saved flows, also stay readable: during a rollout, instances with both versions serve the same users.
+
+**These things can change in every version:** everything in a package called `internal`, all of `guardian-core`, names of beans, texts in the log and in exceptions, and the form of cookies and keys in Redis, as long as the versions understand each other.
+
+**New values are not a break.** A later version can add a `BlockedReason`, a `RefusalReason`, a label value or a property. So a `switch` over the reasons needs a `default`, and a dashboard should not list all of them.
+
+What was changed for this before 1.0:
+
+- `FlowRefusal` and `RunAssert` are interfaces, like `FlowContext` and `FlowRun`. A record or a class with a public constructor could not get another value without breaking somebody.
+- The auto-configuration is not public. `guardian.enabled=false` switches Guardian off, so nobody has to name the class.
+- The jars have fixed names for Java modules, `io.github.prottayray.guardian.core`, `.spring` and `.spring.test`. Without them, the name would come from the name of the file, and could not be corrected later.
+
+**Kept, although an application could do without it:** `BlockedReason.status()`, because a handler can be called where the status is not set yet, such as in its own test. And all properties for limits and times, because a wrong value could otherwise not be corrected without a new version of the SDK.
 
 ## Changes needed on the server
 

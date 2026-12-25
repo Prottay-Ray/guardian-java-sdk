@@ -84,7 +84,7 @@ final class SimulatedUser implements TestUser {
     /** What AssertJ calls for {@code assertThat(user)}. */
     @Override
     public RunAssert assertThat() {
-        return new RunAssert(this, runs.stateOf(flows.choose(flowName), jar.current(), lastRequest.hint()));
+        return new StateAssert(runs.stateOf(flows.choose(flowName), jar.current(), lastRequest.hint()));
     }
 
     @Override

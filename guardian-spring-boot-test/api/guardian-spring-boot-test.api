@@ -2,12 +2,11 @@ abstract public io.github.prottayray.guardian.spring.test.GuardianFlows : java.l
     abstract public <io.github.prottayray.guardian.spring.test.GuardianFlows.value()> : [Ljava.lang.String;
 abstract public io.github.prottayray.guardian.spring.test.GuardianTester
     abstract public <io.github.prottayray.guardian.spring.test.GuardianTester.newUser()> : io.github.prottayray.guardian.spring.test.TestUser
-final public io.github.prottayray.guardian.spring.test.RunAssert : org.assertj.core.api.AbstractAssert
-    public <io.github.prottayray.guardian.spring.test.RunAssert.<init>(io.github.prottayray.guardian.spring.test.TestUser, io.github.prottayray.guardian.spring.test.internal.RunState)> : void
-    public <io.github.prottayray.guardian.spring.test.RunAssert.hasNoRun()> : io.github.prottayray.guardian.spring.test.RunAssert
-    public <io.github.prottayray.guardian.spring.test.RunAssert.hasNoValue(java.lang.String)> : io.github.prottayray.guardian.spring.test.RunAssert
-    public <io.github.prottayray.guardian.spring.test.RunAssert.hasValue(java.lang.String, java.lang.Object)> : io.github.prottayray.guardian.spring.test.RunAssert
-    public <io.github.prottayray.guardian.spring.test.RunAssert.isAt(java.lang.String)> : io.github.prottayray.guardian.spring.test.RunAssert
+abstract public io.github.prottayray.guardian.spring.test.RunAssert : org.assertj.core.api.Descriptable
+    abstract public <io.github.prottayray.guardian.spring.test.RunAssert.hasNoRun()> : io.github.prottayray.guardian.spring.test.RunAssert
+    abstract public <io.github.prottayray.guardian.spring.test.RunAssert.hasNoValue(java.lang.String)> : io.github.prottayray.guardian.spring.test.RunAssert
+    abstract public <io.github.prottayray.guardian.spring.test.RunAssert.hasValue(java.lang.String, java.lang.Object)> : io.github.prottayray.guardian.spring.test.RunAssert
+    abstract public <io.github.prottayray.guardian.spring.test.RunAssert.isAt(java.lang.String)> : io.github.prottayray.guardian.spring.test.RunAssert
 abstract public io.github.prottayray.guardian.spring.test.TestUser : org.assertj.core.api.AssertProvider
     abstract public <io.github.prottayray.guardian.spring.test.TestUser.after(java.lang.String, java.util.Map)> : io.github.prottayray.guardian.spring.test.TestUser
     abstract public <io.github.prottayray.guardian.spring.test.TestUser.cookie()> : jakarta.servlet.http.Cookie

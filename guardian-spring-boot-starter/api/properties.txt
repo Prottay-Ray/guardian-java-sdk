@@ -1,0 +1,36 @@
+guardian.active-key-id : java.lang.String
+guardian.audience-id : java.lang.String
+guardian.body.max-request-size : org.springframework.util.unit.DataSize = 256KB
+guardian.body.max-response-size : org.springframework.util.unit.DataSize = 256KB
+guardian.configuration.file : java.nio.file.Path
+guardian.configuration.refresh-interval : java.time.Duration = 30s
+guardian.configuration.request-timeout : java.time.Duration = 5s
+guardian.configuration.required : java.lang.Boolean = true
+guardian.configuration.startup-timeout : java.time.Duration = 30s
+guardian.cookie.domain : java.lang.String
+guardian.cookie.max-request-headers-size : org.springframework.util.unit.DataSize = 7KB
+guardian.cookie.max-total-size : org.springframework.util.unit.DataSize = 4KB
+guardian.cookie.secure : java.lang.Boolean = true
+guardian.credential-id : java.lang.String
+guardian.credential-secret : java.lang.String
+guardian.enabled : java.lang.Boolean = true
+guardian.instance-id : java.lang.String
+guardian.keys : java.util.Map<java.lang.String,java.lang.String>
+guardian.redis.connect-timeout : java.time.Duration = 1s
+guardian.redis.database : java.lang.Integer = 0
+guardian.redis.host : java.lang.String
+guardian.redis.max-context-size : org.springframework.util.unit.DataSize = 16KB
+guardian.redis.password : java.lang.String
+guardian.redis.port : java.lang.Integer = 6379
+guardian.redis.sentinel.master : java.lang.String
+guardian.redis.sentinel.nodes : java.util.List<java.lang.String>
+guardian.redis.sentinel.password : java.lang.String
+guardian.redis.sentinel.username : java.lang.String
+guardian.redis.ssl.bundle : java.lang.String
+guardian.redis.ssl.enabled : java.lang.Boolean = false
+guardian.redis.timeout : java.time.Duration = 200ms
+guardian.redis.url : java.lang.String
+guardian.redis.username : java.lang.String
+guardian.run.owner : io.github.prottayray.guardian.spring.boot.GuardianProperties$Owner
+guardian.server-url : java.lang.String
+guardian.service-name : java.lang.String

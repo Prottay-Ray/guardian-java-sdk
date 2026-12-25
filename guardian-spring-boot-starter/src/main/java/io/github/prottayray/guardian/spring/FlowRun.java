@@ -2,7 +2,7 @@ package io.github.prottayray.guardian.spring;
 
 import java.util.Optional;
 
-/** One user's way through one flow. */
+/** One user's way through one flow. Only Guardian implements it, and a later version can add methods. */
 public interface FlowRun {
 
     long flowId();

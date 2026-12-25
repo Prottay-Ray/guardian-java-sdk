@@ -45,7 +45,7 @@ These rules keep the code easy to read and to change. The build enforces most of
 
 The SDK runs inside applications that we do not know.
 
-- **The public API stays small.** Everything else is package-private or in a package called `internal`, which applications must not use. The files in `api/` list every public type and member. `ArchitectureTest` fails when they do not match the code, so that a change to the API is always a decision.
+- **The public API stays small.** Everything else is package-private or in a package called `internal`, which applications must not use. The files in `api/` list every public type and member, and every property. `ArchitectureTest` fails when they do not match the code, so that a change to the API is always a decision. [Decision 37](docs/decisions.md#37-what-stays-the-same-in-1x) says what has to stay the same in 1.x.
 - **No new dependencies without a decision.** Each one can clash with the version that the application needs. [Decision 2](docs/decisions.md#2-libraries-in-the-core) explains which ones there are and why CEL is inside the jar.
 - **No request waits for guardian-server.** Loading happens on one background thread, which ends with the application.
 - **Secrets never appear** in a log, an exception, `toString`, an actuator endpoint or a metric.

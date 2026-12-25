@@ -49,14 +49,19 @@ class FlowRefusalTest {
             FlowRefusal blocked = heard.poll(10, TimeUnit.SECONDS);
             FlowRefusal monitored = heard.poll(10, TimeUnit.SECONDS);
 
-            assertThat(blocked)
-                    .isEqualTo(new FlowRefusal(1, "Flow 1", "payments", RefusalReason.NO_RUN, true, blocked.time()));
+            requireRefusal(blocked, 1, "Flow 1", "payments", true);
             assertThat(blocked.time()).isBetween(begin, Instant.now());
-            assertThat(monitored)
-                    .isEqualTo(new FlowRefusal(
-                            2, "Flow 2", "monitored-payments", RefusalReason.NO_RUN, false, monitored.time()));
+            requireRefusal(monitored, 2, "Flow 2", "monitored-payments", false);
             assertThat(heard).isEmpty();
         }
+    }
+
+    private static void requireRefusal(FlowRefusal refusal, long id, String flow, String stage, boolean blocked) {
+        assertThat(refusal.flowId()).isEqualTo(id);
+        assertThat(refusal.flowName()).isEqualTo(flow);
+        assertThat(refusal.stageName()).isEqualTo(stage);
+        assertThat(refusal.reason()).isEqualTo(RefusalReason.NO_RUN);
+        assertThat(refusal.blocked()).isEqualTo(blocked);
     }
 
     @Test

@@ -18,6 +18,8 @@ import java.util.Optional;
  * Guardian.
  *
  * <p>A flow that is not enforced never causes an exception here. What goes wrong is in the log then.
+ *
+ * <p>A later version can add methods. A test can replace it with a mock.
  */
 public interface FlowContext {
 

@@ -32,11 +32,20 @@ public final class PublicApi {
                 .withImportOption(new ImportOption.DoNotIncludeTests())
                 .withImportOption(location -> !location.contains("testFixtures"))
                 .importPackages(rootPackage));
-        Path expectedFile = Path.of("api", module + ".api");
+        requireUnchangedFile(module, module + ".api", actual);
+    }
+
+    /**
+     * Compares a text with a file in {@code api}.
+     *
+     * @throws AssertionError when they differ
+     */
+    public static void requireUnchangedFile(String module, String name, String actual) {
+        Path expectedFile = Path.of("api", name);
         try {
             if (!Files.readString(expectedFile).equals(actual)) {
                 Path actualFile = Files.writeString(
-                        Files.createDirectories(Path.of("build", "api")).resolve(module + ".api"), actual);
+                        Files.createDirectories(Path.of("build", "api")).resolve(name), actual);
                 throw new AssertionError("The public API of " + module + " changed. If you want this, copy " + module
                         + "/" + actualFile + " to " + module + "/" + expectedFile);
             }

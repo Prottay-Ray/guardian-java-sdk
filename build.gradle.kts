@@ -33,6 +33,13 @@ allprojects {
     }
 }
 
+val javaModules =
+    mapOf(
+        "guardian-core" to "io.github.prottayray.guardian.core",
+        "guardian-spring-boot-starter" to "io.github.prottayray.guardian.spring",
+        "guardian-spring-boot-test" to "io.github.prottayray.guardian.spring.test",
+    )
+
 // Everything for Maven Central, before it becomes one file.
 val centralFiles = layout.buildDirectory.dir("central/files")
 
@@ -105,6 +112,8 @@ subprojects {
         }
         manifest {
             attributes("Implementation-Title" to project.name, "Implementation-Version" to project.version)
+            // Without it, applications with Java modules would depend on the name of the file.
+            attributes("Automatic-Module-Name" to javaModules.getValue(project.name))
         }
     }
 

@@ -3,9 +3,18 @@ package io.github.prottayray.guardian.spring.boot;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.jayway.jsonpath.JsonPath;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import io.github.prottayray.guardian.fixture.PublicApi;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.platform.commons.annotation.Testable;
 
@@ -16,6 +25,27 @@ class ArchitectureTest {
     @Test
     void whenPublicApiChanges_thenItIsOnPurpose() {
         PublicApi.requireUnchanged("guardian-spring-boot-starter", ROOT);
+    }
+
+    @Test
+    void whenPropertyChanges_thenItIsOnPurpose() throws IOException {
+        // Many libraries have such a file.
+        List<Map<String, Object>> properties = new ArrayList<>();
+        for (URL file : Collections.list(
+                getClass().getClassLoader().getResources("META-INF/spring-configuration-metadata.json"))) {
+            try (InputStream metadata = file.openStream()) {
+                properties.addAll(JsonPath.read(metadata, "$.properties[?(@.name =~ /guardian\\..*/)]"));
+            }
+        }
+
+        String actual = properties.stream()
+                .map(property -> property.get("name") + " : " + property.get("type")
+                        + (property.containsKey("defaultValue") ? " = " + property.get("defaultValue") : "") + "\n")
+                .distinct()
+                .sorted()
+                .collect(Collectors.joining());
+
+        PublicApi.requireUnchangedFile("guardian-spring-boot-starter", "properties.txt", actual);
     }
 
     @Test

@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  * @param stage the last stage that was done, null without a run
  * @param hint what happened before, empty when it says nothing
  */
-public record RunState(
+record RunState(
         String flow,
         List<String> stages,
         List<String> lastStages,
@@ -22,7 +22,7 @@ public record RunState(
         String hint) {
 
     /** Says why no run can ever be at this stage, or null. */
-    public @Nullable String problemWithStage(String name) {
+    @Nullable String problemWithStage(String name) {
         if (stages.contains(name)) {
             return null;
         }
@@ -33,7 +33,7 @@ public record RunState(
     }
 
     /** The end of a sentence, such as "it is at ...". */
-    public String describe() {
+    String describe() {
         return (stage == null ? "there is no run of \"" + flow + "\"" : "it is at \"" + stage + "\"")
                 + (hint.isEmpty() ? "" : ".\n" + hint);
     }

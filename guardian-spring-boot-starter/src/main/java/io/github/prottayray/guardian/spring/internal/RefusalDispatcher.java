@@ -59,7 +59,7 @@ public final class RefusalDispatcher implements DecisionListener, AutoCloseable 
             return;
         }
         Stage stage = result.stage();
-        FlowRefusal refusal = new FlowRefusal(
+        FlowRefusal refusal = new Refusal(
                 result.flow().id(),
                 result.flow().name(),
                 stage == null ? null : stage.name(),
