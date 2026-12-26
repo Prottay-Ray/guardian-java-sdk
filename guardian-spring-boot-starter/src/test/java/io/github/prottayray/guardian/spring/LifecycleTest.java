@@ -34,7 +34,8 @@ class LifecycleTest {
             .stage("long-payments", "storagePolicy", "SERVER")
             .stage("echo")
             .build());
-    private static final int USERS = 100;
+    // More than the 200 threads that Tomcat has without virtual ones.
+    private static final int USERS = 250;
 
     private static CountDownLatch hasBegun = new CountDownLatch(1);
     private static CountDownLatch mayEnd = new CountDownLatch(1);
@@ -112,7 +113,8 @@ class LifecycleTest {
     void whenThreadsAreVirtual_thenManyRequestsWaitAtTheSameTime() throws InterruptedException {
         expectRequests(USERS);
         try (TestApplication application = start("spring.threads.virtual.enabled=true")) {
-            List<Browser> users = Stream.generate(application::newBrowser)
+            Browser first = application.newBrowser();
+            List<Browser> users = Stream.generate(first::copy)
                     .limit(USERS)
                     .peek(user -> user.post("/bookings"))
                     .toList();
