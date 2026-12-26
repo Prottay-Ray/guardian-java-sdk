@@ -10,7 +10,7 @@ public record RequestDecision(List<FlowResult> results) {
 
     /** Why the request is blocked. Only enforced flows can block it. */
     public Optional<Verdict> blockedWith() {
-        List<Verdict> verdicts = results.stream()
+        List<Verdict> verdicts = problems().stream()
                 .filter(FlowResult::isEnforced)
                 .map(FlowResult::verdict)
                 .toList();
@@ -19,25 +19,18 @@ public record RequestDecision(List<FlowResult> results) {
                         Verdict.BODY_TOO_LARGE,
                         Verdict.BUSY,
                         Verdict.LOOKUP_REFUSED,
-                        Verdict.UNAVAILABLE)
+                        Verdict.UNAVAILABLE,
+                        Verdict.RUN_NOT_FOUND)
                 .filter(verdicts::contains)
-                .findFirst()
-                // Another flow with a run says enough. The user is just not in this one.
-                .or(() -> verdicts.contains(Verdict.RUN_NOT_FOUND) && !verdicts.contains(Verdict.ALLOWED)
-                        ? Optional.of(Verdict.RUN_NOT_FOUND)
-                        : Optional.empty());
+                .findFirst();
     }
 
     /** The results that somebody should hear about: those that block the request, or would if they were enforced. */
     public List<FlowResult> problems() {
-        List<FlowResult> checked = results.stream()
-                .filter(result -> result.flow().enforcementMode() != EnforcementMode.DISABLED)
-                .toList();
-        boolean belongsToRun = checked.stream().anyMatch(result -> !result.isMissingRun());
-        boolean isBlocked = blockedWith().equals(Optional.of(Verdict.RUN_NOT_FOUND));
-        return checked.stream()
+        return results.stream()
                 .filter(result -> result.verdict() != Verdict.ALLOWED)
-                .filter(result -> !result.isMissingRun() || !belongsToRun || result.isEnforced() && isBlocked)
+                .filter(result -> result.flow().enforcementMode() != EnforcementMode.DISABLED)
+                .filter(result -> results.stream().noneMatch(other -> other.standsInFor(result)))
                 .toList();
     }
 

@@ -14,6 +14,7 @@ You can also write the file by hand. The names of the fields are those of the AP
   "name": "Booking",
   "version": 3,
   "contextPropagationEnabled": true,
+  "sharesRequests": false,
   "stages": [
     {
       "stageKey": "10000000-0000-4000-8000-000000000001",
@@ -65,6 +66,7 @@ A field that is not listed here is an error, so a misspelled name cannot go unno
 | `name` | Yes | The name of the flow. Files that a test uses together need different names |
 | `version` | No, `1` | The number of the version |
 | `contextPropagationEnabled` | Yes | Whether values go from one request to the next |
+| `sharesRequests` | No, `false` | Whether another flow can allow a request that has no run of this one. All flows that a test uses together are of one project. [Decision 10](decisions.md#10-one-request-several-flows) has the rules |
 | `stages`, `connectors` | Yes | See below |
 
 | Field of a stage | Needed | Meaning |

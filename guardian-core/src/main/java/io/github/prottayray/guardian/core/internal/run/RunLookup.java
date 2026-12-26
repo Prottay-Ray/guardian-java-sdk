@@ -43,7 +43,7 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
         NewRuns newRuns = runCheck.newRuns();
         try {
             return find(flow, isNothingSent)
-                    .or(() -> newRuns.missingRun(
+                    .or(() -> newRuns.unfitRun(
                             flow, new Problem(Rule.RUN, "no stage is possible with the run that its lookup found")));
         } catch (RunLockException exception) {
             return newRuns.insteadOf(flow, exception, null);

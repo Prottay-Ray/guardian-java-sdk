@@ -1,0 +1,34 @@
+{
+  "formatVersion": 1,
+  "name": "Tour",
+  "contextPropagationEnabled": true,
+  "sharesRequests": true,
+  "stages": [
+    {
+      "stageKey": "start",
+      "name": "Book tour",
+      "service": "payment-service",
+      "storagePolicy": "CLIENT",
+      "ttlMs": 600000,
+      "identifier": {
+        "requestMatcher": "request.method == 'POST' && request.path == '/codes'",
+        "resolutionPolicy": "INITIALIZE"
+      }
+    },
+    {
+      "stageKey": "pay",
+      "name": "Pay",
+      "service": "payment-service",
+      "identifier": {
+        "requestMatcher": "request.method == 'POST' && request.path == '/payments'",
+        "resolutionPolicy": "COOKIE_ONLY"
+      }
+    }
+  ],
+  "connectors": [
+    {
+      "fromStageKey": "start",
+      "toStageKey": "pay"
+    }
+  ]
+}

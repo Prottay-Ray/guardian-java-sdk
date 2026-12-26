@@ -35,17 +35,20 @@ class RedisTest {
     private static final int PARALLEL_REQUESTS = 60;
     private static final List<SampleFlow> FLOWS = List.of(
             // The payment moves the run to Redis.
-            flow(1).stage("bookings")
+            flow(1).sharingRequests()
+                    .stage("bookings")
                     .stage("slow-payments", "storagePolicy", "SERVER")
                     .stage("echo")
                     .build(),
             // The run is in Redis from the beginning.
-            flow(2).stage("status", "storagePolicy", "SERVER", "responseValidator", "true")
+            flow(2).sharingRequests()
+                    .stage("status", "storagePolicy", "SERVER", "responseValidator", "true")
                     .stage("slow-refunds", "storagePolicy", "SERVER")
                     .stage("echo")
                     .build(),
             // The run leaves Redis with the stage.
-            flow(3).stage("disabled-bookings", "storagePolicy", "SERVER")
+            flow(3).sharingRequests()
+                    .stage("disabled-bookings", "storagePolicy", "SERVER")
                     .stage("slow-exports")
                     .stage("echo")
                     .build(),
@@ -53,7 +56,8 @@ class RedisTest {
                     .stage("monitored-payments")
                     .stage("writer")
                     .build(),
-            flow(5).stage("charges", "storagePolicy", "SERVER", "indexParams", "{'charge': [context.chargeId]}")
+            flow(5).sharingRequests()
+                    .stage("charges", "storagePolicy", "SERVER", "indexParams", "{'charge': [context.chargeId]}")
                     .stage(
                             "charge-webhooks",
                             "storagePolicy",

@@ -201,6 +201,34 @@ class FlowRulesTest {
     }
 
     @Test
+    void whenRunIsFromVersionWithoutThisStage_thenNoOtherFlowStandsIn() {
+        FlowBuilder tours = flow(2).version(20, 20).stage("tour").stage("pay");
+        Walk walk = new Walk(flow(1).version(10, 10).stage("book").stage("check"), tours).pass("book", "tour");
+
+        walk.publish(
+                flow(1).version(10, 11).stage("book").stage("check"),
+                flow(1).version(11, 11).sharingRequests().stage("book").stage("pay"),
+                tours);
+
+        assertThat(walk.post("pay")).contains(Verdict.RUN_NOT_FOUND);
+        walk.pass("check", "pay");
+    }
+
+    @Test
+    void whenVersionForNewRunsStopsSharing_thenItCountsAtOnce() {
+        FlowBuilder tours = flow(2).version(20, 20).stage("tour").stage("pay");
+        Walk walk =
+                new Walk(flow(1).version(10, 10).sharingRequests().stage("book").stage("pay"), tours).pass("tour");
+
+        walk.publish(
+                flow(1).version(10, 11).sharingRequests().stage("book").stage("pay"),
+                flow(1).version(11, 11).stage("book").stage("pay"),
+                tours);
+
+        assertThat(walk.post("pay")).contains(Verdict.RUN_NOT_FOUND);
+    }
+
+    @Test
     void whenFirstStageOfOldVersionIsLaterStageNow_thenRunOfOldVersionDoesNotOpenIt() {
         Walk walk = new Walk(flow(1).version(10, 10).stage("book").stage("pay")).pass("book");
 
@@ -360,27 +388,6 @@ class FlowRulesTest {
         walk.publish(flow(1).stage("book").stage("pay").stage("confirm"));
 
         assertThat(walk.post("confirm")).contains(Verdict.VIOLATION);
-    }
-
-    @ParameterizedTest
-    @CsvSource({
-        // The first flow has a run. The second one shares the request.
-        "ENFORCE, ENFORCE, true",
-        "ENFORCE, MONITOR, true",
-        "ENFORCE, DISABLED, true",
-        "MONITOR, ENFORCE, false",
-        "DISABLED, ENFORCE, false",
-        "MONITOR, MONITOR, true"
-    })
-    void whenOneFlowHasNoRun_thenOnlyAnEnforcedFlowWithRunLetsTheRequestPass(
-            String modeWithRun, String modeWithoutRun, boolean allowed) {
-        Walk walk = new Walk(
-                flow(1).mode(modeWithRun).stage("book").stage("pay"),
-                flow(2).mode(modeWithoutRun).stage("choose").stage("pay"));
-        walk.pass("book");
-
-        assertThat(walk.post("pay").isEmpty()).isEqualTo(allowed);
-        assertThat(walk.problems()).hasSize(allowed ? 0 : 1);
     }
 
     @Test

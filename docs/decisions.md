@@ -21,7 +21,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [7](#7-expression-errors) | What if an expression fails? | Never counts as a match or a pass | Accepted |
 | [8](#8-monitor-and-context-only-modes) | How do runs move when nothing is enforced? | They follow what really happened, and nothing is ever blocked. `ENFORCE` does not accept runs that broke a rule before | Changed |
 | [9](#9-when-a-stage-counts-as-done) | When does a stage count as done? | Response check, or a status below 400 | Accepted |
-| [10](#10-one-request-several-flows) | One request matches several flows. Which must allow it? | Every flow that has a run | Changed |
+| [10](#10-one-request-several-flows) | One request matches several flows. Which must allow it? | Every flow of which it is a stage. A flow without a run gives way only when its version shares its requests, and an enforced flow of the same project allows the request with a run from before | Changed |
 | [11](#11-flows-that-are-switched-off) | What happens to running requests when a flow is switched off? | Guardian ignores the flow at once | Accepted |
 | [12](#12-responses-to-blocked-requests) | What does a blocked client receive? | 409 or 503 with a stable code | Accepted |
 | [13](#13-context-in-application-code) | How does application code use the context? | `FlowContext` with `put` and `get` | Accepted |
@@ -356,19 +356,38 @@ A failed response check is therefore not a violation. A declined payment is a no
 
 ### 10. One request, several flows
 
-The specification said that a violation in one enforced flow may not be ignored because another flow allows the request. It also called a request without a run a violation. Together, this makes a shared endpoint unusable: `POST /payments` used by both a booking and a gift card flow would always be blocked by the flow that the user is not in.
+A request can be a stage of several flows, such as `POST /payments` of a hotel flow and of a tour flow. Each of them checks it. The question is what a flow says when the user is not in it.
 
-**Agreed:**
+**Changed: a flow without a run blocks the request, unless somebody has decided that it shares its requests.** Before, any enforced flow with a run let the request pass. That was wrong: publishing a second flow with the same request, by another team or by mistake, opened the first one to everybody who starts the second. Now the version of a flow says `sharesRequests`, which is off when nobody sets it.
 
-- A flow that has a run for the request must allow it. If an enforced one does not, the request is blocked.
-- An enforced flow without a run is skipped only when another **enforced** flow has one.
-- When no enforced flow has a run, it is a violation.
+- **A flow that has a run always checks the request itself,** also when it shares. If it does not allow the request, the request is blocked. This includes a run that does not fit, for example one of an older version that does not have this stage.
+- **A flow without a run blocks,** unless both of this is true:
+  - The version that new runs use now has `sharesRequests`.
+  - Another flow **stands in** for it. This flow is of the same project, is on, is in `ENFORCE`, allows the request, and has a run from **before** this request, found by the cookie or a lookup.
+- **Starting a run does not count,** because anybody can start one. Two flows that both share and both have no run block together, so they can never excuse each other.
+- **Only a flow in `ENFORCE` stands in.** Otherwise anybody could walk through a flow that nothing checks to get past one that is checked. So publishing a flow in `MONITOR` or `DISABLED` never changes whether a request is blocked.
+- **The flow that stands in does not need `sharesRequests`.** The setting says what a flow gives up, not what it takes.
+- **The project counts, not the name.** People who can change one flow of a project can change the others too. When a flow moves to another project, this counts from the next refresh on.
 
-**Publishing a flow in `MONITOR` or `DISABLED` never changes whether a request is blocked.** That is why only a run of an enforced flow can let a request pass. Otherwise anyone could start a run of an unenforced flow to get past an enforced one.
+| The flow without a fitting run | Another flow | Result |
+|---|---|---|
+| Shares, no run | Same project, `ENFORCE`, has a run from before and allows | Passes |
+| Shares, no run | The same, but of another project | Blocked |
+| Shares, no run | The same, but `MONITOR`, `DISABLED` or off | Blocked |
+| Shares, no run | Has no run either, or starts one with this request | Blocked |
+| Shares, no run | Has a run, but does not allow the request | Blocked |
+| Does not share, no run | Anything | Blocked |
+| Has a run that does not fit | Anything | Blocked |
 
-A finished or expired run counts as no run, and so does an old cookie of a run that Redis knows better. All these cookies get the same answer.
+A finished or expired run counts as no run. So do an old cookie of a run that the store knows better, a cookie that cannot be read, and a run of another user.
 
-The handler runs once. Runs in Redis are locked in the order of their flow IDs, so that two requests cannot wait for each other. They are saved one after another and not as one transaction. If one fails, the others stay saved and the failure is reported.
+**`MONITOR` reports what would be blocked if this flow were enforced and all others stayed as they are.** So two flows that share a request and are both in `MONITOR` report `would_block` for each other's users, because neither of them stands in yet. These reports end when both are enforced. [operation.md](operation.md#flows-that-share-a-request) says how.
+
+A flow that leaves a request to another one says nothing about it, neither in the log nor in the metrics.
+
+`sharing-examples.json` has these cases with their steps. An SDK in another language can run them too.
+
+The handler runs once. Runs with server-side storage are locked in the order of their flow IDs, so that two requests cannot wait for each other. They are saved one after another and not as one transaction. If one fails, the others stay saved and the failure is reported.
 
 ### 11. Flows that are switched off
 
@@ -889,7 +908,7 @@ A stage with a lookup that stores the run with `CLIENT` contradicts this, becaus
 
 - **Names begin with `guardian_`,** as those of guardian-server do, and results are words such as `succeeded` and `failed`.
 - **Labels only have values from a limited set:** the name and ID of a flow, the name of a stage, and fixed words. The name is there for people, and the ID because two flows can have the same name. The ID of a stage is left out: it is another one in every version, so each version would begin new time series.
-- **`guardian_requests_total` counts what each flow says.** A request that belongs to two flows counts twice. When the first allows it and the second blocks it, both are right about their flow. When a request has a run in one flow and only looks like a stage of another, the other says nothing, as in the log.
+- **`guardian_requests_total` counts what each flow says.** A request that belongs to two flows counts twice. When the first allows it and the second blocks it, both are right about their flow. A flow that leaves the request to another one says nothing ([decision 10](#10-one-request-several-flows)), as in the log.
 - **The reason is the real one, also for a lookup.** The client never sees it, see [decision 30](#30-lookups).
 - **`DISABLED` is `not_checked`.** "Allowed" would claim that somebody looked.
 - **`guardian_overhead_seconds` has the steps before and after the handler separately.** They run at different times and sometimes in different threads. Waiting for the client to send the body is left out, because the application would wait for it too. Waiting for Redis is part of it.
@@ -960,6 +979,7 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 - Nobody has checked a file that was written by hand. So the test does not start when anything is wrong: an unknown field, a rule that the server checks for the graph, an expression that does not compile, or no stage of this service. In production, a broken version only affects its flow, but a test that silently checks nothing is worse than one that fails.
 - The server checks more, such as names in expressions. A file that works in tests can still be refused when somebody publishes the flow.
 - Flows are always enforced. The mode belongs to an environment and not to a version.
+- All files of a test are of one project, because a file does not know its project. So flows with `sharesRequests` share their requests there.
 
 **Rejected:** flows in Java code. They would be a second way to describe the same thing, and nobody could compare them with what is published.
 

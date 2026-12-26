@@ -188,7 +188,7 @@ class PaymentTest {
 - **To walk through a flow,** send one request after the other with the same user.
 - **Several services:** the stage in `after` can belong to another service. So the test of one service begins where the one before it stops.
 - **Time:** `user.letTimePass(Duration.ofMinutes(31))` tests cooldowns, limits and expiry without waiting. It makes the run of this user older, so tests can run in parallel.
-- **Several flows:** list all files in `@GuardianFlows`, and say which one you mean with `user.in("Booking")`.
+- **Several flows:** list all files in `@GuardianFlows`, and say which one you mean with `user.in("Booking")`. They count as flows of one project.
 - **When an assertion fails,** the message says where the run is, and why Guardian refused the last request.
 
 These are the real filter, rules, expressions and encryption, and server-side storage runs the real scripts in memory. All flows are enforced. What the tests do not show is how your application behaves when Redis fails. For lookups, use other values in each test, because tests of one application context share the runs.
@@ -210,6 +210,14 @@ The cookies then go to every host below `example.com`. **This has a cost:** each
 **Other clients,** such as mobile apps and scripts, have to keep the cookies and send them back, as a browser does.
 
 **On your own computer,** Chrome and Firefox accept the cookies on `http://localhost`. Safari does not. Set `guardian.cookie.secure=false` there, only for development and in all services of the flow.
+
+### One request in several flows
+
+A request can be a stage of several flows, for example when hotels and tours have the same payment page. **Each flow checks it, and one without a run blocks it.** So a user who books a tour would never get past the hotel flow.
+
+Turn on "Shares requests" in the version of **every** flow that has this request. Then a flow without a run gives way when another flow of the same project allows the request. That flow has to be in `ENFORCE`, and its run has to be from an earlier request. Without any run, the request is still blocked.
+
+Flows in `MONITOR` never let a request pass for others, so both flows report `would_block` until they are enforced. [How to enforce flows that share a request](docs/operation.md#flows-that-share-a-request) says what to do.
 
 ### Choose who keeps a run
 

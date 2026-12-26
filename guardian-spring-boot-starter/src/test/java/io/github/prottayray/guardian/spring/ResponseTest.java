@@ -51,13 +51,15 @@ class ResponseTest {
     }
 
     private static SampleFlow unchecked(long id, String path) {
-        return flow(id).stage(path, "requestMatcher", matcher(path) + " && !('checked' in request.query)")
+        return flow(id).sharingRequests()
+                .stage(path, "requestMatcher", matcher(path) + " && !('checked' in request.query)")
                 .stage("payments")
                 .build();
     }
 
     private static SampleFlow checked(long id, String path, String responseCheck) {
-        return flow(id).stage(
+        return flow(id).sharingRequests()
+                .stage(
                         path,
                         "requestMatcher",
                         matcher(path) + " && 'checked' in request.query",

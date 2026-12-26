@@ -65,6 +65,13 @@ Without this, somebody could pay too little before the change, and confirm after
 
 When users go back and forth through a loop to the first stage, they keep their run, and what it did before.
 
+### Flows that share a request
+
+Two flows of a project share a request, and both are in `MONITOR`. Each reports `would_block` for the users of the other one, with the reason `no_run`, because only an enforced flow can let a request pass for another. So these reports do not say that something is wrong. To enforce both:
+
+1. Look at the reports of both flows for all other reasons and for all other stages. They have to be clean.
+2. Change both flows to `ENFORCE` right after each other, at a quiet time. Until an instance knows both changes, the flow that changed first blocks the shared request for users of the other one. Instances ask for changes every 30 seconds, so this ends at the latest 30 seconds after the second change. Nothing is lost: these users can send the request again.
+
 ## Health
 
 `/actuator/health` has a part `guardian`. It is `UP`, or `UNKNOWN` when something needs attention, and its details say what. It is never `DOWN`, because Guardian must not take your application out of service. `management.health.guardian.enabled=false` removes it.

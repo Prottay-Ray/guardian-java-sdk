@@ -11,25 +11,32 @@ import org.jspecify.annotations.Nullable;
  * @param problem what is wrong. Null when the request is allowed
  * @param stage the stage that the request is, null when this is not certain
  * @param execution null when the request changes no run
+ * @param isShared whether another flow can allow the request instead, because this one has no run for it and shares its
+ *     requests
  */
 public record FlowResult(
         Flow flow,
         Verdict verdict,
         @Nullable Problem problem,
         @Nullable Stage stage,
-        @Nullable StageExecution execution) {
+        @Nullable StageExecution execution,
+        boolean isShared) {
 
     static FlowResult allowed(Flow flow, StageExecution execution) {
-        return new FlowResult(flow, Verdict.ALLOWED, null, execution.stage(), execution);
+        return new FlowResult(flow, Verdict.ALLOWED, null, execution.stage(), execution, false);
     }
 
     static FlowResult broken(Flow flow, Verdict verdict, Problem problem, StageExecution execution) {
-        return new FlowResult(flow, verdict, problem, execution.stage(), execution.deviating());
+        return new FlowResult(flow, verdict, problem, execution.stage(), execution.deviating(), false);
     }
 
     /** Without an execution, because no run can follow what happens. */
     static FlowResult withoutRun(Flow flow, Verdict verdict, Problem problem, @Nullable Stage stage) {
-        return new FlowResult(flow, verdict, problem, stage, null);
+        return new FlowResult(flow, verdict, problem, stage, null, false);
+    }
+
+    static FlowResult missingRun(Flow flow, Problem problem, Stage stage, boolean isShared) {
+        return new FlowResult(flow, Verdict.RUN_NOT_FOUND, problem, stage, null, isShared);
     }
 
     public static FlowResult unavailable(Flow flow, String problem) {
@@ -40,11 +47,11 @@ public record FlowResult(
     FlowResult withoutHints() {
         return execution == null || !execution.isLookedUp() || verdict == Verdict.ALLOWED
                 ? this
-                : new FlowResult(flow, Verdict.LOOKUP_REFUSED, problem, stage, execution);
+                : new FlowResult(flow, Verdict.LOOKUP_REFUSED, problem, stage, execution, false);
     }
 
     FlowResult with(RunLock lock) {
-        return new FlowResult(flow, verdict, problem, stage, execution == null ? null : execution.with(lock));
+        return new FlowResult(flow, verdict, problem, stage, execution == null ? null : execution.with(lock), isShared);
     }
 
     /** The lock of the run, null when it has none. */
@@ -61,7 +68,15 @@ public record FlowResult(
         return flow.enforcementMode() == EnforcementMode.ENFORCE;
     }
 
-    boolean isMissingRun() {
-        return verdict == Verdict.RUN_NOT_FOUND;
+    /**
+     * Whether a request passes that has no run of the other flow. Only a run from before counts, because anybody can
+     * start one.
+     */
+    boolean standsInFor(FlowResult other) {
+        return other.isShared && other.flow.projectId() == flow.projectId() && allowsRunFromBefore();
+    }
+
+    private boolean allowsRunFromBefore() {
+        return isEnforced() && verdict == Verdict.ALLOWED && execution != null && execution.before() != null;
     }
 }

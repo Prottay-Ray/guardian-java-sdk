@@ -56,11 +56,23 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
     }
 
     /** Empty when the request is no stage of the version for new runs. Then nothing protects it any more. */
-    Optional<FlowResult> missingRun(Flow flow, Problem problem) {
+    private Optional<FlowResult> missingRun(Flow flow, Problem problem) {
+        return withoutFittingRun(
+                flow,
+                problem,
+                flow.versionForNewRuns(now).filter(FlowVersion::sharesRequests).isPresent());
+    }
+
+    /** The same for a request with a run in which it is no stage. A flow with a run never leaves it to another one. */
+    Optional<FlowResult> unfitRun(Flow flow, Problem problem) {
+        return withoutFittingRun(flow, problem, false);
+    }
+
+    private Optional<FlowResult> withoutFittingRun(Flow flow, Problem problem, boolean isShared) {
         return flow.versionForNewRuns(now).map(matcher::find).stream()
                 .flatMap(matches -> matches.stages().stream())
                 .findFirst()
-                .map(stage -> FlowResult.withoutRun(flow, Verdict.RUN_NOT_FOUND, problem, stage));
+                .map(stage -> FlowResult.missingRun(flow, problem, stage, isShared));
     }
 
     static Optional<FlowResult> matcherFailed(Flow flow, ExpressionException error) {

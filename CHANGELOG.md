@@ -29,12 +29,13 @@ The first release will be 1.0.0.
 - [What stays the same in 1.x](docs/decisions.md#37-what-stays-the-same-in-1x), and [what holds against an attacker](docs/how-it-works.md#what-holds-against-an-attacker)
 - [Applications of every kind](docs/applications.md) says how Guardian works with Spring Security, proxies, CORS, a servlet path, virtual threads, native images and more
 - An application with WebFlux does not start with Guardian, and says why. Without this, nobody would check its flows
+- Several flows can share a request, such as one payment page for hotels and tours. A version says `sharesRequests`, and then an enforced flow of the same project can allow the request with a run from before
 
 ### Changed
 
 - The group is `io.github.prottay-ray` instead of `io.github.prottayray`, because Maven Central gives this name to the owner. Change it in your dependencies. The names of the modules and of the Java packages stay the same
-
 - **The SDK needs guardian-server 1.0.0.** Versions of flows have random IDs. Cookies, runs in Redis and saved flows of earlier builds are not read, so users who are in the middle of a flow start again
+- **A flow without a run for a request blocks it, also when another flow allows it.** Before, any enforced flow with a run let the request pass. Turn on `sharesRequests` in flows that have the same request
 - A service gets only the expressions that it evaluates itself. The answers of guardian-server are packed
 - The log names a stage without a number, and a version with its number and its ID
 

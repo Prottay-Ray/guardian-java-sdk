@@ -1,0 +1,327 @@
+{
+  "description": [
+    "What happens to a request that belongs to several flows. The SDK owns this file.",
+    "Each case has flows, and steps that one user sends one after another. A stage called pay is POST /pay. Every stage follows the one before it, and the first one starts a run. All stages belong to the service that gets the requests, and every handler succeeds.",
+    "Defaults of a flow: projectId 1, enabled true, enforcementMode ENFORCE, sharesRequests false. A setting of a stage has the name and the value of the delivery.",
+    "Defaults of a step: body {}, stores {} (what the handler puts into the context), afterMs 0 (how much time passes before it), sendsCookies true, changes {} (settings of flows that change before it, by the ID of the flow).",
+    "blockedReason is null when the request passes. reported has the IDs of the flows that say something about it in the log: those that block it, and those with MONITOR that would block it."
+  ],
+  "cases": [
+    {
+      "name": "another flow of the project with a run lets the request pass",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "stages": [{"name": "tour"}, {"name": "pay"}, {"name": "ticket"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": null, "reported": []},
+        {"stage": "ticket", "blockedReason": null, "reported": []}
+      ]
+    },
+    {
+      "name": "a flow that does not share blocks, whatever the other flow says",
+      "flows": [
+        {"id": 1, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "sharesRequests": true, "stages": [{"name": "tour"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1]}
+      ]
+    },
+    {
+      "name": "a blocked request moves no run on",
+      "flows": [
+        {"id": 1, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "stages": [{"name": "tour"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1]},
+        {"stage": "hotel", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": null, "reported": []}
+      ]
+    },
+    {
+      "name": "a flow of another project does not count",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "projectId": 2, "sharesRequests": true, "stages": [{"name": "tour"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1]}
+      ]
+    },
+    {
+      "name": "a flow that moves to another project counts there at once",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "projectId": 2, "stages": [{"name": "tour"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1]},
+        {"stage": "pay", "changes": {"2": {"projectId": 1}}, "blockedReason": null, "reported": []},
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "changes": {"2": {"projectId": 3}}, "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1]}
+      ]
+    },
+    {
+      "name": "a flow with MONITOR does not count, although it has a run",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "enforcementMode": "MONITOR", "stages": [{"name": "tour"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1]}
+      ]
+    },
+    {
+      "name": "a flow with DISABLED does not count",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "enforcementMode": "DISABLED", "stages": [{"name": "tour"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1]}
+      ]
+    },
+    {
+      "name": "a flow that is switched off does not count, although its run is still there",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "stages": [{"name": "tour"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "changes": {"2": {"enabled": false}}, "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1]},
+        {"stage": "pay", "changes": {"2": {"enabled": true}}, "blockedReason": null, "reported": []}
+      ]
+    },
+    {
+      "name": "without any run, flows that share do not excuse each other",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "sharesRequests": true, "stages": [{"name": "tour"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "pay", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1, 2]}
+      ]
+    },
+    {
+      "name": "several flows that all share pass with a run of any of them",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "sharesRequests": true, "stages": [{"name": "tour"}, {"name": "pay"}]},
+        {"id": 3, "sharesRequests": true, "stages": [{"name": "gift"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1, 2, 3]},
+        {"stage": "gift", "blockedReason": null, "reported": []},
+        {"stage": "hotel", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": null, "reported": []}
+      ]
+    },
+    {
+      "name": "one of several flows does not share, so it blocks alone",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "sharesRequests": true, "stages": [{"name": "tour"}, {"name": "pay"}]},
+        {"id": 3, "stages": [{"name": "gift"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [3]}
+      ]
+    },
+    {
+      "name": "a flow that starts its run with the request does not count, because anybody can start one",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "stages": [{"name": "pay"}, {"name": "ticket"}]}
+      ],
+      "steps": [
+        {"stage": "pay", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1]},
+        {"stage": "ticket", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [2]}
+      ]
+    },
+    {
+      "name": "starting a run again does not count either, although there was one before",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "stages": [{"name": "tour"}, {"name": "ticket"}]},
+        {"id": 3, "stages": [{"name": "pay"}, {"name": "check"}]}
+      ],
+      "steps": [
+        {"stage": "hotel", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1]}
+      ]
+    },
+    {
+      "name": "a flow with a run always checks the request itself",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "breakfast"}, {"name": "pay"}]},
+        {"id": 2, "stages": [{"name": "tour"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "hotel", "blockedReason": null, "reported": []},
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": "FLOW_VIOLATION", "reported": [1]},
+        {"stage": "breakfast", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": null, "reported": []}
+      ]
+    },
+    {
+      "name": "the other flow has to allow the request",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "stages": [{"name": "tour"}, {"name": "pay", "requestValidator": "request.body.price == context.price"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "stores": {"price": 5}, "blockedReason": null, "reported": []},
+        {"stage": "pay", "body": {"price": 4}, "blockedReason": "FLOW_VIOLATION", "reported": [1, 2]},
+        {"stage": "pay", "body": {"price": 5}, "blockedReason": null, "reported": []}
+      ]
+    },
+    {
+      "name": "an expired run counts no more",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "stages": [{"name": "tour", "ttlMs": 60000}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "afterMs": 66000, "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1, 2]}
+      ]
+    },
+    {
+      "name": "an expired run of the flow that shares is no run",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel", "ttlMs": 60000}, {"name": "pay"}]},
+        {"id": 2, "stages": [{"name": "tour"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "hotel", "blockedReason": null, "reported": []},
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "afterMs": 66000, "blockedReason": null, "reported": []}
+      ]
+    },
+    {
+      "name": "a run that broke a rule in MONITOR counts no more after a change to ENFORCE",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "enforcementMode": "MONITOR", "stages": [{"name": "tour"}, {"name": "choose", "requestValidator": "request.body.ok == true"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "choose", "body": {"ok": false}, "blockedReason": null, "reported": [2]},
+        {"stage": "pay", "changes": {"2": {"enforcementMode": "ENFORCE"}}, "blockedReason": "FLOW_VIOLATION", "reported": [1, 2]}
+      ]
+    },
+    {
+      "name": "a run that kept the rules in MONITOR counts after a change to ENFORCE",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "enforcementMode": "MONITOR", "stages": [{"name": "tour"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "changes": {"2": {"enforcementMode": "ENFORCE"}}, "blockedReason": null, "reported": []}
+      ]
+    },
+    {
+      "name": "MONITOR reports what would be blocked if this flow were enforced, and nothing else",
+      "flows": [
+        {"id": 1, "enforcementMode": "MONITOR", "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "stages": [{"name": "tour"}, {"name": "pay"}]},
+        {"id": 3, "enforcementMode": "MONITOR", "stages": [{"name": "gift"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": null, "reported": [3]},
+        {"stage": "pay", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1, 2, 3]}
+      ]
+    },
+    {
+      "name": "two flows with MONITOR do not excuse each other, although one has a run",
+      "flows": [
+        {"id": 1, "enforcementMode": "MONITOR", "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
+        {"id": 2, "enforcementMode": "MONITOR", "sharesRequests": true, "stages": [{"name": "tour"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": null, "reported": [1]}
+      ]
+    },
+    {
+      "name": "runs on the server count too, until they end",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel", "storagePolicy": "SERVER"}, {"name": "pay"}]},
+        {"id": 2, "sharesRequests": true, "stages": [{"name": "tour", "storagePolicy": "SERVER"}, {"name": "pay"}]}
+      ],
+      "steps": [
+        {"stage": "tour", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": null, "reported": []},
+        {"stage": "pay", "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1, 2]}
+      ]
+    },
+    {
+      "name": "a run that a lookup finds counts",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "webhook"}]},
+        {"id": 2, "stages": [
+          {"name": "tour", "storagePolicy": "SERVER", "indexParams": "{'payment': [context.payment]}"},
+          {"name": "webhook", "resolutionPolicy": "IDENTIFIER_ONLY", "lookupParams": "{'payment': [request.body.payment]}"}
+        ]}
+      ],
+      "steps": [
+        {"stage": "tour", "stores": {"payment": "p-1"}, "blockedReason": null, "reported": []},
+        {"stage": "webhook", "sendsCookies": false, "body": {"payment": "p-2"}, "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1, 2]},
+        {"stage": "webhook", "sendsCookies": false, "body": {"payment": "p-1"}, "blockedReason": null, "reported": []}
+      ]
+    },
+    {
+      "name": "flows that all find their run with a lookup share a webhook",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [
+          {"name": "hotel", "storagePolicy": "SERVER", "indexParams": "{'payment': [context.payment]}"},
+          {"name": "webhook", "resolutionPolicy": "IDENTIFIER_ONLY", "lookupParams": "{'payment': [request.body.payment]}"}
+        ]},
+        {"id": 2, "sharesRequests": true, "stages": [
+          {"name": "tour", "storagePolicy": "SERVER", "indexParams": "{'payment': [context.payment]}"},
+          {"name": "webhook", "resolutionPolicy": "IDENTIFIER_ONLY", "lookupParams": "{'payment': [request.body.payment]}"}
+        ]}
+      ],
+      "steps": [
+        {"stage": "hotel", "stores": {"payment": "h-1"}, "blockedReason": null, "reported": []},
+        {"stage": "tour", "stores": {"payment": "t-1"}, "blockedReason": null, "reported": []},
+        {"stage": "webhook", "sendsCookies": false, "body": {"payment": "x-1"}, "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1, 2]},
+        {"stage": "webhook", "sendsCookies": false, "body": {"payment": "t-1"}, "blockedReason": null, "reported": []},
+        {"stage": "webhook", "sendsCookies": false, "body": {"payment": "h-1"}, "blockedReason": null, "reported": []},
+        {"stage": "webhook", "sendsCookies": false, "body": {"payment": "h-1"}, "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1, 2]}
+      ]
+    },
+    {
+      "name": "a run that a lookup finds but that may not go on is no excuse",
+      "flows": [
+        {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "webhook"}]},
+        {"id": 2, "stages": [
+          {"name": "tour", "storagePolicy": "SERVER", "indexParams": "{'payment': [context.payment]}"},
+          {"name": "webhook", "delayMinMs": 60000, "resolutionPolicy": "IDENTIFIER_ONLY", "lookupParams": "{'payment': [request.body.payment]}"}
+        ]}
+      ],
+      "steps": [
+        {"stage": "tour", "stores": {"payment": "p-1"}, "blockedReason": null, "reported": []},
+        {"stage": "webhook", "sendsCookies": false, "body": {"payment": "p-1"}, "blockedReason": "FLOW_RUN_NOT_FOUND", "reported": [1, 2]},
+        {"stage": "webhook", "sendsCookies": false, "afterMs": 60000, "body": {"payment": "p-1"}, "blockedReason": null, "reported": []}
+      ]
+    }
+  ]
+}

@@ -33,7 +33,7 @@ record SentRunCheck(
         }
         return version == null
                 ? withoutVersion(flow, reference)
-                : runCheck.newRuns().startOr(flow, otherVersion(version));
+                : runCheck.newRuns().start(flow).or(() -> runCheck.newRuns().unfitRun(flow, otherVersion(version)));
     }
 
     private Optional<FlowResult> withoutVersion(Flow flow, RunReference reference) {
@@ -63,7 +63,7 @@ record SentRunCheck(
                 result = runCheck.check(flow, runCheck.candidates(version, run, null, false), candidates, moment.now());
             }
             return result.isEmpty()
-                    ? runCheck.newRuns().missingRun(flow, otherVersion(version))
+                    ? runCheck.newRuns().unfitRun(flow, otherVersion(version))
                     : Optional.of(locks.lock(result.get()));
         } catch (RunLockException exception) {
             return runCheck.newRuns().insteadOf(flow, exception, candidates.get(0));

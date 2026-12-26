@@ -77,6 +77,19 @@ class OwnerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"CLIENT", "SERVER"})
+    void whenRunBelongsToSomebodyElse_thenItIsNoExcuseForAnotherFlow(String storage) {
+        use(
+                flow(1).sharingRequests().stage("hotel").stage("pay"),
+                flow(2).stage("tour", "storagePolicy", storage).stage("pay"));
+        pass(ALICE, "tour");
+
+        assertThat(send(BOB, cookies, "pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+        assertThat(send(NOBODY, cookies, "pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+        pass(ALICE, "pay");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CLIENT", "SERVER"})
     void whenUserSignsInHalfway_thenRunBelongsToThemFromThenOn(String storage) {
         use(booking(storage));
         pass(NOBODY, "book");
