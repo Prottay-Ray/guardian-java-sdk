@@ -92,3 +92,10 @@ tasks.register<JavaExec>("measureMemory") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass = "io.github.prottayray.guardian.core.internal.configuration.ConfigurationMemory"
 }
+
+// Not a test either. Every measurement starts a new Java process.
+tasks.register<JavaExec>("measureLoading") {
+    description = "Measures what starting with many flows and refreshing them costs."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "io.github.prottayray.guardian.core.internal.configuration.LoadingCost"
+}

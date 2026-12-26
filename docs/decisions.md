@@ -159,6 +159,8 @@ The saved copy is not secret, but nobody may change what is enforced. It has an 
 
 **What new runs of the affected flow use:** the version before it, as delivered by the server ([decision 5](#5-new-versions-across-services)). If that one is broken too, the version that this instance used last. If there is none, no new runs start, and the flow cannot protect its first request. When this instance can use no version at all, not even one of a run in progress, every request of the flow passes, also in `ENFORCE`: nobody knows then which requests are its stages, and blocking all requests of the application would be worse. The README says so, with the metric and the alert. A broken version is reported once, with an error in the log that names the flow, the version, the stage and the problem.
 
+**Every service compiles all expressions of a flow, also those of other services, which it never runs.** So services with the same version of the SDK agree on which versions they can use, and new runs stay on the version before. If each looked only at its own stages, one service would start runs that the next one has to refuse. Leaving the others out saves at most 0.3 s of a start with 200 flows, which is not worth it.
+
 A run that already uses the broken version cannot be checked. In `ENFORCE` its requests get 503 `FLOW_UNAVAILABLE`.
 
 #### Which versions are loaded when

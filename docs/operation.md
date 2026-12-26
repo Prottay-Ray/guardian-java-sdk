@@ -173,3 +173,18 @@ The flows themselves need little memory:
 Measured with `./gradlew measureMemory` and Java 17. Guardian only keeps versions that a run can still have, at most 31 days after they were replaced.
 
 **Let every request matcher begin with the method and the path,** such as `request.method == 'POST' && request.path.startsWith('/bookings/')`. Guardian then rules out most of them without running the expression. It understands `==`, `startsWith` and `endsWith` with a fixed text, joined with `&&` and `||`. Any other matcher, for example with `matches`, costs about 0.002 ms for every request of the application.
+
+### Start and refresh
+
+What loading the flows costs, with 5 versions of each flow, 5 stages in each version, and a server on the same computer that answers at once:
+
+| | 1 flow | 20 flows | 200 flows |
+|---|---|---|---|
+| Until the application can protect its flows | 0.3 s | 0.5 s | 1.2 s |
+| Loaded for this | 8 KB | 0.2 MB | 1.6 MB |
+| Older versions, loaded afterwards in the background | 0.02 s, 11 KB | 0.08 s, 0.2 MB | 0.3 s, 2.3 MB |
+| A refresh without a change | 2 ms, no content | 2 ms, no content | 2 ms, no content |
+| A refresh after one flow has a new version | 12 ms, 4 KB | 11 ms, 8 KB | 37 ms, 48 KB |
+| The saved copy | 5 KB | 83 KB | 0.8 MB |
+
+Measured with `./gradlew measureLoading` on an Apple M1 Pro with Java 17, while other programs kept it busy. The first row includes about 0.1 s for the first expression. It is mostly Java loading classes, and does not depend on the flows. A refresh happens on the background thread, so no request waits for it.
