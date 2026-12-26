@@ -25,7 +25,7 @@ public interface RunLock {
      * because it failed before, or has little room.
      *
      * @param next the run after the stage, null when it has ended. The store keeps it, or forgets it when it moves to the
-     *     client
+     *     client. A run that the client sent can end here too, and then the store only remembers that
      * @param olderStatesCanReturn whether the flow can move a run from the client to the store. Then {@link
      *     RunStore#enter} has to refuse all older states for as long as a client could use one, also after the end of the
      *     run

@@ -226,7 +226,7 @@ Each stage chooses in the console where the run is after it:
 | Storage | Where the run is | What is certain |
 |---|---|---|
 | **Client-side** | The client of the user keeps it, encrypted in a cookie. Your services store nothing | Nobody can skip a stage, or read, forge or change the run. But a client can send an older state again, so a stage can be repeated |
-| **Server-side** | A store of your services keeps it, which all services of the flow share. The client only has a reference | Also: this stage and the next one count exactly once in a run |
+| **Server-side** | A store of your services keeps it, which all services of the flow share. The client only has a reference | Also: this stage and the next one count exactly once in a run. A last stage can use it too, and then only a marker is stored that the run has ended |
 
 The store is a Redis of yours, not guardian-server. Add the library for it and its address. Spring Boot knows the version:
 

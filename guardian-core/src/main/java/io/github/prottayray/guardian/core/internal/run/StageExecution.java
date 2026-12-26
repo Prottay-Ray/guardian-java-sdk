@@ -50,9 +50,9 @@ public record StageExecution(
         }
     }
 
-    /** Whether the run still has to be locked, because this stage brings it to the store. */
+    /** Whether the run still has to be locked, because this stage brings it or its end to the store. */
     boolean needsLock() {
-        return lock == null && stage.isStoredIn(StoragePolicy.SERVER);
+        return lock == null && (stage.isStoredIn(StoragePolicy.SERVER) || before != null && stage.storesEnd());
     }
 
     /** The context that the handler sees. */

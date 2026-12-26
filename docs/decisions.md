@@ -194,7 +194,7 @@ A run can last 30 days, so a flow that changes often has many versions in use. L
 
 **Memory:** expressions with the same text are compiled once and shared. 50 flows with 20 versions of 15 stages then need 14 to 24 MB. Only when each version changes every expression, it is 158 MB. **Rejected:** compiling older versions when a request needs them. It would only help in this unlikely case, and the first request would wait for the compiler.
 
-**Redis is optional.** Without properties for `guardian.redis`, everything that only uses `CLIENT` works, and nothing is reported. A stage needs Redis when its run can be there before or after it, or when it uses a lookup. If such a stage of this service is delivered without Redis being configured:
+**Redis is optional.** Without properties for `guardian.redis`, everything that only uses `CLIENT` works, and nothing is reported. A stage needs Redis when its run can be there before or after it, when it is a last one with `SERVER`, or when it uses a lookup. If such a stage of this service is delivered without Redis being configured:
 
 - The log has an error that names the flow, the stages and the missing properties.
 - In `ENFORCE`, these stages answer 503 `FLOW_UNAVAILABLE`, as if Redis were down. All other stages and flows work.
@@ -442,7 +442,7 @@ long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
 
 | Run before → after the stage | Two requests at the same time |
 |---|---|
-| `CLIENT` → `CLIENT`, or `CLIENT` → last stage | Both can pass. Redis is not used, and nothing else could notice |
+| `CLIENT` → `CLIENT`, or `CLIENT` → last stage without `SERVER` | Both can pass. Redis is not used, and nothing else could notice |
 | All others | The second one is rejected at once with `FLOW_RUN_BUSY` |
 
 - The lock is held for as long as the handler runs, for 30 seconds at a time with renewal every 10 seconds, and for one hour at most. When saving, one Lua script checks the owner of the lock, the revision and the [visit number](#27-old-cookies).
@@ -454,7 +454,7 @@ long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
 
 **The documentation has to say:**
 
-- Between two `CLIENT` stages, parallel and repeated requests can both pass. A stage that must count once needs `SERVER` on itself or on every stage before it.
+- Between two `CLIENT` stages, parallel and repeated requests can both pass. A stage that must count once needs `SERVER` on itself, also when it is the last one, or on every stage before it.
 - The lock does not make business logic run exactly once. If an instance stops between the handler and saving, the stage can be repeated. Applications that call external systems still need their own idempotency keys.
 
 ### 15. Failure after the handler ran
@@ -756,12 +756,16 @@ The same program tried about 6,500 random flows of up to five stages. The marker
 
 A flow needs a marker only when a `CLIENT` stage can lead to a `SERVER` stage.
 
+**A last stage can use `SERVER` too.** Nothing of the run is needed after it, so its success leaves only the marker, with the visit number of the cookie plus one, until the phase of the cookie ends. It is as if the run had moved to the store and ended there at once. So the last stage counts exactly once, although the run was never in the store. Until the success there is only the lock, and a refused request does not even take that. When the run is on the server already, its end is certain anyway, and this setting changes nothing.
+
+**When all stages after a `CLIENT` stage use `SERVER`, only one of them can be taken,** also when they are last ones. All of them need the same visit number, and the first success raises it.
+
 **What the rule does not say,** and the documentation has to:
 
 | Situation | Advice |
 |---|---|
 | **An old cookie has old values.** Somebody adds the price to the context, changes the basket, and pays with the cookie from before. The payment counts once, but with the old price | The payment has to use the price of the application, or the stage that sets the price uses `SERVER` |
-| **An old cookie can take another branch.** *Create* leads to *Pay* (`SERVER`) and to *Cancel* (last stage). With `SERVER` only on *Pay*, somebody can pay and then cancel, or cancel and then pay | When only one branch may be taken, the stage before it uses `SERVER` |
+| **An old cookie can take another branch.** *Create* leads to *Pay* (`SERVER`) and to *Cancel* (last stage). With `SERVER` only on *Pay*, somebody can pay and then cancel, or cancel and then pay | When only one branch may be taken, every branch uses `SERVER`, or the stage before them does |
 | **Limits do not hold against old cookies in `CLIENT`.** `repeat_max` and `delay_min_ms` can be avoided by sending the cookie from before | A stage that checks a code or sends a message uses `SERVER` |
 | **The rule counts successes in one run.** A new run can pay again, and so can a request whose success could not be saved | Business rules and idempotency keys stay with the application |
 | **Redis can forget.** After a restart without saved data, a failover that lost the last writes, or evicted keys, an old cookie from before Redis works again until its phase ends. For the same reason, two requests can both get the lock around a failover | Use the `noeviction` policy, persistence and a replica |

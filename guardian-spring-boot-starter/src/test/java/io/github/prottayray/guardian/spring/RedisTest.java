@@ -7,6 +7,7 @@ import io.github.prottayray.guardian.fixture.RedisServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -67,6 +68,12 @@ class RedisTest {
                             "lookupParams",
                             "{'charge': [request.query.id]}")
                     .stage("echo")
+                    .build(),
+            // Only the end of the run is in Redis. One of the two last stages can be done.
+            flow(6).stage("carts")
+                    .stage("slow-checkouts", "storagePolicy", "SERVER")
+                    .separateStage("slow-cancellations", "storagePolicy", "SERVER")
+                    .connect(1, 3)
                     .build());
 
     private static RedisServer redis;
@@ -115,11 +122,14 @@ class RedisTest {
             strings = {
                 "bookings slow-payments",
                 "status?status=200&state=x slow-refunds",
-                "disabled-bookings slow-exports"
+                "disabled-bookings slow-exports",
+                "carts slow-checkouts",
+                "carts slow-checkouts slow-cancellations"
             })
     void whenManySendTheSameCookieToAllInstances_thenHandlerSucceedsExactlyOnce(String stages)
             throws InterruptedException, ExecutionException {
         String[] paths = stages.split(" ");
+        String[] targets = Arrays.stream(paths).skip(1).map(path -> "/" + path).toArray(String[]::new);
         List<Browser> addresses =
                 instances.stream().map(TestApplication::newBrowser).toList();
         ExecutorService users = Executors.newFixedThreadPool(PARALLEL_REQUESTS);
@@ -128,12 +138,15 @@ class RedisTest {
                 Browser user = instances.get(0).newBrowser();
                 assertThat(user.post("/" + paths[0]).statusCode()).isEqualTo(200);
                 SlowHandlers.SUCCESSES.set(0);
-                List<HttpResponse<String>> responses = sendAll(users, user, addresses, "/" + paths[1]);
+                List<HttpResponse<String>> responses = sendAll(users, user, addresses, targets);
 
                 assertThat(SlowHandlers.SUCCESSES).hasValue(1);
                 assertThat(responses)
                         .filteredOn(response -> response.statusCode() == 200)
                         .hasSize(1);
+                for (String target : targets) {
+                    assertThat(user.post(target).body()).as("an old cookie").contains("FLOW_");
+                }
                 assertThat(responses)
                         .filteredOn(response -> response.statusCode() != 200)
                         .allSatisfy(response -> assertThat(response.body())
@@ -145,11 +158,12 @@ class RedisTest {
     }
 
     private static List<HttpResponse<String>> sendAll(
-            ExecutorService users, Browser user, List<Browser> addresses, String path)
+            ExecutorService users, Browser user, List<Browser> addresses, String... paths)
             throws InterruptedException, ExecutionException {
         List<Callable<HttpResponse<String>>> requests = new ArrayList<>();
         for (int number = 0; number < PARALLEL_REQUESTS; number++) {
             Browser copy = user.at(addresses.get(number % INSTANCES));
+            String path = paths[number / INSTANCES % paths.length];
             requests.add(() -> copy.post(path));
         }
         List<HttpResponse<String>> responses = new ArrayList<>();
@@ -243,7 +257,19 @@ class RedisTest {
             flowContext.put("chargeId", id);
         }
 
-        @PostMapping({"/slow-payments", "/slow-refunds", "/slow-exports", "/charge-webhooks"})
+        @PostMapping("/carts")
+        void fill() {
+            // Nothing to keep.
+        }
+
+        @PostMapping({
+            "/slow-payments",
+            "/slow-refunds",
+            "/slow-exports",
+            "/charge-webhooks",
+            "/slow-checkouts",
+            "/slow-cancellations"
+        })
         String pay() throws InterruptedException {
             Thread.sleep(20);
             SlowHandlers.SUCCESSES.incrementAndGet();

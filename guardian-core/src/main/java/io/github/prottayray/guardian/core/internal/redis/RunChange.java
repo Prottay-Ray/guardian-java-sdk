@@ -4,6 +4,7 @@ import io.github.prottayray.guardian.core.internal.run.Run;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -35,6 +36,10 @@ record RunChange(
         if (next != null && olderStatesCanReturn) {
             arguments.add(Long.toString(next.visit()));
             arguments.add(toRedisTime(markerNeededUntil(next)));
+        } else if (sentRun != null && olderStatesCanReturn) {
+            // The run ends here, as if it had moved to Redis and expired at once.
+            arguments.add(Long.toString(sentRun.visit() + 1));
+            arguments.add(toRedisTime(Objects.requireNonNull(sentRun.clientStayEndsAt())));
         } else {
             arguments.addAll(List.of(NONE, NONE));
         }

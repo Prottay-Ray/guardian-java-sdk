@@ -156,7 +156,7 @@ public final class FlowBuilder {
                         id,
                         stage.getOrDefault("serviceName", FakeGuardianServer.SERVICE_NAME),
                         stage.get("name"),
-                        isLast ? "null" : quote(stage.getOrDefault("storagePolicy", "CLIENT")),
+                        storagePolicy(stage, isLast),
                         isLast ? "null" : stage.getOrDefault("ttlMs", DAY_MS),
                         stage.getOrDefault("contextWhitelist", "null"),
                         quote(stage.get("requestMatcher")),
@@ -169,6 +169,12 @@ public final class FlowBuilder {
                         stage.getOrDefault("repeatMax", "1"),
                         quote(stage.get("requestValidator")),
                         quote(stage.get("responseValidator")));
+    }
+
+    /** A last stage only has one when it is {@code SERVER}. */
+    private static String storagePolicy(Map<String, String> stage, boolean isLast) {
+        String policy = stage.getOrDefault("storagePolicy", "CLIENT");
+        return isLast && !"SERVER".equals(policy) ? "null" : quote(policy);
     }
 
     private static String quote(String text) {

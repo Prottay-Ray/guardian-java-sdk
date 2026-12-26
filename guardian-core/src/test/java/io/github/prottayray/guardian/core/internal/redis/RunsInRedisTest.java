@@ -3,6 +3,8 @@ package io.github.prottayray.guardian.core.internal.redis;
 import static io.github.prottayray.guardian.fixture.FlowBuilder.flow;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.prottayray.guardian.core.internal.configuration.Flow;
+import io.github.prottayray.guardian.core.internal.configuration.TestConfiguration;
 import io.github.prottayray.guardian.core.internal.request.FlowGuard;
 import io.github.prottayray.guardian.core.internal.request.GuardedRequest;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
@@ -86,6 +88,63 @@ class RunsInRedisTest {
         pass("confirm");
         browser = before;
         assertThat(send("pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+    }
+
+    @Test
+    void whenLastStageStoresItsEnd_thenRunEndsOnceAndOnlyTheMarkerStays() {
+        use(flow(1).stage("book")
+                .stage("change", "ttlMs", "60000")
+                .stage("pay", SERVER)
+                .separateStage("cancel", SERVER)
+                .connect(2, 4));
+        pass("book");
+        assertThat(send("pay").blockedWith()).contains(Verdict.VIOLATION);
+        assertThat(world.redis.calls).as("for a refused request").isZero();
+        pass("change");
+        Map<String, String> old = browser;
+
+        send("pay").complete(500, Map.of());
+        assertThat(world.redis.entries).as("without a success").isEmpty();
+        pass("pay");
+
+        assertThat(browser).isEmpty();
+        assertThat(world.redis.entries.keySet())
+                .filteredOn(key -> !key.contains(":lock:"))
+                .singleElement()
+                .asString()
+                .contains(":visit:");
+        browser = old;
+        assertThat(send("pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+        assertThat(send("cancel").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+        world.waitFor(Duration.ofDays(2));
+        assertThat(send("pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MONITOR", "DISABLED"})
+    void whenLastStageStoresItsEndButIsNotEnforced_thenRedisNeverBlocksRequests(String mode) {
+        use(flow(1).mode(mode).stage("book").stage("pay", SERVER));
+        pass("book");
+        Map<String, String> old = browser;
+        world.redis.isDown = true;
+
+        pass("pay");
+
+        world.redis.isDown = false;
+        world.waitFor(PausingScripts.PAUSE);
+        browser = old;
+        pass("pay");
+    }
+
+    @Test
+    void whenOnlyLastStageStoresItsEnd_thenItStillNeedsRedis() {
+        assertThat(new TestConfiguration(
+                                flow(1).stage("book").stage("pay", SERVER).build())
+                        .current()
+                        .orElseThrow()
+                        .flows())
+                .flatExtracting(Flow::stagesWithServerSideStorage)
+                .containsExactly("pay");
     }
 
     @Test

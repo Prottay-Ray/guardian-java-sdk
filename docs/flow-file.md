@@ -75,7 +75,7 @@ A field that is not listed here is an error, so a misspelled name cannot go unno
 | `name` | Yes | The name of the stage. Tests use it, so no other stage of the flow can have it. guardian-server refuses such a version too, and does not distinguish between `Pay` and `pay` |
 | `service` | Yes | The **name** of the service, as in `guardian.service-name`. At least one stage must belong to your application |
 | `type` | No, `API` | Always `API` |
-| `storagePolicy` | Except on last stages | `CLIENT` or `SERVER` |
+| `storagePolicy` | Except on last stages | `CLIENT` or `SERVER`. A last stage can only have `SERVER`, and then it counts exactly once |
 | `ttlMs` | Except on last stages | How long the next stage can take. At most 24 hours with `CLIENT`, and 30 days with `SERVER` |
 | `contextWhitelist` | No | The names of the values to keep. Without it, all are kept. `[]` keeps none |
 | `identifier.requestMatcher` | Yes | Which requests are this stage |

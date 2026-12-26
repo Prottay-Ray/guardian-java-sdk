@@ -29,14 +29,15 @@ public record FlowVersion(
     /** Whether runs use both storages, so that a client could bring an older state back to the store. */
     public boolean usesBothStorages() {
         return stages.stream().anyMatch(stage -> stage.isStoredIn(StoragePolicy.CLIENT))
-                && stages.stream().anyMatch(stage -> stage.isStoredIn(StoragePolicy.SERVER));
+                && stages.stream().anyMatch(stage -> stage.isStoredIn(StoragePolicy.SERVER) || stage.storesEnd());
     }
 
-    /** The stages of this service whose run is in the store before or after them, or that look for it there. */
+    /** The stages of this service whose run or its end is in the store before or after them, or that look for it there. */
     List<Stage> stagesWithServerSideStorage() {
         return stages.stream()
                 .filter(Stage::ownedByThisService)
                 .filter(stage -> stage.isStoredIn(StoragePolicy.SERVER)
+                        || stage.storesEnd()
                         || stage.findsRunByLookup(true)
                         || stages.stream()
                                 .anyMatch(before -> before.isStoredIn(StoragePolicy.SERVER) && connects(before, stage)))

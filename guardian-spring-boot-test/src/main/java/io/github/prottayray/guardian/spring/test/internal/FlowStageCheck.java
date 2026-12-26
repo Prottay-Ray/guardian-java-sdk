@@ -25,8 +25,12 @@ record FlowStageCheck(FileFlow flow, FileStage stage, List<String> problems) {
         checkIndex();
         if (flow.hasNext(stage)) {
             checkStorage();
-        } else if (stage.storagePolicy() != null || stage.ttlMs() != null || stage.contextWhitelist() != null) {
-            report("is a last one, so it cannot have a storagePolicy, ttlMs or contextWhitelist");
+        } else if (stage.storagePolicy() == StoragePolicy.CLIENT
+                || stage.ttlMs() != null
+                || stage.contextWhitelist() != null
+                || isIndexed()) {
+            report(
+                    "is a last one, so it cannot have a ttlMs, contextWhitelist, indexParams or the storagePolicy CLIENT");
         }
         checkDelay(stage.validator());
         checkRepetition(stage.validator());

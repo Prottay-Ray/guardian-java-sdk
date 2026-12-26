@@ -226,6 +226,20 @@ public abstract class RunStoreContract {
     }
 
     @Test
+    void whenRunOfTheClientEndsInTheStore_thenNoStateOfItEntersAgain() throws RunLockException {
+        Run first = withClient(Run.newId(), 0, HOUR);
+        RunLock lock = store.enter(FLOW, first);
+        assertVerdict(Verdict.BUSY, () -> otherInstance.enter(FLOW, first));
+
+        lock.save(null, true, NO_INDEX);
+
+        for (int minutes = 0; minutes < 70; minutes += 5) {
+            assertVerdict(Verdict.RUN_NOT_FOUND, () -> otherInstance.enter(FLOW, first));
+            world.waitFor(Duration.ofMinutes(5));
+        }
+    }
+
+    @Test
     void whenRequestThatBringsRunIsReleased_thenSameStateCanEnterAgain() throws RunLockException {
         Run sent = withClient(Run.newId(), 0, HOUR);
 

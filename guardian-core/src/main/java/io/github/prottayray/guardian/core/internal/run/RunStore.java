@@ -38,7 +38,7 @@ public interface RunStore {
     RunLock start(long flowId) throws RunLockException;
 
     /**
-     * Locks a run that the client sent and that is about to move to the store. A client can send every state that it
+     * Locks a run that the client sent and that is about to move to the store, or to end there. A client can send every state that it
      * ever had, so this fails with {@link Verdict#RUN_NOT_FOUND} when the run has moved on from this state, also after it
      * has ended, and when its stay with the client is over. Decision 27 has the reasons.
      *
