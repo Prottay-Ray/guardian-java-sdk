@@ -248,9 +248,9 @@ The flows themselves need little memory:
 
 | 50 flows with 20 versions of 15 stages | Memory |
 |---|---|
-| All versions have the same expressions | 14 MB |
-| Each version changes the expressions of one stage | 24 MB |
-| Each version changes all expressions | 158 MB |
+| All versions have the same expressions | 15 MB |
+| Each version changes the expressions of one stage | 25 MB |
+| Each version changes all expressions | 166 MB |
 
 Measured with `./gradlew measureMemory` and Java 17. Guardian only keeps versions that a run can still have, at most 31 days after they were replaced.
 
