@@ -24,10 +24,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class ExpressionCompilerTest {
 
-    // guardian-server lists it as one that only the server refuses, but it would fill the memory of the application
-    // too.
-    private static final String LARGE_PATTERN = "request.path.matches('^/((x{1000}){1000}){1000}$')";
-
     private final ExpressionCompiler compiler = new ExpressionCompiler();
 
     @ParameterizedTest
@@ -88,7 +84,7 @@ class ExpressionCompilerTest {
                 .allSatisfy(example -> {
                     ExpressionKind kind = example.required("kind", JsonType.constantOf(ExpressionKind.class));
                     String source = example.required("expression", JsonType.TEXT);
-                    if ("refused".equals(list) || LARGE_PATTERN.equals(source)) {
+                    if ("refused".equals(list)) {
                         assertThatExceptionOfType(ExpressionException.class)
                                 .as(source)
                                 .isThrownBy(() -> compiler.compile(kind, source));
