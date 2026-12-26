@@ -43,7 +43,13 @@ public final class StateMetrics {
         MultiGauge unusable = MultiGauge.builder("guardian.unusable.versions")
                 .description("1 for each version that this application received but cannot use")
                 .register(registry);
-        refresher.tell(configuration -> showUnusable(unusable, configuration));
+        MultiGauge unreadable = MultiGauge.builder("guardian.unreadable.settings")
+                .description("1 for each flow whose newest setting this application cannot read")
+                .register(registry);
+        refresher.tell(configuration -> {
+            showUnusable(unusable, configuration);
+            showUnreadable(unreadable, configuration);
+        });
     }
 
     private static double age(RefreshHistory history) {
@@ -67,6 +73,17 @@ public final class StateMetrics {
                                 FlowTags.of(version.flowId(), version.flowName())
                                         .and("version", Long.toString(version.versionNumber()))
                                         .and("mode", modeOf(version), "effect", nameOf(version.effect())),
+                                1))
+                        .toList(),
+                true);
+    }
+
+    private static void showUnreadable(MultiGauge gauge, Configuration configuration) {
+        gauge.register(
+                configuration.unreadableSettings().stream()
+                        .map(setting -> MultiGauge.Row.of(
+                                FlowTags.of(setting.flowId(), setting.flowName())
+                                        .and("effect", setting.usesLastSetting() ? "last_setting" : "unprotected"),
                                 1))
                         .toList(),
                 true);

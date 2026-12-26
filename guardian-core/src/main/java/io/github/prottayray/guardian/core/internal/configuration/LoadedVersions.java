@@ -46,6 +46,10 @@ final class LoadedVersions {
         versions.put(version.id(), version);
     }
 
+    boolean has(UUID id) {
+        return versions.containsKey(id);
+    }
+
     boolean hasAll(Collection<UUID> ids) {
         return versions.keySet().containsAll(ids);
     }

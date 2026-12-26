@@ -70,12 +70,13 @@ class DeliveryExamplesTest {
         server.answerNext(200, "application/json", text(answer));
 
         DeliveredSettings delivered = client.loadSettings(null).orElseThrow();
-        FlowSettings settings = FlowSettings.read(new DeliveredSettings(
-                delivered.snapshotId(),
-                delivered.environment(),
-                delivered.audienceId(),
-                delivered.flows(),
-                Duration.ZERO));
+        FlowSettings settings = new SettingsReader(null, id -> true)
+                .read(new DeliveredSettings(
+                        delivered.snapshotId(),
+                        delivered.environment(),
+                        delivered.audienceId(),
+                        delivered.flows(),
+                        Duration.ZERO));
 
         Map<String, Object> read = new LinkedHashMap<>(answer);
         read.put("snapshotId", delivered.snapshotId());

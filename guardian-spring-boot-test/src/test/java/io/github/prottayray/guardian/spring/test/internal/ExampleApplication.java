@@ -173,6 +173,7 @@ final class ExampleApplication implements AutoCloseable, DecisionListener {
                             configuration.environment(),
                             null,
                             configuration.flow(flowId).stream().toList(),
+                            List.of(),
                             List.of()));
         }
 

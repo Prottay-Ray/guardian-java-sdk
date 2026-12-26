@@ -60,7 +60,7 @@ public final class TestConfiguration implements ConfigurationSource {
         for (SampleFlow flow : flows) {
             versions.add(json(flow.version()));
         }
-        current = compiler.compile(FlowSettings.read(settings), versions, current);
+        current = compiler.compile(new SettingsReader(null, versions::has).read(settings), versions, current);
         return current;
     }
 

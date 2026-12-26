@@ -11,13 +11,15 @@ import org.jspecify.annotations.Nullable;
  * @param flows in the order of their IDs, in which runs are locked too. So two requests never block each other
  * @param audienceId null when this application has none
  * @param unusableVersions versions that were delivered but cannot be used
+ * @param unreadableSettings flows whose newest setting cannot be read. Without an older one, they are not in the flows
  */
 public record Configuration(
         String snapshotId,
         Environment environment,
         @Nullable String audienceId,
         List<Flow> flows,
-        List<UnusableVersion> unusableVersions) {
+        List<UnusableVersion> unusableVersions,
+        List<UnreadableSetting> unreadableSettings) {
 
     public Optional<Flow> flow(long flowId) {
         return flows.stream().filter(flow -> flow.id() == flowId).findFirst();

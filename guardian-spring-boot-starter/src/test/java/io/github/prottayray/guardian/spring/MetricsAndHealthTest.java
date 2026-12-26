@@ -248,6 +248,21 @@ class MetricsAndHealthTest {
         }
     }
 
+    @Test
+    void whenSettingCannotBeRead_thenMetricAndHealthNameTheFlow() {
+        List<SampleFlow> flows = List.of(
+                flow(1).stage("bookings").build(),
+                flow(2).mode("STRICT").stage("status").build());
+        try (TestApplication application = TestApplication.start(flows, Monitoring.PROPERTIES)) {
+            Monitoring monitoring = new Monitoring(application);
+
+            assertThat(monitoring.metric("guardian_unreadable_settings", "flow=\"Flow 2\"", "effect=\"unprotected\""))
+                    .isEqualTo(1);
+            assertThat(monitoring.get("health/guardian").body())
+                    .contains(UNKNOWN, "flow \\\"Flow 2\\\" (2): UNPROTECTED");
+        }
+    }
+
     private static SampleFlow unusable(FlowBuilder flow) {
         return flow.build().with("requires", "[\"SOMETHING_NEW\"]");
     }

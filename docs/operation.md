@@ -14,6 +14,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 | How old are the flows? | `guardian_configuration_age_seconds`. It is infinite when there are none. After a start from saved flows, it counts from when they were saved |
 | Does refreshing work? | `guardian_configuration_refreshes_total`, with the result `succeeded` or `failed` and a reason such as `unreachable`, or `rejected` when guardian-server refuses the credential |
 | Which versions cannot be used? | `guardian_unusable_versions` has the value 1 for each, and [its label `effect`](#when-a-version-cannot-be-used) says what this means for requests |
+| Which flows have a setting that this SDK cannot read? | `guardian_unreadable_settings` has the value 1 for each. `effect` is `last_setting` when the flow goes on with the last one, or `unprotected` when there is none, so that nothing enforces the flow here |
 | Did a `FlowRefusalListener` miss something? | `guardian_refusals_dropped_total` |
 
 These are the names in Prometheus. In Micrometer, they have dots, such as `guardian.requests`. Flows are in the labels `flow` and `flow_id`, and stages in `stage`. No label contains a value of a request, a user or a run.
@@ -40,6 +41,7 @@ guardian_configuration_age_seconds > 600
 increase(guardian_configuration_refreshes_total{reason="rejected"}[10m]) > 0
 guardian_redis_available == 0
 guardian_unusable_versions > 0
+guardian_unreadable_settings > 0
 increase(guardian_stages_total{result="not_saved"}[10m]) > 0
 ```
 

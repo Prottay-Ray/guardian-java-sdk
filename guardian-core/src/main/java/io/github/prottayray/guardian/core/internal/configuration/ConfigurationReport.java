@@ -15,6 +15,7 @@ final class ConfigurationReport {
     private final boolean hasServerSideStorage;
     private @Nullable String lastSnapshotId;
     private List<UnusableVersion> unusableVersions = List.of();
+    private List<UnreadableSetting> unreadableSettings = List.of();
     private List<String> withoutStorage = List.of();
     private boolean clockDiffers;
 
@@ -44,7 +45,29 @@ final class ConfigurationReport {
             }
         }
         unusableVersions = configuration.unusableVersions();
+        reportUnreadable(configuration.unreadableSettings());
         reportMissingStorage(configuration);
+    }
+
+    private void reportUnreadable(List<UnreadableSetting> unreadable) {
+        for (UnreadableSetting setting : unreadable) {
+            if (!unreadableSettings.contains(setting)) {
+                LOG.error(
+                        "The setting of flow \"{}\" (flow {}) cannot be read. {}. {}. All other flows are up to date."
+                                + " Mostly this SDK is too old for the setting, so update it",
+                        setting.flowName(),
+                        setting.flowId(),
+                        setting.problem(),
+                        setting.usesLastSetting()
+                                ? "The flow goes on with its last setting, so changes in the console do not reach it, also"
+                                        + " not switching it off"
+                                : "THIS FLOW PROTECTS NOTHING HERE, because there is no older setting");
+            }
+        }
+        if (unreadable.isEmpty() && !unreadableSettings.isEmpty()) {
+            LOG.info("The settings of all flows can be read again");
+        }
+        unreadableSettings = unreadable;
     }
 
     private static String consequenceOf(UnusableVersion unusable) {

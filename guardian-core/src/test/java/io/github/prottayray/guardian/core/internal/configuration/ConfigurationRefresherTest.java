@@ -113,9 +113,7 @@ class ConfigurationRefresherTest {
     @Test
     void whenRefreshIsInvalid_thenLastConfigurationStays() throws ConfigurationLoadException {
         start(Duration.ofSeconds(5), true);
-        server.publish(
-                SampleFlow.of(1, 10).with("enabled", "false"),
-                SampleFlow.of(2, 20).with("enforcementMode", "\"NEW\""));
+        server.answerNext(200, "application/json", "{\"contractVersion\": \"1\"}");
 
         waitUntil(() -> !messages(Level.WARN).isEmpty());
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.tuple;
 
+import io.github.prottayray.guardian.core.internal.client.DeliveredSettings;
 import io.github.prottayray.guardian.core.internal.configuration.UnusableVersion.Effect;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
@@ -245,10 +246,15 @@ class ConfigurationCompilerTest {
     }
 
     @Test
-    void whenSettingCannotBeRead_thenWholeDocumentIsRejected() {
-        assertThatExceptionOfType(JsonException.class)
-                .isThrownBy(() -> use(SampleFlow.of(1, 10).with("enforcementMode", "\"STRICT\"")))
-                .withMessage("enforcementMode has the unknown value STRICT");
+    void whenIdOfFlowCannotBeRead_thenWholeAnswerIsRejected() throws JsonException {
+        DeliveredSettings settings = new DeliveredSettings(
+                "snapshot",
+                TestConfiguration.json("{\"id\": 1, \"name\": \"Development\", \"type\": \"DEVELOPMENT\"}"),
+                null,
+                List.of(TestConfiguration.json("{\"id\": \"one\"}")),
+                Duration.ZERO);
+
+        assertThatExceptionOfType(JsonException.class).isThrownBy(() -> configuration.use(settings));
     }
 
     private static SampleFlow published(long versionId, long publishedVersionId) {

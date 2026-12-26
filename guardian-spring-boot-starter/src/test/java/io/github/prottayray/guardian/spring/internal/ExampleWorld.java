@@ -87,6 +87,7 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
                         configuration.environment(),
                         null,
                         configuration.flow(flowId).stream().toList(),
+                        List.of(),
                         List.of()));
     }
 

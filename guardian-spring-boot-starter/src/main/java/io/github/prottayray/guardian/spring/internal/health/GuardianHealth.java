@@ -9,6 +9,7 @@ import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Says whether Guardian can protect everything that it should. It only reads what is known already, so it never waits.
@@ -38,20 +39,34 @@ public final class GuardianHealth {
         if (configuration == null) {
             return new Report(false, details);
         }
-        List<String> unusable = configuration.unusableVersions().stream()
-                .map(version -> "version " + version.versionNumber() + " of "
-                        + name(version.flowName(), version.flowId()) + ": "
-                        + version.effect())
-                .toList();
         List<String> withoutStorage = redis == RedisState.NOT_CONFIGURED ? flowsWithRedis(configuration) : List.of();
+        List<String> unusable = unusableVersions(configuration);
+        List<String> unreadable = unreadableSettings(configuration);
         details.put("environment", configuration.environment().name());
         details.put("flows", configuration.flows().size());
         putUnlessEmpty(details, "unusableVersions", unusable);
+        putUnlessEmpty(details, "unreadableSettings", unreadable);
         putUnlessEmpty(details, "flowsWithoutRedis", withoutStorage);
         boolean isRedisFine = redis == RedisState.AVAILABLE || redis == RedisState.NOT_CONFIGURED;
         return new Report(
-                history.lastFailure().isEmpty() && isRedisFine && unusable.isEmpty() && withoutStorage.isEmpty(),
+                history.lastFailure().isEmpty()
+                        && isRedisFine
+                        && Stream.of(unusable, unreadable, withoutStorage).allMatch(List::isEmpty),
                 details);
+    }
+
+    private static List<String> unusableVersions(Configuration configuration) {
+        return configuration.unusableVersions().stream()
+                .map(version -> "version " + version.versionNumber() + " of "
+                        + name(version.flowName(), version.flowId()) + ": " + version.effect())
+                .toList();
+    }
+
+    private static List<String> unreadableSettings(Configuration configuration) {
+        return configuration.unreadableSettings().stream()
+                .map(setting -> name(setting.flowName(), setting.flowId()) + ": "
+                        + (setting.usesLastSetting() ? "LAST_SETTING" : "UNPROTECTED"))
+                .toList();
     }
 
     private static List<String> flowsWithRedis(Configuration configuration) {

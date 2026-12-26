@@ -169,8 +169,10 @@ The saved copy is not secret, but nobody may change what is enforced. It has an 
 - The answers are packed with gzip, because expressions and IDs repeat a lot. The unpacked answer may have 64 MB at most, so a wrong or evil answer cannot fill the memory of the application. 100 versions have about 0.3 MB.
 - Load the settings of all flows first, and then only the versions that this instance does not have. A version never changes. See [below](#which-versions-are-loaded-when).
 - When a refresh fails, keep the last valid configuration without a time limit. Report its age in health and metrics.
-- An answer is used as a whole or not at all. An unknown `contractVersion`, a missing field or an unreadable setting rejects all of it, and so does a load that stops before the versions for new runs are there.
+- An answer is used as a whole or not at all. An unknown `contractVersion`, a missing field or a flow whose ID cannot be read rejects all of it, and so does a load that stops before the versions for new runs are there.
 - **A version that cannot be used affects only its flow.** This is the case when an expression does not compile, or when a stage is incomplete. The settings of all flows still apply, so another flow can be switched off in an emergency.
+
+- **A setting that cannot be read affects only its flow.** See [below](#a-setting-that-cannot-be-read).
 
 **What new runs of the affected flow use,** the first of these that this instance can use:
 
@@ -209,6 +211,19 @@ So one service may be able to use a version that another one cannot. This is rar
 **A version can need rules that this SDK does not know.** It names them in `requires`, which is empty in 1.0. A name that the SDK does not know makes the version unusable, whatever else it contains. Without this, an older SDK would ignore a field that it does not know, and enforce something else than the console shows.
 
 A run that already uses the broken version cannot be checked. In `ENFORCE` its requests get 503 `FLOW_UNAVAILABLE`.
+
+#### A setting that cannot be read
+
+This happens when a newer guardian-server sends something that this SDK does not know, such as a new mode. **Changed:** before, it rejected the whole answer, so that no flow got any update, and nobody could switch off another flow in an emergency.
+
+- **The flow keeps its last setting that could be read.** It is also in the saved flows, so it is still there after a restart, whether guardian-server answers or not. The flow goes on as before, and no change in the console reaches it until its setting can be read. Then it can also be switched off again.
+- **Without such a setting, the flow is not enforced here.** Guardian knows neither whether it is switched on nor its mode, and to enforce a flow that nobody wants enforced would be worse. Its requests pass, and nothing counts them.
+- **Both are loud:** an error in the log, `unreadableSettings` in the health, and the metric `guardian_unreadable_settings` with the label `effect`, which is `last_setting` or `unprotected`.
+- **Versions of the new setting are loaded** when their IDs can be read, because a service with a newer SDK may start runs with them.
+- **All other flows are up to date.** Only when the ID of a flow cannot be read, the whole answer is rejected, because every flow could be meant.
+- After a start with saved flows, the first request to guardian-server has no `If-None-Match`. Otherwise an application whose SDK was just updated would go on with the old setting, because "nothing changed" since it was saved.
+
+**Rejected:** apply the parts of the setting that can be read, such as `enabled: false`. A field that this SDK does not know could change what they mean.
 
 #### Which versions are loaded when
 

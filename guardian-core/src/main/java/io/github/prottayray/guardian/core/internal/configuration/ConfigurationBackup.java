@@ -23,10 +23,13 @@ final class ConfigurationBackup {
         this.clock = clock;
     }
 
-    /** Saves a configuration, unless it is saved already. All of its versions have to be there. */
-    void save(FlowSettings settings, LoadedVersions versions) {
+    /** Saves a configuration when all of its versions are there, unless it is saved already. */
+    void save(@Nullable FlowSettings settings, LoadedVersions versions) {
+        if (store == null || settings == null || !versions.hasAll(settings.allVersions())) {
+            return;
+        }
         String snapshotId = settings.delivered().snapshotId();
-        if (store == null || snapshotId.equals(savedSnapshotId)) {
+        if (snapshotId.equals(savedSnapshotId)) {
             return;
         }
         try {

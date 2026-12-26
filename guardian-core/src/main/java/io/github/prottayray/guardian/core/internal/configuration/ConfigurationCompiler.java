@@ -34,7 +34,8 @@ final class ConfigurationCompiler {
                         .map(DeliveredFlow::toFlow)
                         .sorted(Comparator.comparingLong(Flow::id))
                         .toList(),
-                flows.stream().flatMap(flow -> flow.unusableVersions().stream()).toList());
+                flows.stream().flatMap(flow -> flow.unusableVersions().stream()).toList(),
+                settings.unreadable());
     }
 
     private static @Nullable FlowVersion lastUsed(@Nullable Configuration current, long flowId, Instant now) {

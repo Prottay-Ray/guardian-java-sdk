@@ -5,8 +5,8 @@ import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadExcep
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
 import io.github.prottayray.guardian.core.internal.client.DeliveredSettings;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
-import java.io.IOException;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,11 +22,14 @@ final class ConfigurationLoader {
     private final LoadedVersions versions;
     private final ConfigurationCompiler compiler;
     private final ConfigurationBackup backup;
+    private final SavedFlows saved;
     private final ConfigurationReport report;
     private volatile @Nullable Configuration current;
     private volatile Consumer<Configuration> listener = configuration -> {};
     // Only used by the thread that loads.
     private @Nullable FlowSettings settings;
+    // False for saved settings. Another version of the SDK may have saved them, and read them differently.
+    private boolean isFromServer;
 
     ConfigurationLoader(
             ConfigurationDelivery delivery,
@@ -37,6 +40,7 @@ final class ConfigurationLoader {
         this.versions = new LoadedVersions(delivery.serviceName());
         this.compiler = new ConfigurationCompiler(clock);
         this.backup = new ConfigurationBackup(store, clock);
+        this.saved = new SavedFlows(backup, versions);
         this.report = new ConfigurationReport(hasServerSideStorage);
     }
 
@@ -61,7 +65,7 @@ final class ConfigurationLoader {
         boolean isUpToDate = false;
         for (int attempt = 0; attempt < MAX_ATTEMPTS && !isUpToDate; attempt++) {
             FlowSettings used = settings;
-            boolean isComplete = used != null && versions.hasAll(used.allVersions());
+            boolean isComplete = used != null && isFromServer && versions.hasAll(used.allVersions());
             Optional<DeliveredSettings> delivered =
                     delivery.loadSettings(isComplete ? used.delivered().snapshotId() : null);
             isUpToDate = delivered.isEmpty() || use(delivered.get());
@@ -72,7 +76,7 @@ final class ConfigurationLoader {
                     "guardian-server did not deliver all versions that its settings name, " + MAX_ATTEMPTS
                             + " times in a row. This can happen when several flows are published at the same time");
         }
-        saveIfComplete();
+        backup.save(settings, versions);
     }
 
     /** Loads the versions that only runs in progress still need. */
@@ -88,33 +92,18 @@ final class ConfigurationLoader {
         }
         activate(used);
         // When one is still missing, the settings have changed, and the next refresh loads them again.
-        saveIfComplete();
+        backup.save(settings, versions);
     }
 
     /** Uses the saved configuration, and says which one it was. Empty when there is none that can be used. */
-    // Whatever is wrong with it, guardian-server can still answer the next attempt.
-    @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     Optional<UsedBackup> loadSaved() {
-        Optional<SavedConfiguration> saved = backup.load();
-        if (saved.isEmpty()) {
-            return Optional.empty();
-        }
-        try {
-            for (String version : saved.get().versions()) {
-                versions.add(PackedJson.unpack(version));
-            }
-            activate(FlowSettings.read(saved.get().settings()));
-            return Optional.of(new UsedBackup(backup.place(), saved.get().savedAt()));
-        } catch (IOException | JsonException | RuntimeException exception) {
-            backup.reportUnusable(exception);
-            return Optional.empty();
-        }
+        return saved.use(this::activate);
     }
 
     /** Returns false when the settings have changed since they were delivered. */
     private boolean use(DeliveredSettings delivered) throws ConfigurationLoadException {
         try {
-            FlowSettings loaded = FlowSettings.read(delivered);
+            FlowSettings loaded = read(delivered);
             List<UUID> needed = loaded.versionsForNewRuns();
             versions.load(delivery, needed);
             if (!versions.hasAll(needed)) {
@@ -123,6 +112,7 @@ final class ConfigurationLoader {
             // When new runs would have none, an older one can go on. One that is missing comes with the next refresh.
             versions.load(delivery, versions.insteadOfUnusable(loaded.flows()));
             activate(loaded);
+            isFromServer = true;
             versions.keepOnly(loaded.allVersions());
             report.warnAboutClock(delivered.clockDifference());
             return true;
@@ -131,19 +121,23 @@ final class ConfigurationLoader {
         }
     }
 
+    private FlowSettings read(DeliveredSettings delivered) throws JsonException {
+        FlowSettings loaded = new SettingsReader(settings, versions::has).read(delivered);
+        if (settings != null || loaded.unreadable().isEmpty()) {
+            return loaded;
+        }
+        // This application has just started, but the time before may have saved a setting that can be read.
+        List<FlowSettings> before = new ArrayList<>(1);
+        saved.use(before::add);
+        return new SettingsReader(before.isEmpty() ? null : before.get(0), versions::has).read(delivered);
+    }
+
     private void activate(FlowSettings loaded) {
         Configuration compiled = compiler.compile(loaded, versions, current);
         settings = loaded;
         current = compiled;
         report.report(compiled);
         listener.accept(compiled);
-    }
-
-    private void saveIfComplete() {
-        FlowSettings used = settings;
-        if (used != null && versions.hasAll(used.allVersions())) {
-            backup.save(used, versions);
-        }
     }
 
     private static ConfigurationLoadException invalid(JsonException exception) {
