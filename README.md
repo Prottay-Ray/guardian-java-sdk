@@ -2,7 +2,7 @@
 
 The Java SDK for Guardian. It runs inside your backend services and makes sure that requests follow the flows you defined, such as *create booking → pay → confirm*. It also carries values, such as a booking ID, from one request to the next.
 
-You build and publish flows in [guardian-console](https://github.com/Prottay-Ray/guardian-console), and [guardian-server](https://github.com/Prottay-Ray/guardian-server) stores them. The SDK loads them in the background, so no request waits for the server. The state of a user in a flow, the **run**, is in an encrypted cookie or in your Redis.
+You build and publish flows in [guardian-console](https://github.com/Prottay-Ray/guardian-console), and [guardian-server](https://github.com/Prottay-Ray/guardian-server) stores them. The SDK loads them in the background, so no request waits for the server. The state of a user in a flow, the **run**, is encrypted, and either the client of the user or your services keep it.
 
 > **Status, 25 December 2026:** everything described here works, but the SDK is not released yet.
 
@@ -10,7 +10,7 @@ You build and publish flows in [guardian-console](https://github.com/Prottay-Ray
 |---|---|
 | Try it | [Use it](#use-it) |
 | Test an application that uses it | [Test your application](#test-your-application) |
-| Count a stage exactly once, or connect a webhook | [Runs in Redis](docs/redis.md) |
+| Count a stage exactly once, or connect a webhook | [Server-side storage](docs/redis.md) |
 | Protect runs of users who sign in | [Let a run belong to its user](docs/users.md) |
 | Use Spring Security, a proxy, CORS, virtual threads or a native image | [Applications of every kind](docs/applications.md) |
 | See metrics, health and costs | [Run Guardian in production](docs/operation.md) |
@@ -26,7 +26,7 @@ It is not published yet, so install it into your local Maven repository first:
 ./gradlew publishToMavenLocal
 ```
 
-Add the starter. It is the only dependency you need, unless a flow uses [Redis](#use-redis).
+Add the starter. It is the only dependency you need, unless a flow uses [server-side storage](#choose-who-keeps-a-run).
 
 ```kotlin
 implementation("io.github.prottay-ray:guardian-spring-boot-starter:1.0.0-SNAPSHOT")
@@ -90,7 +90,7 @@ class BookingController {
 ```
 
 - Values can be text, booleans, numbers, and lists and maps of these. The user cannot read or change them.
-- All values together have about 2,500 bytes of room in the cookie, and 16 KB after a stage with `SERVER` storage. `put` throws an exception when a value does not fit, so call it **before** a step that cannot be undone.
+- All values together have about 2,500 bytes of room in the cookie, and 16 KB after a stage with server-side storage. `put` throws an exception when a value does not fit, so call it **before** a step that cannot be undone.
 - The next request sees a value when this one succeeds: with a status below 400, or as the response check of the stage decides.
 - Without a flow, `put` has no effect and `get` returns nothing. The same is true with `guardian.enabled=false`.
 - When a flow is not enforced, `put` and `get` never throw an exception. The log has an error instead.
@@ -191,7 +191,7 @@ class PaymentTest {
 - **Several flows:** list all files in `@GuardianFlows`, and say which one you mean with `user.in("Booking")`.
 - **When an assertion fails,** the message says where the run is, and why Guardian refused the last request.
 
-These are the real filter, rules, expressions and encryption, and `SERVER` storage runs the real scripts in memory. All flows are enforced. What the tests do not show is how your application behaves when Redis fails. For lookups, use other values in each test, because tests of one application context share the runs.
+These are the real filter, rules, expressions and encryption, and server-side storage runs the real scripts in memory. All flows are enforced. What the tests do not show is how your application behaves when Redis fails. For lookups, use other values in each test, because tests of one application context share the runs.
 
 A production application cannot use any of this by accident: only the test framework of Spring reads it, and no property switches it on. [Decision 35](docs/decisions.md#35-tests-without-guardian-server) explains the choices.
 
@@ -211,16 +211,16 @@ The cookies then go to every host below `example.com`. **This has a cost:** each
 
 **On your own computer,** Chrome and Firefox accept the cookies on `http://localhost`. Safari does not. Set `guardian.cookie.secure=false` there, only for development and in all services of the flow.
 
-### Use Redis
+### Choose who keeps a run
 
-Each stage chooses where the run is after it:
+Each stage chooses in the console where the run is after it:
 
 | Storage | Where the run is | What is certain |
 |---|---|---|
-| `CLIENT` | Only in the cookie. No Redis is needed | Nobody can skip a stage, or read, forge or change the run. But a browser can send an older cookie again, so a stage can be repeated |
-| `SERVER` | In a Redis that all services of the flow share. The cookie only refers to it | Also: a stage counts exactly once in a run |
+| **Client-side** | The client of the user keeps it, encrypted in a cookie. Your services store nothing | Nobody can skip a stage, or read, forge or change the run. But a client can send an older state again, so a stage can be repeated |
+| **Server-side** | A store of your services keeps it, which all services of the flow share. The client only has a reference | Also: this stage and the next one count exactly once in a run |
 
-For `SERVER`, add the client and the address. Spring Boot knows the version:
+The store is a Redis of yours, not guardian-server. Add the library for it and its address. Spring Boot knows the version:
 
 ```kotlin
 implementation("io.lettuce:lettuce-core")
@@ -230,7 +230,7 @@ implementation("io.lettuce:lettuce-core")
 guardian.redis.host=redis.example.com
 ```
 
-**Read [Runs in Redis](docs/redis.md) before you use it in production.** It says how to set up this Redis so that it does not forget, which rights it needs, and how a webhook finds its run.
+**Read [Server-side storage](docs/redis.md) before you use it in production.** It says how to set up this Redis so that it does not forget, which rights it needs, and how a webhook finds its run.
 
 ### Let a run belong to its user
 
@@ -255,7 +255,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 - **What expressions see** is what Spring gives to your handler. A request whose path has `..` is blocked when it could be a stage. If your application reads paths or JSON names without regard to case, or accepts several names for one field, the expressions have to consider this too.
 - **Order of filters.** Guardian runs after Spring Security, at the order -50.
 - **Proxies, CORS, a servlet path, native images and more:** [Applications of every kind](docs/applications.md) says what works, and what you have to do.
-- **Repeated requests.** With `CLIENT` storage, a browser can send an old cookie again and so repeat a stage. It cannot skip one. [`SERVER` storage](docs/redis.md) prevents this.
+- **Repeated requests.** With client-side storage, a client can send an older state again and so repeat a stage. It cannot skip one. [Server-side storage](docs/redis.md) prevents this.
 - **Let every request matcher begin with the method and the path,** such as `request.method == 'POST' && request.path.startsWith('/bookings/')`. Guardian then rules out most of them [without running the expression](docs/operation.md#what-it-costs).
 
 ## Properties
@@ -306,7 +306,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 | One version of a flow cannot be used | Only this flow is affected. New runs use the version before it, and the log has an error with the reason |
 | **No version of a flow can be used** | **The requests of this flow pass unchecked, also in `ENFORCE`,** because Guardian cannot know which requests are its stages, and must not take your application down. The log has an error with the reason, and the metric `guardian_unusable_versions` has the value 1 for each such version. **Set an alert for `guardian_unusable_versions > 0`** ([more alerts](docs/operation.md#metrics)) |
 | The cookies of a user would get so large that the web server refuses the next request | Guardian removes the cookies of other flows, or does not set the new one. The user has to start these flows again, and the log says why |
-| A flow needs Redis, but the application has none for Guardian | Enforced flows answer the stages that need it with 503. The log has an error that names them and the missing properties |
+| A flow needs server-side storage, but the application has none | Enforced flows answer the stages that need it with 503. The log has an error that names them and the missing properties |
 | Redis is down, slow or full | Only the stages that need it are affected: enforced flows answer them with 503. After 5 failures in a row, Guardian asks only every 5 seconds, so requests do not wait. Everything else keeps its speed |
 | Redis fails while your code runs | The user gets your response. The stage does not count, and the log has an error. The user can repeat it |
 | A lookup finds more than one run, or index parameters fail | The request is treated as if it had no run. The log says why |

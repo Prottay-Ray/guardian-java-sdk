@@ -25,15 +25,15 @@ The SDK loads its configuration in the background. It never calls guardian-serve
 | Setting | What a flow does in an environment, or for some audiences in it: the version for new runs, the enforcement mode, and on or off |
 | Run | One user's way through a flow. It keeps the version it started with. |
 | Context | Values that the application stores in a run |
-| Storage policy | Says where the run is after a stage: `CLIENT` or `SERVER` |
+| Storage policy | Says who keeps the run after a stage. **Client-side** (`CLIENT`): the client of the user, encrypted. **Server-side** (`SERVER`): a store of your services, which is Redis |
 
 ## What happens to a request
 
-1. Find the stages of this service whose `requestMatcher` matches. Without a match, the request continues untouched and without Redis.
-2. Find the run: start a new one, read it from the cookie of the flow, or look it up in Redis by values in the request.
-3. Check the order, timing, repetition and `requestValidator`. When the run is in Redis before or after this stage, lock it first.
+1. Find the stages of this service whose `requestMatcher` matches. Without a match, the request continues untouched, and the store is not asked.
+2. Find the run: start a new one, read the one that the client sent, or look it up in the store by values in the request.
+3. Check the order, timing, repetition and `requestValidator`. When the run is in the store before or after this stage, lock it first.
 4. Run the application code once. It can read and write the context.
-5. Check the response, store the new state in Redis or in the cookie, and send the response.
+5. Check the response, save the new state in the store or give it to the client, and send the response.
 
 ## What holds against an attacker
 
@@ -50,10 +50,10 @@ For everybody who has to decide whether Guardian is safe enough. Tests send all 
 | The same field in the address and in a form | Expressions see both values, joined with a comma |
 | Change a cookie, or use one of another flow, environment or audience | It counts as no cookie |
 | Send several cookies with the same name | The first one counts |
-| Send an old cookie again | With `CLIENT`, a stage can be repeated until the run expires, but never skipped. With `SERVER`, it counts once ([decision 27](decisions.md#27-old-cookies)) |
+| Send an old cookie again | With client-side storage, a stage can be repeated until the run expires, but never skipped. With server-side storage, it counts once ([decision 27](decisions.md#27-old-cookies)) |
 | Break a rule while the flow is in `MONITOR` or `DISABLED`, and go on in `ENFORCE` | The run is blocked, and has to start again ([decision 8](decisions.md#8-monitor-and-context-only-modes)) |
 | Use the cookie of somebody else | Works, unless [runs belong to their users](users.md) |
-| Send many requests at the same time | With `SERVER`, one of them gets the run. With `CLIENT`, all of them can pass |
+| Send many requests at the same time | With server-side storage, one of them gets the run. With client-side storage, all of them can pass |
 
 **What Guardian cannot see.** These ways stay open, and the application has to close them:
 
@@ -77,7 +77,7 @@ For everybody who has to decide whether Guardian is safe enough. Tests send all 
 **What to plan for:**
 
 - **Memory:** in the worst case, each request to a stage needs 256 KiB for its body and 256 KiB for its response. With 200 threads that is 100 MiB. `guardian.body.max-request-size` and `guardian.body.max-response-size` lower it.
-- **Many runs:** everybody who can call the first stage can start runs. With `SERVER`, each one needs room in Redis until it expires. Limit how often a client may call it, as for every other request that stores something.
+- **Many runs:** everybody who can call the first stage can start runs. With server-side storage, each one needs room in Redis until it expires. Limit how often a client may call it, as for every other request that stores something.
 - **A lookup locks the run that it finds** until its handler is done. Whoever knows the value can keep the user waiting. This is one more reason to [check the caller first](redis.md#let-a-webhook-find-its-run) and to use values that nobody can guess.
 
 ## What the SDK relies on

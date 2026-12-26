@@ -11,8 +11,8 @@ The first release will be 1.0.0.
 - A starter for Spring Boot 3.5 and 4 that loads the published flows at startup and keeps them up to date in the background
 - Messages at startup that name every wrong or missing property and say what to change
 - Requests are checked against the published flows. A request that comes in the wrong order, too early, too late or too often, or that fails a check, is blocked in the mode `ENFORCE` and reported in `MONITOR`
-- `FlowContext` passes values such as a booking ID from one request to the next. They travel in an encrypted cookie, and Redis is not needed
-- Stages with `SERVER` storage keep the run in Redis, encrypted. They count exactly once in a run. No request to another stage uses Redis
+- `FlowContext` passes values such as a booking ID from one request to the next. With client-side storage, they travel in an encrypted cookie, and your services store nothing
+- With server-side storage, a Redis of your services keeps the run after a stage, encrypted. Then the stage counts exactly once in a run. No request to another stage uses Redis
 - A run ends at the latest 30 days after it started
 - `guardian.cookie.domain` lets services under different host names share a flow
 - `BlockedRequestHandler` replaces the response to a blocked request
@@ -39,6 +39,6 @@ The first release will be 1.0.0.
 - A run that broke a rule in `MONITOR`, or moved on in `DISABLED`, could go on after a change to `ENFORCE`. Now it is blocked with the reason `before_enforce`, and the user has to start the flow again. Runs that kept the rules in `MONITOR` go on
 - A request that finds its run with a lookup is blocked when the request matcher of another stage fails, for example because the body cannot be read. This was already so with a cookie, and when a run starts
 - Guardian made up to 170 KB of garbage for each request in an application with many flows, also for requests of no flow. Now it is about 4 KB for those
-- After a failover of Redis without Sentinel, Guardian stayed connected to the old master when that became a replica. No stage with `SERVER` storage worked until a restart. Now Guardian connects again
+- After a failover of Redis without Sentinel, Guardian stayed connected to the old master when that became a replica. No stage with server-side storage worked until a restart. Now Guardian connects again
 - An application that stops and starts again within the same process, for example a test context that Spring Framework 7 pauses, failed to start with a `RejectedExecutionException`. Now its flows are refreshed again, and it keeps the last ones while guardian-server is down
 - After a restart by `spring-boot-devtools`, threads of the connection to guardian-server stayed

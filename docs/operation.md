@@ -118,17 +118,17 @@ The time that Guardian adds to a request, with 50 flows of 15 stages in one serv
 | Request | Median | 99% are faster than |
 |---|---|---|
 | Belongs to no flow | 0.03 ms | 0.04 ms |
-| A stage with `CLIENT` storage | 0.09 ms | 0.2 ms |
-| A stage with `SERVER` storage, Redis on the same computer | 0.57 ms | 1.4 ms |
+| A stage with client-side storage | 0.09 ms | 0.2 ms |
+| A stage with server-side storage, Redis on the same computer | 0.57 ms | 1.4 ms |
 | A stage that finds its run with a lookup, Redis on the same computer | 0.87 ms | 1.7 ms |
 
 Measured with `./gradlew measureRequests` on an Apple M1 Pro with Java 17, while other programs were running. Counting the metrics is included, and makes no difference that can be measured.
 
-Most of the time with Redis is waiting for it: a stage with `SERVER` storage asks it twice, and one with a lookup three times. When your Redis is further away, add this many round trips.
+Most of the time with Redis is waiting for it: a stage with server-side storage asks it twice, and one with a lookup three times. When your Redis is further away, add this many round trips.
 
 **The slowest 1% depends on what else the computer does.** Earlier measurements had up to 8 ms for lookups. This did not happen again on a computer that was less busy, so its cause is not proven, but this is what we know:
 
-- Three other programs that each keep a core busy raise the slowest 1% of a plain `PING`, without Guardian, from 0.24 to 0.9 ms. Those of `SERVER` stages and of lookups both rise to about 2.4 ms, and the medians stay the same.
+- Three other programs that each keep a core busy raise the slowest 1% of a plain `PING`, without Guardian, from 0.24 to 0.9 ms. Those of stages with server-side storage and of lookups both rise to about 2.4 ms, and the medians stay the same.
 - It is not the script of the lookup. Its slowest 1% takes as long as that of the other scripts, 0.4 ms, and the few slow requests waited in any of them.
 - It is not the garbage collector. It needs about 10 ms for 2,000 lookups together.
 
@@ -139,11 +139,11 @@ The same flows in a real application with Tomcat, compared with the same applica
 | Request, with and without Guardian | Median, 200 connections | Median, 1,000 connections | Processor time | Garbage |
 |---|---|---|---|---|
 | Belongs to no flow | 0.6 and 0.6 ms | 0.6 and 0.8 ms | 0.3 and 0.2 ms | 27 and 23 KB |
-| A stage with `CLIENT` storage | 0.7 and 0.8 ms | 0.7 and 0.8 ms | 0.4 and 0.2 ms | 91 and 23 KB |
-| A stage with `SERVER` storage | 1.4 and 0.8 ms | 1.5 and 0.8 ms | 0.4 and 0.2 ms | 116 and 23 KB |
+| A stage with client-side storage | 0.7 and 0.8 ms | 0.7 and 0.8 ms | 0.4 and 0.2 ms | 91 and 23 KB |
+| A stage with server-side storage | 1.4 and 0.8 ms | 1.5 and 0.8 ms | 0.4 and 0.2 ms | 116 and 23 KB |
 
 - **Without Redis, the time that a user waits does not change measurably.** Differences of 0.4 ms in both directions are chance: the computer had other work too.
-- **The slowest 1%** took 4 to 11 ms with and without Guardian. In one of two runs, those of `SERVER` stages with 200 connections took 49 ms, and 7 ms in the other. We do not know why.
+- **The slowest 1%** took 4 to 11 ms with and without Guardian. In one of two runs, those of stages with server-side storage with 200 connections took 49 ms, and 7 ms in the other. We do not know why.
 - **Memory:** after the load, the application held 56 MB with Guardian and 35 MB without.
 - The garbage is short-lived. Collecting it took about 0.001 ms for each request.
 
@@ -158,7 +158,7 @@ The second of two runs of `./gradlew measureLoad`, on an Apple M1 Pro with Java 
 | 29 versions of each flow | 38.6 and 41.5 MB | 107 and 109 MB | 85 and 90 | 142 and 142 | 1 for each application |
 | 169 versions of each flow | 39.7 and 41.8 MB | 113 and 116 MB | 87 and 100 | 142 and 142 | 1 for each application |
 
-Each second column is an application that finds Redis through Sentinel. After every round, all flows worked again without a restart. While Redis was away, stages with `SERVER` storage were answered with 503, as [the README](../README.md#when-something-goes-wrong) says.
+Each second column is an application that finds Redis through Sentinel. After every round, all flows worked again without a restart. While Redis was away, stages with server-side storage were answered with 503, as [the README](../README.md#when-something-goes-wrong) says.
 
 ### Memory of the flows
 
