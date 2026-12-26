@@ -109,6 +109,11 @@ public final class TestApplication implements AutoCloseable {
         server.publish(flows.toArray(SampleFlow[]::new));
     }
 
+    /** What the application reported about itself. */
+    public List<String> reports() {
+        return server.reports();
+    }
+
     /** Stops guardian-server, but not the application. */
     public void stopServer() {
         server.close();

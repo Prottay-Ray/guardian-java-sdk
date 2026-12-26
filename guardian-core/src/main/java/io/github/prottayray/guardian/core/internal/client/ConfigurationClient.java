@@ -15,13 +15,15 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /** Loads the settings of all flows and single flow versions from guardian-server. */
-public final class ConfigurationClient implements ConfigurationDelivery {
+public final class ConfigurationClient implements ConfigurationDelivery, StateReceiver {
 
     /** How many versions the server delivers in one answer. */
     public static final int MAX_VERSIONS = 100;
 
     private static final String SETTINGS_PATH = "/sdk/v1/flows";
     private static final String VERSIONS_PATH = "/sdk/v1/flow-versions?ids=";
+    private static final String STATE_PATH = "/sdk/v1/instance-state";
+    private static final int FIRST_ERROR_STATUS = 300;
     private static final String CONTRACT_VERSION = "1";
 
     private final SignedHttpClient httpClient;
@@ -57,6 +59,15 @@ public final class ConfigurationClient implements ConfigurationDelivery {
                 httpClient.get(VERSIONS_PATH + list, null),
                 clock.instant(),
                 answer -> answer.required("items", JsonType.listOf(JsonType.OBJECT)));
+    }
+
+    @Override
+    public boolean receive(String json) throws ConfigurationLoadException {
+        ServerAnswer answer = httpClient.post(STATE_PATH, json);
+        if (answer.status() >= FIRST_ERROR_STATUS && answer.status() != HttpURLConnection.HTTP_BAD_REQUEST) {
+            throw ErrorAnswer.toException(answer, clock.instant());
+        }
+        return answer.status() != HttpURLConnection.HTTP_BAD_REQUEST;
     }
 
     @Override

@@ -56,6 +56,7 @@ class GuardianAutoConfiguration {
         DecisionConfiguration.class,
         FirstFilterConfiguration.class,
         RefreshConfiguration.class,
+        ReportConfiguration.class,
         StorageConfiguration.class,
         OwnerConfiguration.class,
         MetricsConfiguration.class,

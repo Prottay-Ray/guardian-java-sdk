@@ -138,6 +138,17 @@ items[]
 
 Answers are packed with gzip when the request has `Accept-Encoding: gzip`. `delivery-examples.json` has every answer with all of its fields. It belongs to guardian-server, and the tests here read a copy.
 
+**`POST /sdk/v1/instance-state`** tells the console how an instance is, with status 204. `Content-Type` is `application/json`, and the body is part of the signature. [Decision 39](decisions.md#39-what-an-instance-reports) says when it is sent.
+
+```text
+serverSideStorage      REDIS | null, as it is configured
+versions[]             at most 200, for new runs now or soon
+  flowVersionId
+  problem              null | NOT_LOADED | RULE_UNKNOWN | EXPRESSION_INVALID | VERSION_INVALID
+  unhandledStageKeys   own stages that certainly fit no handler
+  matchedStageKeys     own stages with requests since the last report
+```
+
 Rejected requests are answered with `application/problem+json` and a stable `code`.
 
 ### Signing in

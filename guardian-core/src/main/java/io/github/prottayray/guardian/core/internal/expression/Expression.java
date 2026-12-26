@@ -17,6 +17,9 @@ public final class Expression {
     private final QuickCheck quickCheck;
     private final BodyUse bodyUse;
     private final CheckParts parts;
+    private final HandlerCheck handlerCheck;
+
+    private final MatchMemory matchMemory = new MatchMemory();
 
     Expression(
             CelAbstractSyntaxTree tree,
@@ -30,6 +33,7 @@ public final class Expression {
         this.quickCheck = QuickCheck.of(tree.getExpr());
         this.bodyUse = BodyUse.of(tree);
         this.parts = parts;
+        this.handlerCheck = HandlerCheck.of(tree.getExpr());
     }
 
     /**
@@ -38,6 +42,16 @@ public final class Expression {
      */
     public boolean isRuledOut(Map<?, ?> request) {
         return quickCheck.isFalse(request);
+    }
+
+    /** Whether a handler could answer a request for which this is true. Only false when that is certain. */
+    public boolean canBeHandledBy(HandledRequests handler) {
+        return handlerCheck.fits(handler);
+    }
+
+    /** Whether this was true for a request. */
+    public MatchMemory matchMemory() {
+        return matchMemory;
     }
 
     /** Reads what the expression needs of the body, for an evaluation after the application has read it. */

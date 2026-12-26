@@ -26,6 +26,8 @@ dependencies {
     // Only applications that have metrics need it.
     compileOnly("io.micrometer:micrometer-core")
     compileOnly("org.springframework:spring-web")
+    // Only applications with Spring MVC have handlers that the report to guardian-server can compare.
+    compileOnly("org.springframework:spring-webmvc")
     compileOnly("jakarta.servlet:jakarta.servlet-api")
     // Only applications that keep runs in Redis need it.
     compileOnly("io.lettuce:lettuce-core")

@@ -105,6 +105,21 @@ class ArchitectureTest {
     }
 
     @Test
+    void whenApplicationHasNoSpringMvc_thenOnlyTheSearchForHandlersNeedsIt() {
+        noClasses()
+                .that()
+                .resideOutsideOfPackage("..internal.handlers..")
+                .and()
+                .doNotHaveSimpleName("ReportConfiguration")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("org.springframework.web.servlet..")
+                .check(new ClassFileImporter()
+                        .withImportOption(new ImportOption.DoNotIncludeTests())
+                        .importPackages(ROOT));
+    }
+
+    @Test
     void whenTestIsWritten_thenItsNameStatesConditionAndOutcome() {
         methods()
                 .that()

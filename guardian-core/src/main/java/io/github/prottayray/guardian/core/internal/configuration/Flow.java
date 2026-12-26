@@ -54,4 +54,12 @@ public record Flow(
     public Optional<FlowVersion> versionForNewRuns(Instant now) {
         return versionsForNewRuns.at(now);
     }
+
+    /**
+     * What guardian-server names for new runs: the published version, also before it is in effect, and the previous one
+     * until then. Only those that have a stage in this service, whether this instance can use them or not.
+     */
+    public List<UUID> versionIdsForNewRuns(Instant now) {
+        return versionsForNewRuns.idsAt(now);
+    }
 }

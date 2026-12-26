@@ -19,6 +19,7 @@ These rules keep the code easy to read and to change. The build enforces most of
 | `cookie` | Runs in cookies |
 | `redis` | Runs and the saved configuration in Redis: the scripts, locks and the pause after failures. It does not know Lettuce |
 | `request` | Everything about one request: checking it, its context, and moving its runs on |
+| `state` | What an instance reports to guardian-server about itself |
 
 `guardian-spring-boot-starter` connects the core to an application: the filter, properties, auto-configuration, startup and shutdown.
 
@@ -28,6 +29,7 @@ These rules keep the code easy to read and to change. The build enforces most of
 | `internal` | The filter and its wrappers for requests and responses, and what tells the application about refused requests |
 | `internal.metrics` | The metrics. Only this package and `MetricsConfiguration` know Micrometer, because applications without it do not have it |
 | `internal.health` | The health, once for each version of Spring Boot, because the types have other names |
+| `internal.handlers` | The handlers of the application, for the report to guardian-server. Only this package and `ReportConfiguration` know Spring MVC, because an application can use Guardian without it |
 | `internal.redis` | The connection to Redis. Only this package and `RedisFactory` know Lettuce, because applications without Redis do not have it |
 | `internal.security` | The user of Spring Security. Only this package and `SecurityFactory` know Spring Security, because applications without it do not have it |
 | `boot` | Properties and auto-configuration |

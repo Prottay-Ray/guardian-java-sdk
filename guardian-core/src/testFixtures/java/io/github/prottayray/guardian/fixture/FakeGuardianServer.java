@@ -43,6 +43,7 @@ public final class FakeGuardianServer implements AutoCloseable {
     private static final int NOT_MODIFIED = 304;
     private static final int UNAUTHORIZED = 401;
     private static final int BAD_REQUEST = 400;
+    private static final int NOT_FOUND = 404;
     private static final int UNAVAILABLE = 503;
     private static final int MAX_VERSIONS = 100;
     private static final long ACCEPTED_CLOCK_DIFFERENCE_MS = 300_000;
@@ -140,10 +141,16 @@ public final class FakeGuardianServer implements AutoCloseable {
         switch (exchange.getRequestURI().getPath()) {
             case "/sdk/v1/flows" -> answerSettings(exchange);
             case "/sdk/v1/flow-versions" -> answerVersions(exchange);
-            default -> {
+            case "/sdk/v1/instance-state" -> {
+                if (!"POST".equals(exchange.getRequestMethod())
+                        || !"application/json".equals(header(exchange, "Content-Type"))) {
+                    respondProblem(exchange, BAD_REQUEST, "INVALID_REQUEST");
+                    return;
+                }
                 reports.add(new String(body, StandardCharsets.UTF_8));
                 exchange.sendResponseHeaders(NO_CONTENT, -1);
             }
+            default -> respondProblem(exchange, NOT_FOUND, "NOT_FOUND");
         }
     }
 

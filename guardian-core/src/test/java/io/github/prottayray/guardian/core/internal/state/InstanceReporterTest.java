@@ -1,0 +1,330 @@
+package io.github.prottayray.guardian.core.internal.state;
+
+import static io.github.prottayray.guardian.fixture.FlowBuilder.flow;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException;
+import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
+import io.github.prottayray.guardian.core.internal.configuration.Configuration;
+import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import io.github.prottayray.guardian.core.internal.configuration.TestConfiguration;
+import io.github.prottayray.guardian.core.internal.expression.HandledRequests;
+import io.github.prottayray.guardian.core.internal.json.JsonException;
+import io.github.prottayray.guardian.core.internal.json.JsonReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+
+class InstanceReporterTest {
+
+    private static final int LARGEST_BODY = 64 * 1024;
+
+    private final Logger log = (Logger) LoggerFactory.getLogger("io.github.prottayray.guardian");
+    private final ListAppender<ILoggingEvent> lines = new ListAppender<>();
+    private final List<String> received = new ArrayList<>();
+    private final MovingClock clock = new MovingClock();
+    private Optional<List<HandledRequests>> handlers = Optional.empty();
+    private boolean isUnderstood = true;
+    private boolean isDown;
+    private InstanceReporter reporter = newReporter("REDIS");
+    private TestConfiguration configuration =
+            new TestConfiguration(flow(1).stage("book").stage("pay").build());
+
+    @BeforeEach
+    void listenToLog() {
+        lines.start();
+        log.addAppender(lines);
+    }
+
+    @AfterEach
+    void restoreLog() {
+        log.detachAppender(lines);
+    }
+
+    /** The server tests against the same file. */
+    @Test
+    void whenStateIsWritten_thenItIsAsInTheExamplesOfTheContract() throws IOException, JsonException {
+        for (Object example : list(examples().get("instanceStates"))) {
+            Map<?, ?> request = (Map<?, ?>) ((Map<?, ?>) example).get("request");
+            List<InstanceState.Version> versions = list(request.get("versions")).stream()
+                    .map(Map.class::cast)
+                    .map(version -> new InstanceState.Version(
+                            UUID.fromString((String) version.get("flowVersionId")),
+                            (String) version.get("problem"),
+                            texts(version.get("unhandledStageKeys")),
+                            texts(version.get("matchedStageKeys"))))
+                    .toList();
+
+            String json = InstanceState.of((String) request.get("serverSideStorage"), versions)
+                    .toJson();
+
+            assertThat(read(json)).isEqualTo(request);
+        }
+    }
+
+    @Test
+    void whenNothingChanges_thenReportIsOnlySentEveryFiveMinutes() {
+        report();
+        clock.pass(Duration.ofMinutes(4));
+        report();
+        assertThat(received).hasSize(1);
+
+        clock.pass(Duration.ofMinutes(1));
+        report();
+        assertThat(received).hasSize(2);
+
+        configuration.publish(
+                flow(1).stage("book").stage("pay").build(),
+                flow(2).stage("other").build());
+        report();
+        assertThat(received).hasSize(3);
+        assertThat(versions(received.get(2))).hasSize(2);
+    }
+
+    @Test
+    void whenThereIsNoServerSideStorage_thenReportSaysSo() {
+        reporter = newReporter(null);
+
+        report();
+
+        assertThat(read(received.get(0)).containsKey("serverSideStorage")).isTrue();
+        assertThat(read(received.get(0)).get("serverSideStorage")).isNull();
+    }
+
+    @Test
+    void whenStageHadRequests_thenTheyAreInTheNextReportOnly() {
+        report();
+        stage("pay").requestMatcher().matchMemory().remember();
+        report();
+        assertThat(received).as("requests alone are no reason for a report").hasSize(1);
+
+        clock.pass(Duration.ofMinutes(5));
+        report();
+        clock.pass(Duration.ofMinutes(5));
+        report();
+
+        assertThat(versions(received.get(1)).get(0).get("matchedStageKeys")).isEqualTo(List.of("2"));
+        assertThat(versions(received.get(2)).get(0).get("matchedStageKeys")).isEqualTo(List.of());
+    }
+
+    @Test
+    void whenReportDoesNotArrive_thenItIsSentAgainWithAllStagesAndLoggedOnce() {
+        stage("book").requestMatcher().matchMemory().remember();
+        isDown = true;
+        report();
+        stage("pay").requestMatcher().matchMemory().remember();
+        report();
+        isDown = false;
+
+        report();
+
+        assertThat(versions(received.get(0)).get(0).get("matchedStageKeys")).isEqualTo(List.of("1", "2"));
+        assertThat(messages()).singleElement().asString().contains("Flows work as before");
+    }
+
+    @Test
+    void whenServerDoesNotUnderstandReport_thenTheSameIsNotSentAgain() {
+        isUnderstood = false;
+        report();
+        clock.pass(Duration.ofMinutes(6));
+        report();
+        report();
+
+        assertThat(received).hasSize(1);
+        assertThat(messages()).singleElement().asString().contains("does not understand");
+    }
+
+    @Test
+    void whenHandlerIsMissingTwice_thenStageIsReportedAndLoggedOnce() {
+        handlers = handlers("/book", "/payment");
+        report();
+        assertThat(unhandled()).isEmpty();
+
+        report();
+        report();
+        assertThat(received).hasSize(2);
+        assertThat(unhandled()).containsExactly("2");
+        assertThat(messages())
+                .singleElement()
+                .asString()
+                .contains("stage \"pay\"", "\"Flow 1\" (1)", "request.path == '/pay'");
+
+        handlers = handlers("/book", "/pay");
+        report();
+        assertThat(unhandled()).isEmpty();
+    }
+
+    @Test
+    void whenHandlerIsRegisteredLater_thenNothingIsReported() {
+        handlers = handlers("/book");
+        report();
+        handlers = handlers("/book", "/pay");
+        report();
+        handlers = handlers("/book");
+        report();
+
+        assertThat(unhandled()).isEmpty();
+        assertThat(messages()).isEmpty();
+    }
+
+    @Test
+    void whenHandlersAreUnknownOrStageWasDone_thenNothingIsReported() {
+        report();
+        report();
+        assertThat(unhandled()).isEmpty();
+
+        handlers = handlers("/book");
+        reporter.stageDone(stage("pay"));
+        report();
+        report();
+
+        assertThat(unhandled()).isEmpty();
+        assertThat(messages()).isEmpty();
+    }
+
+    @Test
+    void whenStageBelongsToAnotherService_thenItsHandlerIsNotMissed() {
+        configuration = new TestConfiguration(flow(1).stage("book")
+                .stage("pay", "serviceName", "payment-service")
+                .build());
+        handlers = handlers("/book");
+
+        report();
+        report();
+
+        assertThat(unhandled()).isEmpty();
+    }
+
+    @Test
+    void whenThereAreTooManyVersions_thenThoseWithProblemsAreSentAndTheBodyIsAccepted() {
+        List<String> keys = Collections.nCopies(20, new UUID(-1, -1).toString());
+        List<InstanceState.Version> versions = IntStream.range(0, 300)
+                .mapToObj(number -> new InstanceState.Version(
+                        new UUID(-1, number), number < 250 ? null : "EXPRESSION_INVALID", keys, keys))
+                .toList();
+
+        InstanceState state = InstanceState.of("REDIS", versions);
+
+        assertThat(state.versions()).hasSize(200);
+        assertThat(state.versions().subList(0, 50)).allMatch(version -> version.problem() != null);
+        assertThat(state.toJson().getBytes(StandardCharsets.UTF_8)).hasSizeLessThan(LARGEST_BODY);
+    }
+
+    private void report() {
+        reporter.report(current());
+    }
+
+    private Configuration current() {
+        return configuration.current().orElseThrow();
+    }
+
+    private Stage stage(String name) {
+        return current().flows().get(0).versions().values().stream()
+                .flatMap(version -> version.stages().stream())
+                .filter(stage -> name.equals(stage.name()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private InstanceReporter newReporter(String storage) {
+        return new InstanceReporter(this::receive, storage, () -> handlers, clock);
+    }
+
+    private boolean receive(String json) throws ConfigurationLoadException {
+        if (isDown) {
+            throw new ConfigurationLoadException(Reason.UNREACHABLE, "Nobody is there");
+        }
+        received.add(json);
+        return isUnderstood;
+    }
+
+    private static Optional<List<HandledRequests>> handlers(String... paths) {
+        return Optional.of(Arrays.stream(paths)
+                .map(path -> HandledRequests.of(path, Set.of("POST")))
+                .toList());
+    }
+
+    private List<String> messages() {
+        return lines.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+    }
+
+    private List<String> unhandled() {
+        return texts(versions(received.get(received.size() - 1)).get(0).get("unhandledStageKeys"));
+    }
+
+    private static List<Map<?, ?>> versions(String json) {
+        List<Map<?, ?>> versions = new ArrayList<>();
+        list(read(json).get("versions")).forEach(version -> versions.add((Map<?, ?>) version));
+        return versions;
+    }
+
+    private static Map<?, ?> examples() throws IOException, JsonException {
+        try (InputStream file = InstanceReporterTest.class.getResourceAsStream("/delivery-examples.json")) {
+            return (Map<?, ?>) JsonReader.read(file.readAllBytes());
+        }
+    }
+
+    private static Map<?, ?> read(String json) {
+        try {
+            return (Map<?, ?>) JsonReader.read(json.getBytes(StandardCharsets.UTF_8));
+        } catch (JsonException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private static List<?> list(Object value) {
+        return (List<?>) value;
+    }
+
+    private static List<String> texts(Object value) {
+        return value == null
+                ? List.of()
+                : list(value).stream().map(String.class::cast).toList();
+    }
+
+    /** Stands still until a test lets time pass. */
+    private static final class MovingClock extends Clock {
+
+        private Instant now = Instant.parse("2026-01-01T00:00:00Z");
+
+        void pass(Duration time) {
+            now = now.plus(time);
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+    }
+}

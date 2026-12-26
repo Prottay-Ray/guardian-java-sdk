@@ -36,6 +36,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private final RefreshHistory history = new RefreshHistory();
     private final FailureReport report;
     private final FirstLoad firstLoad;
+    private volatile Consumer<Configuration> reporter = configuration -> {};
 
     /**
      * Creates the refresher. Nothing is loaded before {@link #start()}.
@@ -64,6 +65,14 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     /** Tells somebody about every new configuration, in the thread that loads it. Call it before {@link #start()}. */
     public void tell(Consumer<Configuration> listener) {
         loader.tell(listener);
+    }
+
+    /**
+     * Runs something after every successful refresh, in the same thread. No request waits for that thread. Call it before
+     * {@link #start()}.
+     */
+    public void afterRefresh(Consumer<Configuration> task) {
+        reporter = task;
     }
 
     @Override
@@ -122,6 +131,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
             loader.loadOlderVersions();
             history.succeeded(clock.instant());
             report.refreshSucceeded();
+            loader.current().ifPresent(reporter);
         } catch (ConfigurationLoadException exception) {
             if (thread.isRunning()) {
                 history.failed(exception.getReason());

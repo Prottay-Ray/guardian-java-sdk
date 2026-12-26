@@ -76,6 +76,26 @@ class ConfigurationClientTest {
     }
 
     @Test
+    void whenStateIsSent_thenItsBodyIsPartOfTheSignature() throws ConfigurationLoadException {
+        String state = "{\"versions\": [], \"text\": \"\u00fc\"}";
+
+        assertThat(client.receive(state)).isTrue();
+
+        assertThat(server.reports()).containsExactly(state);
+    }
+
+    @Test
+    void whenStateIsNotAccepted_thenOnlyMistakesInItAreNoReasonToTryAgain() throws ConfigurationLoadException {
+        server.answerNext(400, "application/problem+json", "{\"code\": \"INVALID_REQUEST\"}");
+        assertThat(client.receive("{}")).isFalse();
+
+        server.answerNext(503, "application/problem+json", "{\"code\": \"DEPENDENCY_UNAVAILABLE\"}");
+        assertThatExceptionOfType(ConfigurationLoadException.class)
+                .isThrownBy(() -> client.receive("{}"))
+                .withMessageContaining("503 DEPENDENCY_UNAVAILABLE");
+    }
+
+    @Test
     void whenSecretIsWrong_thenItIsRejectedWithoutShowingIt() {
         client = Connections.clientOf(server, OTHER_SECRET, Clock.systemUTC());
 

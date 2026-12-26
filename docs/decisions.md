@@ -50,6 +50,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [36](#36-publication) | How does a version get to Maven Central? | Somebody starts it by hand and publishes it by hand | Agreed |
 | [37](#37-what-stays-the-same-in-1x) | What can an application rely on? | Public classes, properties, codes, metrics and the flow file stay the same in 1.x | Agreed |
 | [38](#38-other-stores) | Can runs be somewhere else than in Redis? | Not yet. The rules do not know Redis, so another store needs no change to them | Agreed |
+| [39](#39-what-an-instance-reports) | How do people notice that a flow cannot work in an application? | Every instance reports versions that it cannot use, stages without a handler, and stages with requests | Agreed |
 
 ## Configuration
 
@@ -912,7 +913,7 @@ A stage with a lookup that stores the run with `CLIENT` contradicts this, becaus
 [operation.md](operation.md) lists the metrics. These choices are behind them:
 
 - **Names begin with `guardian_`,** as those of guardian-server do, and results are words such as `succeeded` and `failed`.
-- **Labels only have values from a limited set:** the name and ID of a flow, the name of a stage, and fixed words. The name is there for people, and the ID because two flows can have the same name. The ID of a stage is left out: it is another one in every version, so each version would begin new time series.
+- **Labels only have values from a limited set:** the name and ID of a flow, the name of a stage, and fixed words. The name is there for people, and the ID because two flows can have the same name. The key of a stage is left out: it is a UUID that tells people nothing, and no two stages of a version have the same name.
 - **`guardian_requests_total` counts what each flow says.** A request that belongs to two flows counts twice. When the first allows it and the second blocks it, both are right about their flow. A flow that leaves the request to another one says nothing ([decision 10](#10-one-request-several-flows)), as in the log.
 - **The reason is the real one, also for a lookup.** The client never sees it, see [decision 30](#30-lookups).
 - **`DISABLED` is `not_checked`.** "Allowed" would claim that somebody looked.
@@ -1049,6 +1050,35 @@ Server-side storage means Redis today. Another store may follow, and client-side
 - `guardian.redis.*` stays as it is. Another store would get its own group of properties beside it.
 
 **Not separated:** the package `request` passes cookies on to the filter, and measures whether a run fits into one. An interface between them with a single implementation would only be a guess at what the second one needs.
+
+### 39. What an instance reports
+
+A matcher with a wrong path never fails. The flow only never starts, or stops before this stage, and nobody notices. Only the application knows its handlers.
+
+**Agreed:** every instance sends guardian-server a report, `POST /sdk/v1/instance-state`, for the console:
+
+| Part | Meaning |
+|---|---|
+| The server-side storage | Its type, when it is configured, also while it is down. The server knows which stages need one |
+| Each version that new runs use, now or soon | Whether this instance can use it, and why not |
+| Stages without a handler | Stages of this service that certainly fit no handler. The log has a warning too |
+| Stages with requests | Those whose matcher was true since the last report, also for blocked requests and in every mode |
+
+**When:** after a refresh that changed something of the first three, and otherwise every 5 minutes. Stages with requests alone are no reason for a report.
+
+**Nothing waits for it.** The thread that refreshes the flows sends it after the refresh, so a slow answer can at most delay the next refresh by `guardian.configuration.request-timeout`. A request only leaves a mark on the matcher. When a report does not arrive, the stages with requests stay for the next one, and the log says so once. A report that the server does not understand is not sent again. It contains IDs only, and nothing of a request or a user.
+
+**A false alarm is worse than silence.** So a stage only counts as one without a handler when all of this is true:
+
+- No handler of Spring MVC, and no servlet or filter with a path of its own, fits its matcher. Everything in the matcher that is not a comparison of the method or the path could be true. Upper and lower case, slashes, endings such as `.json` and regular expressions in the pattern of a handler are no reason.
+- The application has started, and the last refresh came to the same result. An application can register handlers later.
+- No request has done the stage since the start. Then something answers it.
+
+The report says nothing about handlers when the application has functional endpoints, a `HandlerMapping` of its own, one that Spring has not created yet, several `DispatcherServlet`s, another servlet or a framework such as Jersey for all paths, a filter that changes the method or the path (`HiddenHttpMethodFilter`, UrlRewriteFilter), or no Spring MVC. Stages with `GET` are mostly not reported either, because Spring Boot answers files below `/**`.
+
+**What stays possible:** a filter of the application for all paths that answers some of them itself, or sends them to another path. Nobody can see this from outside. The stage is reported until a request has done it.
+
+**Rejected:** asking Spring for the handler of an example request. It would run code of the application, such as conditions of its own, and nobody knows an example that fulfils the matcher.
 
 ## Changes needed on the server
 

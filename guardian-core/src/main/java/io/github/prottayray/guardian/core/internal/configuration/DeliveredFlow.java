@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /** Has the versions of one flow and decides which of them new runs use. */
@@ -50,8 +51,21 @@ final class DeliveredFlow {
                 setting.enforcementMode(),
                 Set.copyOf(setting.versionIds()),
                 Map.copyOf(usable),
-                new VersionsForNewRuns(previous, setting.effectiveAt(), published(usable, previous, lastUsed)),
+                new VersionsForNewRuns(
+                        previous,
+                        setting.effectiveAt(),
+                        published(usable, previous, lastUsed),
+                        delivered(setting.publishedVersionId(), setting.previousVersionId()),
+                        delivered(setting.publishedVersionId())),
                 matchers(usable.values()));
+    }
+
+    private List<UUID> delivered(@Nullable UUID... ids) {
+        return Stream.of(ids)
+                .filter(Objects::nonNull)
+                .filter(setting.versionIds()::contains)
+                .distinct()
+                .toList();
     }
 
     // Expressions with the same text are the same object.

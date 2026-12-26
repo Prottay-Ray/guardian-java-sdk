@@ -42,17 +42,29 @@ final class SignedHttpClient {
     }
 
     ServerAnswer get(String pathAndQuery, @Nullable String etag) throws ConfigurationLoadException {
+        HttpRequest.Builder request = signed("GET", pathAndQuery, "");
+        if (etag != null) {
+            request.header("If-None-Match", "W/\"" + etag + '"');
+        }
+        return send(request.build());
+    }
+
+    ServerAnswer post(String path, String json) throws ConfigurationLoadException {
+        return send(signed("POST", path, json)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .build());
+    }
+
+    private HttpRequest.Builder signed(String method, String pathAndQuery, String body) {
         URI uri = URI.create(connection.serverUrl() + pathAndQuery);
         HttpRequest.Builder request = HttpRequest.newBuilder(uri)
                 .header("Accept", "application/json, application/problem+json")
                 .header("Accept-Encoding", GZIP)
                 .header("User-Agent", USER_AGENT);
-        signer.headers("GET", uri, "", clock.millis(), UUID.randomUUID().toString())
+        signer.headers(method, uri, body, clock.millis(), UUID.randomUUID().toString())
                 .forEach(request::header);
-        if (etag != null) {
-            request.header("If-None-Match", "W/\"" + etag + '"');
-        }
-        return send(request.build());
+        return request;
     }
 
     /**

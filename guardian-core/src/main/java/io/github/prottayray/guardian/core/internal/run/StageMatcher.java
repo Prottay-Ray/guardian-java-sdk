@@ -56,7 +56,11 @@ final class StageMatcher {
 
     private Result evaluate(Expression matcher) {
         try {
-            return new Result(Boolean.TRUE.equals(matcher.evaluate(Map.of("request", request))), null);
+            boolean matches = Boolean.TRUE.equals(matcher.evaluate(Map.of("request", request)));
+            if (matches) {
+                matcher.matchMemory().remember();
+            }
+            return new Result(matches, null);
         } catch (ExpressionException exception) {
             return new Result(false, exception);
         }
