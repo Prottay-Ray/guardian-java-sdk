@@ -14,6 +14,7 @@ import io.github.prottayray.guardian.core.internal.configuration.TestConfigurati
 import io.github.prottayray.guardian.core.internal.expression.HandledRequests;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
 import io.github.prottayray.guardian.core.internal.json.JsonReader;
+import io.github.prottayray.guardian.fixture.FlowBuilder;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -173,6 +174,21 @@ class InstanceReporterTest {
         handlers = handlers("/book", "/pay");
         report();
         assertThat(unhandled()).isEmpty();
+    }
+
+    @Test
+    void whenManyStagesHaveNoHandler_thenLogNamesTheFirstAndCountsTheOthers() {
+        FlowBuilder many = flow(1).stage("book");
+        IntStream.range(0, 10).forEach(number -> many.stage("other-" + number));
+        configuration = new TestConfiguration(many.build());
+        handlers = handlers("/book");
+
+        report();
+        report();
+
+        assertThat(unhandled()).hasSize(10);
+        assertThat(messages()).hasSize(6).first().asString().contains("stage \"other-0\"");
+        assertThat(messages()).last().asString().contains("fits 5 more stages");
     }
 
     @Test

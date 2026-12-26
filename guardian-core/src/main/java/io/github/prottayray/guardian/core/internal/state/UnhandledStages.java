@@ -25,6 +25,8 @@ import org.slf4j.LoggerFactory;
 final class UnhandledStages {
 
     private static final Logger LOG = LoggerFactory.getLogger(UnhandledStages.class);
+    // An application without all of its handlers, such as one for background jobs, must not fill the log.
+    private static final int MOST_LOGGED = 5;
 
     private final Handlers handlers;
     // By the text of their matchers, because another version can have the same stage with another path.
@@ -57,7 +59,12 @@ final class UnhandledStages {
         Set<Place> foundTwice = new HashSet<>(found.keySet());
         foundTwice.retainAll(suspected);
         logged.retainAll(foundTwice);
-        foundTwice.stream().map(found::get).filter(one -> one.flow().enabled()).forEach(this::warnOnce);
+        warn(found.entrySet().stream()
+                .filter(one -> foundTwice.contains(one.getKey())
+                        && one.getValue().flow().enabled())
+                .filter(one -> logged.add(one.getKey()))
+                .map(Map.Entry::getValue)
+                .toList());
         certain = foundTwice;
         suspected = Set.copyOf(found.keySet());
         forgetOld(configuration);
@@ -84,8 +91,8 @@ final class UnhandledStages {
                 && known.stream().noneMatch(stage.requestMatcher()::canBeHandledBy);
     }
 
-    private void warnOnce(Case one) {
-        if (logged.add(one.place())) {
+    private static void warn(List<Case> stages) {
+        for (Case one : stages.subList(0, Math.min(stages.size(), MOST_LOGGED))) {
             LOG.warn(
                     "No handler of this application fits stage \"{}\" of flow \"{}\" ({}), so no request can do it."
                             + " Compare its matcher with the method and the path of the handler, which begins after the"
@@ -94,6 +101,11 @@ final class UnhandledStages {
                     one.flow().name(),
                     one.flow().id(),
                     one.stage().requestMatcher().shortText());
+        }
+        if (stages.size() > MOST_LOGGED) {
+            LOG.warn(
+                    "No handler of this application fits {} more stages. The console shows all of them",
+                    stages.size() - MOST_LOGGED);
         }
     }
 
