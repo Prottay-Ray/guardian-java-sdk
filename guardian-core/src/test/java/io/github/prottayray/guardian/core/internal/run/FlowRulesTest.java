@@ -298,7 +298,8 @@ class FlowRulesTest {
         assertThat(walk.post("pay", Map.of("amount", 5L), true)).contains(Verdict.VIOLATION);
         assertThat(walk.post("pay", Map.of(), true)).contains(Verdict.VIOLATION);
         assertThat(walk.problems())
-                .containsExactly("its request check failed. The expression failed with ATTRIBUTE_NOT_FOUND");
+                .containsExactly("its request check failed. The expression failed with ATTRIBUTE_NOT_FOUND in"
+                        + " request.body.amount > 5");
         assertThat(walk.post("pay", Map.of("amount", 6L), true)).isEmpty();
     }
 

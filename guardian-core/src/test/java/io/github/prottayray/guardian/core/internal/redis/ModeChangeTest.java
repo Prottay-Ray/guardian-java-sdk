@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +37,8 @@ class ModeChangeTest {
 
     private final Logger log = (Logger) LoggerFactory.getLogger("io.github.prottayray.guardian");
     private Map<String, String> browser = new HashMap<>();
+    private int accepted;
+    private int refused;
     private World world;
     private FlowGuard instance;
 
@@ -230,39 +233,46 @@ class ModeChangeTest {
      */
     @Test
     void whenModeChangesManyTimes_thenEnforceOnlyAcceptsRunsThatKeptTheRules() {
-        int accepted = 0;
-        int refused = 0;
         for (int seed = 0; seed < SEARCHED_FLOWS; seed++) {
-            Random random = new Random(seed);
-            String[] storages = {pick(random, STORAGES), pick(random, STORAGES), pick(random, STORAGES)};
-            String mode = pick(random, MODES);
-            use(payment(mode, storages[0], storages[1], storages[2]));
-            List<Map<String, String>> cookies = new ArrayList<>(List.of(Map.of()));
-            for (int i = 0; i < REQUESTS_PER_FLOW; i++) {
-                if (random.nextInt(4) == 0) {
-                    mode = pick(random, MODES);
-                    world.publish(payment(mode, storages[0], storages[1], storages[2]));
-                }
-                // Mostly the newest cookie, so that runs get far.
-                browser = cookies.get(random.nextInt(3) == 0 ? random.nextInt(cookies.size()) : cookies.size() - 1);
-                world.refused.clear();
-                String stage = pick(random, "book", "pay", "check", "confirm");
-                GuardedRequest request = send(stage, Map.of("amount", random.nextInt(3) == 0 ? 1 : 40));
-                if (request.blockedWith().isPresent()) {
-                    refused += world.refused.get(0).problem().rule() == Rule.BEFORE_ENFORCE ? 1 : 0;
-                    continue;
-                }
-                boolean wasClean = request.context().get("clean", Boolean.class).orElse(true);
-                if ("ENFORCE".equals(mode)) {
-                    assertThat(wasClean).as("flow %s, request %s", seed, i).isTrue();
-                    accepted++;
-                }
-                request.context().put("clean", wasClean && !"DISABLED".equals(mode) && world.refused.isEmpty());
-                cookies.add(World.succeed(request, browser));
-            }
+            searchFlow(seed);
         }
         assertThat(accepted).isGreaterThan(SEARCHED_FLOWS);
         assertThat(refused).isGreaterThan(SEARCHED_FLOWS);
+    }
+
+    private void searchFlow(int seed) {
+        Random random = new Random(seed);
+        String[] storages = {pick(random, STORAGES), pick(random, STORAGES), pick(random, STORAGES)};
+        String mode = pick(random, MODES);
+        use(payment(mode, storages[0], storages[1], storages[2]));
+        List<Map<String, String>> cookies = new ArrayList<>(List.of(Map.of()));
+        for (int i = 0; i < REQUESTS_PER_FLOW; i++) {
+            if (random.nextInt(4) == 0) {
+                mode = pick(random, MODES);
+                world.publish(payment(mode, storages[0], storages[1], storages[2]));
+            }
+            // Mostly the newest cookie, so that runs get far.
+            browser = cookies.get(random.nextInt(3) == 0 ? random.nextInt(cookies.size()) : cookies.size() - 1);
+            sendAny(random, mode).ifPresent(cookies::add);
+        }
+    }
+
+    /** Returns the cookies afterwards. Empty when the request was blocked. */
+    private Optional<Map<String, String>> sendAny(Random random, String mode) {
+        world.refused.clear();
+        String stage = pick(random, "book", "pay", "check", "confirm");
+        GuardedRequest request = send(stage, Map.of("amount", random.nextInt(3) == 0 ? 1 : 40));
+        if (request.blockedWith().isPresent()) {
+            refused += world.refused.get(0).problem().rule() == Rule.BEFORE_ENFORCE ? 1 : 0;
+            return Optional.empty();
+        }
+        boolean wasClean = request.context().get("clean", Boolean.class).orElse(true);
+        if ("ENFORCE".equals(mode)) {
+            assertThat(wasClean).isTrue();
+            accepted++;
+        }
+        request.context().put("clean", wasClean && !"DISABLED".equals(mode) && world.refused.isEmpty());
+        return Optional.of(World.succeed(request, browser));
     }
 
     private static String pick(Random random, String... values) {

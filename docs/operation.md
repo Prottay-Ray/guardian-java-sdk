@@ -73,6 +73,16 @@ When `refreshFailed` is there, the last flows stay in use, and changes in the co
 
 The log has every reason for which requests are refused. When there are many, it has the first 5 of each kind in a minute, and then their number. The same holds for warnings and errors that requests cause, so nobody can fill your disk with requests.
 
+When a request check fails, the log names the part that failed. The parts are what `&&` joins:
+
+```text
+its request check failed. It is not true that request.body.price == context.price
+```
+
+This is the text of the expression from the console, at most 200 characters of it. The log never has the values of the request. So never write a secret into an expression.
+
+**A text and a number are never equal.** `"4111"` from a path or a form is not `4111` from JSON. When this is the reason, the log says so, and also when an expression fails because it joins or orders the two. `string(context.tripId)` makes a text of the number.
+
 ## React to refused requests
 
 To react in your application, for example to alert somebody, declare a bean:

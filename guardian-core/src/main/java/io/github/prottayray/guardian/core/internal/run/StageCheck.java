@@ -41,10 +41,13 @@ final class StageCheck {
             return FlowResult.broken(flow, Verdict.VIOLATION, problem.get(), execution);
         }
         try {
-            return passesRequestCheck(execution)
-                    ? FlowResult.allowed(flow, execution)
-                    : FlowResult.broken(
-                            flow, Verdict.VIOLATION, new Problem(Rule.REQUEST_CHECK, CHECK_FAILED), execution);
+            return findFailedPart(execution)
+                    .map(part -> FlowResult.broken(
+                            flow,
+                            Verdict.VIOLATION,
+                            new Problem(Rule.REQUEST_CHECK, CHECK_FAILED + ". It is not true that " + part),
+                            execution))
+                    .orElseGet(() -> FlowResult.allowed(flow, execution));
         } catch (ExpressionException exception) {
             return FlowResult.broken(
                     flow,
@@ -54,10 +57,11 @@ final class StageCheck {
         }
     }
 
-    private boolean passesRequestCheck(StageExecution execution) throws ExpressionException {
+    private Optional<String> findFailedPart(StageExecution execution) throws ExpressionException {
         Expression validator = execution.stage().validator().requestValidator();
         return validator == null
-                || Boolean.TRUE.equals(validator.evaluate(Map.of("request", request, "context", execution.context())));
+                ? Optional.empty()
+                : validator.findFailedPart(Map.of("request", request, "context", execution.context()));
     }
 
     static Verdict verdictFor(ExpressionException exception) {

@@ -23,6 +23,11 @@ public enum ExpressionKind {
         return condition;
     }
 
+    /** Whether it checks a request or a response, so that the log says why it failed. */
+    boolean isCheck() {
+        return this == REQUEST_VALIDATOR || this == RESPONSE_VALIDATOR;
+    }
+
     Set<String> variables() {
         return variables;
     }

@@ -286,6 +286,11 @@ A matcher cannot block unrelated requests as long as it also tests the method or
 
 The server warns about such a matcher.
 
+**The log names the part of a check that failed,** because a check often has several, joined with `&&`. It shows the text of this part from the console, never a value of the request. The name of the error in CEL, `OVERLOAD_NOT_FOUND`, told nobody that a text was mixed with a number, so the log says this in words. Comparing them with `==` is no error in CEL but false, and then the log says it too.
+
+- Only checks of requests and responses have this. Matchers are false for almost every request, and there are hundreds of them.
+- The client does not see any of it.
+
 ### 8. Monitor and context-only modes
 
 The enforcement mode belongs to the environment, and context propagation to the version. They are independent, and the specification leaves open how they combine.

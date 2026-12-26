@@ -44,8 +44,8 @@ public final class ExpressionCompiler {
             requireResult(kind, tree.getResultType());
             // Comes first, because it refuses patterns that are too large to be compiled.
             WorkLimit workLimit = new WorkLimit(tree.getExpr());
-            return new Expression(
-                    source, runtime.createProgram(tree), workLimit, QuickCheck.of(tree.getExpr()), BodyUse.of(tree));
+            CheckParts parts = kind.isCheck() ? CheckParts.of(tree) : CheckParts.none();
+            return new Expression(tree, source, runtime.createProgram(tree), workLimit, parts);
         } catch (CelValidationException exception) {
             String problems =
                     exception.getErrors().stream().map(CelIssue::getMessage).collect(Collectors.joining(", "));
@@ -74,6 +74,11 @@ public final class ExpressionCompiler {
         CelCompilerBuilder builder =
                 CelCompilerFactory.standardCelCompilerBuilder().setStandardMacros(CelStandardMacro.STANDARD_MACROS);
         kind.variables().forEach(name -> builder.addVar(name, MapType.create(SimpleType.STRING, SimpleType.DYN)));
+        if (kind.isCheck()) {
+            // Without it, the log cannot show macros such as exists().
+            builder.setOptions(
+                    CelOptions.DEFAULT.toBuilder().populateMacroCalls(true).build());
+        }
         return builder.build();
     }
 }
