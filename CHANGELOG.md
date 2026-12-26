@@ -34,6 +34,7 @@ The first release will be 1.0.0.
 - `request.segments` has the parts of the path, so that a check can compare the ID in it: `request.segments[1] == string(context.tripId)`
 - Several flows can share a request, such as one payment page for hotels and tours. A version says `sharesRequests`, and then an enforced flow of the same project can allow the request with a run from before
 - `guardian.monitored-flows` lets one application only monitor some flows, for example when a flow of another team blocks it at night. The console shows it
+- The metric `guardian_keys` shows the ID and the fingerprint of every key that an instance accepts, and which one it uses. The new guide for replacing a key says how to see that a step is complete
 
 ### Changed
 

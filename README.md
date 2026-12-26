@@ -47,7 +47,7 @@ Two secrets belong in environment variables. Spring reads them without a line in
 | `GUARDIAN_CREDENTIAL_SECRET` | The secret of the credential, as the console showed it |
 | `GUARDIAN_KEYS_K1` | A key that protects the cookies. Create it with `openssl rand -base64 32` |
 
-**All services of a flow need the same key, and every environment needs its own.** The log shows a fingerprint of it at startup, so you can compare services.
+**All services of a flow need the same key, and every environment needs its own.** The log shows a fingerprint of it at startup, so you can compare services. [This is how you replace it](docs/operation.md#replace-the-key).
 
 Nothing else is needed: Guardian now checks every request that is a stage of a flow. Start a new flow in the mode `MONITOR`. It blocks nothing, and the log says what it would block.
 

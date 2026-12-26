@@ -667,6 +667,8 @@ guardian.active-key-id=k1
 2. When every instance has it, set `guardian.active-key-id` to it.
 3. Remove the old key when nothing uses it any more: after 24 hours for flows with only `CLIENT`, otherwise after the longest time that a run can stay in Redis.
 
+**The metric `guardian_keys` says when a step is complete.** It has the ID and the fingerprint of every key that an instance accepts, and which one is active. Before, only the log at the start had this, and nobody reads the logs of 200 instances before the second step. [The guide](operation.md#replace-the-key) has the queries.
+
 A cookie names its key ID. Only this key is tried. A lookup asks for the hash of every accepted key.
 
 **Refused at the start,** with a message that does not contain the key:

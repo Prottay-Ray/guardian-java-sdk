@@ -11,6 +11,8 @@ import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -93,6 +95,30 @@ class MetricsAndHealthTest {
             assertThat(output)
                     .contains("Flow \"Flow 4\" (4) blocked a request for stage \"status\" of version 4: before the"
                             + " flow was enforced, its run broke a rule in MONITOR");
+        }
+    }
+
+    /** Somebody who replaces the key compares these lines of all instances after each step. */
+    @Test
+    void whenKeyIsReplaced_thenMetricShowsWhichKeysAreAcceptedAndWhichIsActive(CapturedOutput output) {
+        try (TestApplication application = TestApplication.start(
+                FLOWS,
+                Monitoring.with("guardian.keys.k2=" + TestApplication.randomKey(), "guardian.active-key-id=k1"))) {
+            Monitoring monitoring = new Monitoring(application);
+
+            assertThat(monitoring.metric("guardian_keys", "key_id=\"k1\"", "active=\"true\""))
+                    .isEqualTo(1);
+            assertThat(monitoring.metric("guardian_keys", "key_id=\"k2\"", "active=\"false\""))
+                    .isEqualTo(1);
+            assertThat(monitoring.metrics())
+                    .filteredOn(line -> line.startsWith("guardian_keys{"))
+                    .hasSize(2)
+                    .allSatisfy(line -> {
+                        Matcher fingerprint =
+                                Pattern.compile("fingerprint=\"([^\"]{8})\"").matcher(line);
+                        assertThat(fingerprint.find()).isTrue();
+                        assertThat(output).contains("=" + fingerprint.group(1));
+                    });
         }
     }
 

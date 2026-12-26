@@ -4,6 +4,7 @@ import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRe
 import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.spring.internal.RefusalDispatcher;
 import io.github.prottayray.guardian.spring.internal.metrics.DecisionMetrics;
+import io.github.prottayray.guardian.spring.internal.metrics.KeyMetrics;
 import io.github.prottayray.guardian.spring.internal.metrics.StateMetrics;
 import io.github.prottayray.guardian.spring.internal.metrics.TimeMetrics;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -34,10 +35,12 @@ class MetricsConfiguration {
     @Lazy(false)
     StateMetrics guardianStateMetrics(
             MeterRegistry registry,
+            GuardianSettings settings,
             ConfigurationRefresher refresher,
             RedisStores stores,
             RefusalDispatcher dispatcher) {
         StateMetrics metrics = new StateMetrics(registry);
+        KeyMetrics.show(settings.keyRing(), registry);
         metrics.show(refresher);
         metrics.show(stores);
         metrics.show(dispatcher);

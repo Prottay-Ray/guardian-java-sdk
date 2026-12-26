@@ -15,6 +15,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 | Does refreshing work? | `guardian_configuration_refreshes_total`, with the result `succeeded` or `failed` and a reason such as `unreachable`, or `rejected` when guardian-server refuses the credential |
 | Which versions cannot be used? | `guardian_unusable_versions` has the value 1 for each, and [its label `effect`](#when-a-version-cannot-be-used) says what this means for requests |
 | Which flows have a setting that this SDK cannot read? | `guardian_unreadable_settings` has the value 1 for each. `effect` is `last_setting` when the flow goes on with the last one, or `unprotected` when there is none, so that nothing enforces the flow here |
+| Which keys does this instance accept, and which one does it use? | `guardian_keys` has the value 1 for each key, with the labels `key_id`, `fingerprint` and `active`. [Compare them when you replace a key](#replace-the-key) |
 | Did a `FlowRefusalListener` miss something? | `guardian_refusals_dropped_total` |
 
 These are the names in Prometheus. In Micrometer, they have dots, such as `guardian.requests`. Flows are in the labels `flow` and `flow_id`, and stages in `stage`. No label contains a value of a request, a user or a run.
@@ -105,6 +106,38 @@ Two flows of a project share a request, and both are in `MONITOR`. Each reports 
 
 1. Look at the reports of both flows for all other reasons and for all other stages. They have to be clean.
 2. Change both flows to `ENFORCE` right after each other, at a quiet time. Until an instance knows both changes, the flow that changed first blocks the shared request for users of the other one. Instances ask for changes every 30 seconds, so this ends at the latest 30 seconds after the second change. Nothing is lost: these users can send the request again.
+
+## Replace the key
+
+Replace the key that protects the cookies in three steps, so that no user notices. Each step is a deployment of **all services of the flows**, and the metric `guardian_keys` says when it is complete everywhere. The examples replace `k1` with `k2`. `job` stands for the label that your instances have in Prometheus.
+
+1. **Add the new key.** Create it with `openssl rand -base64 32`, put it into `GUARDIAN_KEYS_K2`, and set `guardian.active-key-id=k1`, so that the old one is still used. The step is complete when every instance accepts the new key. This shows instances that do not have it yet:
+
+   ```text
+   guardian_keys{key_id="k1"} unless on (job, instance) guardian_keys{key_id="k2"}
+   ```
+
+   Also check that it is the same key everywhere. This has to be 1:
+
+   ```text
+   count(count by (fingerprint) (guardian_keys{key_id="k2"}))
+   ```
+
+2. **Use the new key.** Set `guardian.active-key-id=k2`. The step is complete when this shows nothing:
+
+   ```text
+   guardian_keys{key_id="k1",active="true"}
+   ```
+
+3. **Remove the old key,** but not before the last run that has it has ended: 24 hours after step 2 was complete when all flows only use `CLIENT` storage, otherwise after the longest time that a run can stay in Redis, which is never more than 30 days. The step is complete when this shows nothing:
+
+   ```text
+   guardian_keys{key_id="k1"}
+   ```
+
+**Do not begin step 2 early.** An instance without the new key cannot read the cookies that the others write, so its users would have to start again. The queries only see instances that Prometheus asks, so compare their number with the number that should be running.
+
+The fingerprint is the one in the log at the start. It says nothing about the key. When you replace the key because somebody else has it, do not wait in step 3: remove the old one at once. All users in the middle of a flow then start again.
 
 ## Health
 
