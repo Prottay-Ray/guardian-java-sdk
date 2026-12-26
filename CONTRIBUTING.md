@@ -102,7 +102,7 @@ Classes log through SLF4J.
 | `WARN` | Guardian works, but not as it should |
 | `ERROR` | A flow that cannot be protected |
 
-A lasting problem is logged once, not at every refresh. Everything that a request can cause goes through `LimitedLog`, so that nobody can fill the disk with requests. Log IDs and names only. Never log secrets, keys, cookies, signatures, or values from requests.
+A lasting problem is logged once, not at every refresh. Everything that a request can cause goes through `LimitedLog`, so that nobody can fill the disk with requests. Log IDs and names only, and the part of a check that failed, as it is written in the console. Never log secrets, keys, cookies, signatures, or values from requests.
 
 ## Tests
 
