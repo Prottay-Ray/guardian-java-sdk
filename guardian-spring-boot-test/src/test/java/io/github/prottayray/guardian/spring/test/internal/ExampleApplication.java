@@ -6,7 +6,7 @@ import io.github.prottayray.guardian.core.internal.configuration.ConfigurationSo
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.core.internal.request.DecisionListener;
 import io.github.prottayray.guardian.core.internal.request.FlowGuard;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
@@ -139,7 +139,7 @@ final class ExampleApplication implements AutoCloseable, DecisionListener {
                         ExampleApplication.this,
                         beans.getBean(LimitedLog.class));
             }
-            if (redis != null && bean instanceof RunStores) {
+            if (redis != null && bean instanceof RedisStores) {
                 return redis.stores();
             }
             return redis != null && bean instanceof Users ? usersOf(redis) : bean;

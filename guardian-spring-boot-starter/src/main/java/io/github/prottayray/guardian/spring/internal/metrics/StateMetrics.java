@@ -5,7 +5,7 @@ import io.github.prottayray.guardian.core.internal.configuration.Configuration;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
 import io.github.prottayray.guardian.core.internal.configuration.RefreshHistory;
 import io.github.prottayray.guardian.core.internal.redis.RedisState;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.spring.internal.RefusalDispatcher;
 import io.micrometer.core.instrument.FunctionCounter;
 import io.micrometer.core.instrument.Gauge;
@@ -71,14 +71,14 @@ public final class StateMetrics {
     }
 
     /** Shows whether Redis can be used. */
-    public void show(RunStores stores) {
+    public void show(RedisStores stores) {
         if (stores.state() != RedisState.NOT_CONFIGURED) {
             showState("guardian.redis.available", "1 when Guardian can use Redis", stores, RedisState.AVAILABLE);
             showState("guardian.redis.paused", "1 while Guardian pauses after failures", stores, RedisState.PAUSED);
         }
     }
 
-    private void showState(String name, String description, RunStores stores, RedisState state) {
+    private void showState(String name, String description, RedisStores stores, RedisState state) {
         Gauge.builder(name, stores, current -> current.state() == state ? 1 : 0)
                 .description(description)
                 .register(registry);

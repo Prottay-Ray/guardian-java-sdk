@@ -4,7 +4,7 @@ import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRe
 import io.github.prottayray.guardian.core.internal.configuration.RefreshSettings;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
 import jakarta.servlet.DispatcherType;
 import java.time.Clock;
@@ -66,8 +66,8 @@ final class GuardianBeans implements BeanFactoryPostProcessor {
         add(
                 registry,
                 STORES,
-                RunStores.class,
-                () -> RunStores.in(beans.getBean(MemoryRedis.class), redisKeys, beans.getBean(LimitedLog.class)));
+                RedisStores.class,
+                () -> RedisStores.in(beans.getBean(MemoryRedis.class), redisKeys, beans.getBean(LimitedLog.class)));
         add(registry, "guardianRefusalMemory", RefusalMemory.class, RefusalMemory::new);
         add(registry, "guardianTester", Users.class, () -> users(beans));
         add(registry, "guardianTestUserFilter", FilterRegistrationBean.class, () -> filter(beans));

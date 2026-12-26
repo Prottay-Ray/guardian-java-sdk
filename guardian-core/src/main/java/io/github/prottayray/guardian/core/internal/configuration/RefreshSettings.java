@@ -8,7 +8,7 @@ import java.time.Duration;
  * @param startupTimeout how long the first load is tried again before the application gives up. Shorter when there are
  *     saved flows
  * @param requiredAtStartup false to start without a configuration when the first load fails
- * @param hasRedis whether this application can keep runs in Redis
+ * @param hasServerSideStorage whether this application has a store for runs
  */
 public record RefreshSettings(
-        Duration interval, Duration startupTimeout, boolean requiredAtStartup, boolean hasRedis) {}
+        Duration interval, Duration startupTimeout, boolean requiredAtStartup, boolean hasServerSideStorage) {}

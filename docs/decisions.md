@@ -49,6 +49,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [35](#35-tests-without-guardian-server) | How do people test their application with Guardian? | A module for tests, with flows from a file. Everything else is the real thing | Agreed |
 | [36](#36-publication) | How does a version get to Maven Central? | Somebody starts it by hand and publishes it by hand | Agreed |
 | [37](#37-what-stays-the-same-in-1x) | What can an application rely on? | Public classes, properties, codes, metrics and the flow file stay the same in 1.x | Agreed |
+| [38](#38-other-stores) | Can runs be somewhere else than in Redis? | Not yet. The rules do not know Redis, so another store needs no change to them | Agreed |
 
 ## Configuration
 
@@ -996,6 +997,19 @@ What was changed for this before 1.0:
 - The jars have fixed names for Java modules, `io.github.prottayray.guardian.core`, `.spring` and `.spring.test`. Without them, the name would come from the name of the file, and could not be corrected later.
 
 **Kept, although an application could do without it:** `BlockedReason.status()`, because a handler can be called where the status is not set yet, such as in its own test. And all properties for limits and times, because a wrong value could otherwise not be corrected without a new version of the SDK.
+
+### 38. Other stores
+
+Server-side storage means Redis today. Another store may follow, and client-side storage may not always be a cookie.
+
+**Agreed:**
+
+- The rules of a flow, in the package `run`, know only `RunStore`, `RunLock` and `RunSource`. The Javadoc of the first two says everything that a store has to guarantee: one request at a time, one winner, older states that stay worthless, ends, and lookups. `ArchitectureTest` fails when the rules get to know Redis or cookies.
+- `RunStoreContract` tests these guarantees without knowing Redis. Another store extends this class, says how to reach it, and has to pass everything.
+- **The interface stays internal.** An extension point that nobody uses is only a promise that is hard to keep.
+- `guardian.redis.*` stays as it is. Another store would get its own group of properties beside it.
+
+**Not separated:** the package `request` passes cookies on to the filter, and measures whether a run fits into one. An interface between them with a single implementation would only be a guess at what the second one needs.
 
 ## Changes needed on the server
 

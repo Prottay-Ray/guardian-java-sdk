@@ -57,7 +57,7 @@ record OlderRuns(RedisAge redis, KeyRing cookieKeys, KeyRing redisKeys) {
                 run.startedAt().minus(duration),
                 run.lastTransitionAt().minus(duration),
                 run.expiresAt().minus(duration),
-                minus(run.cookieStayEndsAt(), duration),
+                minus(run.clientStayEndsAt(), duration),
                 run.owner(),
                 run.context());
     }

@@ -34,7 +34,7 @@ final class RunIndex {
 
     // An expression that fails for a run fails for it every time, so it is reported only when the run is saved.
     private static Set<ValueGroup> valuesOf(FlowVersion version, @Nullable Run run, @Nullable LimitedLog log) {
-        Stage stage = run == null || !run.isInRedis()
+        Stage stage = run == null || !run.isServerSide()
                 ? null
                 : version.stage(run.stageId()).orElse(null);
         Expression index = stage == null ? null : stage.identifier().indexParams();
@@ -49,7 +49,7 @@ final class RunIndex {
                         LOG,
                         Level.WARN,
                         "The index parameters of stage \"" + stage.name() + "\" (" + stage.id()
-                                + ") failed, so no lookup finds the run. Requests with the cookie still do. "
+                                + ") failed, so no lookup finds the run. Requests of the user still do. "
                                 + exception.getMessage());
             }
             return Set.of();

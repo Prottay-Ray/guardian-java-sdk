@@ -13,13 +13,13 @@ import org.jspecify.annotations.Nullable;
  *
  * @param stageId the last successful stage
  * @param stageCount how often this stage succeeded in this visit
- * @param visit how often the run moved from the cookie to Redis
+ * @param visit how often the run moved from the client to the store
  * @param deviated whether the run came here in a way that {@code ENFORCE} would not have allowed, or that nobody
  *     checked. It stays so until the run ends
  * @param startedAt when the first stage succeeded
  * @param lastTransitionAt when the last stage succeeded
  * @param expiresAt until when the next stage has to succeed
- * @param cookieStayEndsAt when the run has to leave the cookie. No stage moves this time. Null for a run in Redis
+ * @param clientStayEndsAt when the run has to leave the client. No stage moves this time. Null for a run in the store
  * @param owner the user to whom the run belongs, null when it belongs to nobody
  * @param context values of the application
  */
@@ -33,7 +33,7 @@ public record Run(
         Instant startedAt,
         Instant lastTransitionAt,
         Instant expiresAt,
-        @Nullable Instant cookieStayEndsAt,
+        @Nullable Instant clientStayEndsAt,
         @Nullable Owner owner,
         Map<String, Object> context) {
 
@@ -53,14 +53,14 @@ public record Run(
         return Base64.getUrlEncoder().withoutPadding().encodeToString(id);
     }
 
-    /** Whether the run is kept in Redis. Otherwise the cookie contains it. */
-    public boolean isInRedis() {
-        return cookieStayEndsAt == null;
+    /** Whether a store keeps the run. Otherwise the client does. */
+    public boolean isServerSide() {
+        return clientStayEndsAt == null;
     }
 
     /** The time from which on this run is worthless. */
     public Instant endsAt() {
-        return cookieStayEndsAt == null || expiresAt.isBefore(cookieStayEndsAt) ? expiresAt : cookieStayEndsAt;
+        return clientStayEndsAt == null || expiresAt.isBefore(clientStayEndsAt) ? expiresAt : clientStayEndsAt;
     }
 
     public boolean isExpired(Instant now) {

@@ -146,7 +146,7 @@ class PaymentTest {
         assertThatThrownBy(() -> user.after("Pay", Map.of("paymentId", new Object())))
                 .hasMessageContaining("cannot be stored in a flow");
         assertThatThrownBy(() -> user.after("Pay", Map.of("text", "x".repeat(20_000))))
-                .hasMessageContaining("too large for Redis");
+                .hasMessageContaining("too large for server-side storage");
         assertThatThrownBy(() -> user.in("Boking")).hasMessage("There is no flow \"Boking\". This test has [Booking]");
         assertThat(user).hasNoRun();
     }

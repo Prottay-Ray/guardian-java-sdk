@@ -55,7 +55,7 @@ public final class FlowGuard {
         RunStorage storage = storageFor(configuration);
         RequestCheck check = new RequestCheck(
                 request.values(),
-                flowId -> storage.cookies().find(request.cookies(), flowId, now),
+                flowId -> storage.cookies().find(request.cookies(), request.values(), flowId, now),
                 storage.store(),
                 new RunOwners(request.caller(), log),
                 now);

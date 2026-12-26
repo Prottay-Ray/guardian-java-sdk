@@ -10,13 +10,13 @@ import org.jspecify.annotations.Nullable;
 /**
  * What a stage changes in Redis.
  *
- * @param cookieRun the run before the stage when it came from the cookie
+ * @param sentRun the run before the stage when it came from the cookie
  * @param revision the revision of the run before the stage when it came from Redis, or empty
  * @param next the run after the stage, null when it has ended
- * @param cookiesCanReturn whether old cookies could move the run to Redis again
+ * @param olderStatesCanReturn whether old cookies could move the run to Redis again
  */
 record RunChange(
-        @Nullable Run cookieRun, String revision, @Nullable Run next, boolean cookiesCanReturn) {
+        @Nullable Run sentRun, String revision, @Nullable Run next, boolean olderStatesCanReturn) {
 
     private static final String NONE = "";
 
@@ -24,15 +24,15 @@ record RunChange(
     List<String> arguments(Function<Run, String> seal) {
         List<String> arguments = new ArrayList<>();
         arguments.add(revision);
-        arguments.add(cookieRun == null ? NONE : Long.toString(cookieRun.visit()));
-        if (next != null && next.isInRedis()) {
+        arguments.add(sentRun == null ? NONE : Long.toString(sentRun.visit()));
+        if (next != null && next.isServerSide()) {
             arguments.add(Long.toString(revision.isEmpty() ? 1 : Long.parseLong(revision) + 1));
             arguments.add(seal.apply(next));
             arguments.add(toRedisTime(next.expiresAt()));
         } else {
             arguments.addAll(List.of(NONE, NONE, NONE));
         }
-        if (next != null && cookiesCanReturn) {
+        if (next != null && olderStatesCanReturn) {
             arguments.add(Long.toString(next.visit()));
             arguments.add(toRedisTime(markerNeededUntil(next)));
         } else {
@@ -43,8 +43,8 @@ record RunChange(
 
     /** Until no cookie from before or after this moment can be used any more. */
     private Instant markerNeededUntil(Run after) {
-        Instant end = after.cookieStayEndsAt() == null ? after.expiresAt() : after.cookieStayEndsAt();
-        Instant earlierStay = cookieRun == null ? null : cookieRun.cookieStayEndsAt();
+        Instant end = after.clientStayEndsAt() == null ? after.expiresAt() : after.clientStayEndsAt();
+        Instant earlierStay = sentRun == null ? null : sentRun.clientStayEndsAt();
         return earlierStay != null && earlierStay.isAfter(end) ? earlierStay : end;
     }
 

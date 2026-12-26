@@ -26,10 +26,10 @@ public record Flow(
         return Optional.ofNullable(versions.get(versionId));
     }
 
-    /** Names of the stages of this service that need Redis, in any version. */
-    public List<String> stagesWithRedis() {
+    /** Names of the stages of this service that need server-side storage, in any version. */
+    public List<String> stagesWithServerSideStorage() {
         return versions.values().stream()
-                .flatMap(version -> version.stagesWithRedis().stream())
+                .flatMap(version -> version.stagesWithServerSideStorage().stream())
                 .map(Stage::name)
                 .distinct()
                 .sorted()

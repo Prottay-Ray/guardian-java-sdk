@@ -104,7 +104,7 @@ final class PausingScripts {
 
     private void reportSuccess() {
         if (failures.getAndSet(0) >= FAILURES_BEFORE_PAUSE) {
-            LOG.info("Redis answers again. Stages with SERVER storage work");
+            LOG.info("Redis answers again. Stages with server-side storage work");
         }
     }
 
@@ -113,7 +113,7 @@ final class PausingScripts {
         if (failures.incrementAndGet() == FAILURES_BEFORE_PAUSE) {
             LOG.error(
                     "Redis {}. This was failure {} in a row, so Guardian asks only once every {} seconds until it works"
-                            + " again. Stages with SERVER storage are not available, and enforced flows answer them with"
+                            + " again. Stages with server-side storage are not available, and enforced flows answer them with"
                             + " 503. Everything else works",
                     exception.getMessage(),
                     FAILURES_BEFORE_PAUSE,

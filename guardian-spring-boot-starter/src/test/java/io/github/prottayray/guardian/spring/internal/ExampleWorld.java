@@ -14,7 +14,7 @@ import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.key.MasterKey;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.core.internal.request.DecisionListener;
 import io.github.prottayray.guardian.core.internal.request.FlowGuard;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
@@ -48,7 +48,7 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
 
     private final LimitedLog log = new LimitedLog();
     private final KeyRing keys = randomKeys();
-    private final RunStores stores = RunStores.in(new InMemoryRedis(() -> now().toEpochMilli()), keys, log);
+    private final RedisStores stores = RedisStores.in(new InMemoryRedis(() -> now().toEpochMilli()), keys, log);
     private final InstantSource clock = this::now;
     final FlowGuard guard = new FlowGuard(
             this, new StorageSettings(keys, COOKIES, stores, BIG_ENOUGH), clock.withZone(ZoneOffset.UTC), this, log);
@@ -112,7 +112,7 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
 
     /** The run that the browser has now, or null. */
     Map<String, Object> run(Map<String, String> browser) throws RunLockException {
-        FoundRun found = cookies().find(new RequestCookies(browser, 0), flowId, now);
+        FoundRun found = cookies().find(new RequestCookies(browser, 0), Map.of(), flowId, now);
         Run run = found.run();
         if (found.reference() != null) {
             try {
@@ -132,7 +132,7 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
         return Map.of(
                 "stageKey", version().stage(run.stageId()).orElseThrow().name(),
                 "stageCount", run.stageCount(),
-                "storagePolicy", run.isInRedis() ? "SERVER" : "CLIENT",
+                "storagePolicy", run.isServerSide() ? "SERVER" : "CLIENT",
                 "expiresAfterMs", Duration.ofSeconds(left).toMillis(),
                 "context", run.context());
     }

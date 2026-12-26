@@ -12,14 +12,14 @@ final class ConfigurationReport {
     private static final Logger LOG = LoggerFactory.getLogger(ConfigurationReport.class);
     private static final Duration ACCEPTED_CLOCK_DIFFERENCE = Duration.ofSeconds(5);
 
-    private final boolean hasRedis;
+    private final boolean hasServerSideStorage;
     private @Nullable String lastSnapshotId;
     private List<UnusableVersion> unusableVersions = List.of();
-    private List<String> withoutRedis = List.of();
+    private List<String> withoutStorage = List.of();
     private boolean clockDiffers;
 
-    ConfigurationReport(boolean hasRedis) {
-        this.hasRedis = hasRedis;
+    ConfigurationReport(boolean hasServerSideStorage) {
+        this.hasServerSideStorage = hasServerSideStorage;
     }
 
     void report(Configuration configuration) {
@@ -42,10 +42,10 @@ final class ConfigurationReport {
             }
         }
         unusableVersions = configuration.unusableVersions();
-        reportMissingRedis(configuration);
+        reportMissingStorage(configuration);
     }
 
-    // The runs in cookies use the clock of this computer, and those of other instances have to agree.
+    // The runs that clients keep use the clock of this computer, and those of other instances have to agree.
     void warnAboutClock(Duration difference) {
         boolean differs = difference.abs().compareTo(ACCEPTED_CLOCK_DIFFERENCE) > 0;
         if (differs && !clockDiffers) {
@@ -58,23 +58,22 @@ final class ConfigurationReport {
         clockDiffers = differs;
     }
 
-    private void reportMissingRedis(Configuration configuration) {
-        List<String> affected = hasRedis
+    private void reportMissingStorage(Configuration configuration) {
+        List<String> affected = hasServerSideStorage
                 ? List.of()
                 : configuration.flows().stream()
                         .filter(Flow::enabled)
-                        .flatMap(flow -> flow.stagesWithRedis().stream()
+                        .flatMap(flow -> flow.stagesWithServerSideStorage().stream()
                                 .map(stage ->
                                         "stage \"" + stage + "\" of flow \"" + flow.name() + "\" (" + flow.id() + ")"))
                         .toList();
-        if (!affected.isEmpty() && !affected.equals(withoutRedis)) {
+        if (!affected.isEmpty() && !affected.equals(withoutStorage)) {
             LOG.error(
-                    "Guardian cannot protect {}, because their runs are kept in Redis (storage SERVER) and this"
-                            + " application has none for Guardian. Enforced flows answer them with 503. Set"
-                            + " guardian.redis.url, or guardian.redis.host and the other properties below"
+                    "Guardian cannot protect {}, because their runs need server-side storage, and this service has none."
+                            + " Enforced flows answer them with 503. Set guardian.redis.url, or guardian.redis.host and the other properties below"
                             + " guardian.redis, to the Redis that all services of the flow share",
                     affected);
         }
-        withoutRedis = affected;
+        withoutStorage = affected;
     }
 }

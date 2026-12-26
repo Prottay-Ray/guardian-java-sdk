@@ -2,7 +2,7 @@ package io.github.prottayray.guardian.core.internal.run;
 
 import java.io.Serial;
 
-/** A run in Redis cannot be used now. The message is only for the log and continues the name of a stage. */
+/** A run in the store cannot be used now. The message is only for the log and continues the name of a stage. */
 public final class RunLockException extends Exception {
 
     @Serial

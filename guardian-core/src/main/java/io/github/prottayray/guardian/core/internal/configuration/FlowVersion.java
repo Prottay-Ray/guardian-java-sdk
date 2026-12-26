@@ -15,14 +15,14 @@ public record FlowVersion(
         return connectors.contains(new Connector(from.id(), to.id()));
     }
 
-    /** Whether runs use both storages, so that an old cookie could bring a run back to Redis. */
+    /** Whether runs use both storages, so that a client could bring an older state back to the store. */
     public boolean usesBothStorages() {
         return stages.stream().anyMatch(stage -> stage.isStoredIn(StoragePolicy.CLIENT))
                 && stages.stream().anyMatch(stage -> stage.isStoredIn(StoragePolicy.SERVER));
     }
 
-    /** The stages of this service whose run is in Redis before or after them, or that look for it there. */
-    List<Stage> stagesWithRedis() {
+    /** The stages of this service whose run is in the store before or after them, or that look for it there. */
+    List<Stage> stagesWithServerSideStorage() {
         return stages.stream()
                 .filter(Stage::ownedByThisService)
                 .filter(stage -> stage.isStoredIn(StoragePolicy.SERVER)

@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  * What a request can do with a run.
  *
  * @param owner to whom the run belongs after the stage, null for nobody
- * @param isLookedUp whether a lookup found the run, and not the cookie
+ * @param isLookedUp whether a lookup found the run, and not what the client sent
  */
 record StageCandidates(
         FlowVersion version,

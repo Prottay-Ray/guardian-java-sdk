@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  */
 public record Owner(String fingerprint) {
 
-    // Nobody finds another name with the same 128 bits, and a cookie has little room.
+    // Nobody finds another name with the same 128 bits, and a run that the client keeps has little room.
     private static final int BYTES = 16;
 
     static Owner named(String name) {

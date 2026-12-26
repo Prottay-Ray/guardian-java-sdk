@@ -89,7 +89,7 @@ final class Attacker {
             return false;
         }
         Run run = cookie == null ? new Run() : cookie.run;
-        boolean comesFromRedis = cookie != null && flow.inRedis().get(cookie.stage);
+        boolean comesFromRedis = cookie != null && flow.onServerSide().get(cookie.stage);
         // A reference means the run as it is now.
         int counts = cookie == null || comesFromRedis ? run.counts : cookie.counts;
         Pending handler = new Pending(request, run, stage, counts, what);

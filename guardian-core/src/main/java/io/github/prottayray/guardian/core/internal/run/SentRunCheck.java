@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Checks a request with the run that its cookie contains or refers to. */
-record CookieCheck(
+/** Checks a request with the run that the client sent, or to which it refers. */
+record SentRunCheck(
         StageMatcher matcher, RunStore store, StageLocks locks, RunCheck runCheck, RunLookup lookup, Instant now) {
 
     Optional<FlowResult> check(Flow flow, FoundRun found) {
@@ -24,7 +24,7 @@ record CookieCheck(
             return NewRuns.matcherFailed(flow, matches.error());
         }
         List<Stage> candidates = matches.stages().stream()
-                .filter(stage -> stage.findsRunByCookie() || stage.startsRun() && version.hasPredecessor(stage))
+                .filter(stage -> stage.findsRunFromClient() || stage.startsRun() && version.hasPredecessor(stage))
                 .toList();
         if (version != null && !candidates.isEmpty()) {
             return checkCandidates(flow, version, candidates, found);

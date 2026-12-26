@@ -4,7 +4,7 @@ import io.github.prottayray.guardian.core.internal.key.InvalidKeyException;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.MasterKey;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.fixture.RedisServer;
 import io.github.prottayray.guardian.spring.internal.redis.LettuceScripts;
 import io.github.prottayray.guardian.spring.internal.redis.RedisSettings;
@@ -58,9 +58,9 @@ final class RealRedis implements RedisAge, AutoCloseable {
         return keys;
     }
 
-    RunStores stores() {
+    RedisStores stores() {
         Duration timeout = Duration.ofSeconds(5);
-        return RunStores.in(
+        return RedisStores.in(
                 LettuceScripts.connect(new RedisSettings(address(), null, timeout, timeout)), keys, new LimitedLog());
     }
 

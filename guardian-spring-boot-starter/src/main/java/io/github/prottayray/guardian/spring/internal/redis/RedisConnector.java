@@ -65,7 +65,7 @@ final class RedisConnector implements AutoCloseable {
                     || connection.get() == null) {
                 LOG.warn(
                         "The Redis of Guardian at {} {}. The application starts without it, and Guardian tries again"
-                                + " every {} seconds. Until then, stages with SERVER storage are not available",
+                                + " every {} seconds. Until then, stages with server-side storage are not available",
                         settings,
                         problem,
                         PAUSE_BETWEEN_ATTEMPTS.toSeconds());

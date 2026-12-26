@@ -132,8 +132,10 @@ class RunCookiesTest {
         String value = cookies.set(7, run(Map.of()), NOW).value();
         RequestCookies request = new RequestCookies(Map.of("__Host-guardian-7", value), 0);
 
-        assertThat(cookies.find(request, 7, NOW.plusSeconds(65)).run()).isNotNull();
-        assertThat(cookies.find(request, 7, NOW.plusSeconds(66)).problem()).isEqualTo("its run has expired");
+        assertThat(cookies.find(request, Map.of(), 7, NOW.plusSeconds(65)).run())
+                .isNotNull();
+        assertThat(cookies.find(request, Map.of(), 7, NOW.plusSeconds(66)).problem())
+                .isEqualTo("its run has expired");
     }
 
     @Test
@@ -147,7 +149,7 @@ class RunCookiesTest {
     }
 
     private static FoundRun read(RunCookies cookies, long flowId, String value) {
-        return cookies.find(new RequestCookies(Map.of("__Host-guardian-" + flowId, value), 0), flowId, NOW);
+        return cookies.find(new RequestCookies(Map.of("__Host-guardian-" + flowId, value), 0), Map.of(), flowId, NOW);
     }
 
     private static String encrypt(JWEHeader header, byte[] key, byte[] content) throws JOSEException {

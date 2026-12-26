@@ -1,7 +1,7 @@
 package io.github.prottayray.guardian.spring.boot;
 
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
 import io.github.prottayray.guardian.spring.internal.TimeListener;
 import org.springframework.beans.factory.ObjectProvider;
@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 class StorageConfiguration {
 
     @Bean
-    RunStores guardianRunStores(
+    RedisStores guardianRunStores(
             GuardianProperties properties,
             GuardianSettings settings,
             ObjectProvider<SslBundles> bundles,
@@ -27,13 +27,13 @@ class StorageConfiguration {
                         bundles.getIfAvailable(),
                         times.getIfAvailable(() -> TimeListener.NONE),
                         log)
-                : RunStores.none();
+                : RedisStores.none();
     }
 
     @Bean
     StorageSettings guardianStorageSettings(
-            GuardianProperties properties, GuardianSettings settings, RunStores stores) {
-        int maxContextInRedis = (int) properties.redis().maxContextSize().toBytes();
-        return new StorageSettings(settings.keyRing(), settings.cookies(), stores, maxContextInRedis);
+            GuardianProperties properties, GuardianSettings settings, RedisStores stores) {
+        int maxServerSideContext = (int) properties.redis().maxContextSize().toBytes();
+        return new StorageSettings(settings.keyRing(), settings.cookies(), stores, maxServerSideContext);
     }
 }

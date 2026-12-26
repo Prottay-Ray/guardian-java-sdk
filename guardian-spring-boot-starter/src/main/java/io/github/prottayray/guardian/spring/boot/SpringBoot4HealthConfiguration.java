@@ -1,7 +1,7 @@
 package io.github.prottayray.guardian.spring.boot;
 
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.spring.internal.health.GuardianHealth;
 import io.github.prottayray.guardian.spring.internal.health.SpringBoot4Health;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -18,7 +18,7 @@ class SpringBoot4HealthConfiguration {
     // Not on the class, because the condition itself is missing in an application without this version.
     @Bean
     @ConditionalOnEnabledHealthIndicator("guardian")
-    SpringBoot4Health guardianHealthIndicator(ConfigurationRefresher refresher, RunStores stores) {
+    SpringBoot4Health guardianHealthIndicator(ConfigurationRefresher refresher, RedisStores stores) {
         return new SpringBoot4Health(new GuardianHealth(refresher, stores));
     }
 }

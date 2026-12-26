@@ -5,16 +5,16 @@ import org.jspecify.annotations.Nullable;
 /**
  * The run that a request belongs to.
  *
- * @param run the run itself, null when the cookie has none
- * @param reference where the run is in Redis, null when it is not there
+ * @param run the run itself, null when the client sent none
+ * @param reference where the run is in the store, null when it is not there
  * @param problem why there is no run at all, for the log
- * @param isCookieMissing whether the browser sent no cookie of the flow
+ * @param isNothingSent whether the client sent nothing of the flow at all
  */
 public record FoundRun(
         @Nullable Run run,
         @Nullable RunReference reference,
         @Nullable String problem,
-        boolean isCookieMissing) {
+        boolean isNothingSent) {
 
     public static FoundRun of(Run run) {
         return new FoundRun(run, null, null, false);
@@ -28,7 +28,8 @@ public record FoundRun(
         return new FoundRun(null, null, problem, false);
     }
 
-    public static FoundRun withoutCookie() {
-        return new FoundRun(null, null, "the request has no cookie of this flow", true);
+    /** The client sent nothing. The problem says it in the words of the place where a run should have been. */
+    public static FoundRun nothingSent(String problem) {
+        return new FoundRun(null, null, problem, true);
     }
 }

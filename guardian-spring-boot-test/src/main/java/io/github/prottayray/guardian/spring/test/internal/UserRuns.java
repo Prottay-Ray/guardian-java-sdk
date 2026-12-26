@@ -88,19 +88,19 @@ final class UserRuns {
                 run.startedAt(),
                 run.lastTransitionAt(),
                 run.expiresAt(),
-                run.cookieStayEndsAt(),
+                run.clientStayEndsAt(),
                 run.owner(),
                 run.context());
     }
 
     private void requireFits(Flow flow, Stage stage, Run run) {
-        new ContextSize(cookies(), storage.maxContextInRedis())
+        new ContextSize(cookies(), storage.maxServerSideContext())
                 .requireFits(flow.id(), run, "stage \"" + stage.name() + "\"");
     }
 
     /** The run that a browser with these cookies has, or null. */
     @Nullable Run find(Flow flow, Map<String, String> browser) {
-        FoundRun found = cookies().find(new RequestCookies(browser, 0), flow.id(), time.instant());
+        FoundRun found = cookies().find(new RequestCookies(browser, 0), Map.of(), flow.id(), time.instant());
         return found.reference() == null ? found.run() : findInRedis(flow, found.reference());
     }
 

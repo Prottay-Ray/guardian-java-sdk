@@ -3,7 +3,7 @@ package io.github.prottayray.guardian.spring.boot;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationClient;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
 import io.github.prottayray.guardian.core.internal.configuration.RefreshSettings;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,7 +14,7 @@ class RefreshConfiguration {
 
     @Bean
     ConfigurationRefresher guardianConfigurationRefresher(
-            GuardianProperties properties, GuardianSettings settings, RunStores stores) {
+            GuardianProperties properties, GuardianSettings settings, RedisStores stores) {
         GuardianProperties.Configuration configuration = properties.configuration();
         Clock clock = Clock.systemUTC();
         return new ConfigurationRefresher(

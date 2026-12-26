@@ -11,16 +11,15 @@ import io.github.prottayray.guardian.core.internal.run.RunLock;
 import io.github.prottayray.guardian.core.internal.run.RunLockException;
 import io.github.prottayray.guardian.core.internal.run.RunReference;
 import io.github.prottayray.guardian.core.internal.run.RunStore;
+import io.github.prottayray.guardian.core.internal.run.RunStores;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/** Creates the store for an environment and audience, which are only known when the configuration is loaded. */
-public interface RunStores extends AutoCloseable {
-
-    RunStore forScope(KeyScope scope);
+/** What Guardian keeps in Redis: the runs, and the last configuration. */
+public interface RedisStores extends RunStores, AutoCloseable {
 
     /**
      * Keeps the last configuration in the same Redis. Empty when there is none.
@@ -36,10 +35,10 @@ public interface RunStores extends AutoCloseable {
     void close();
 
     /** Keeps runs in Redis. */
-    static RunStores in(ScriptRunner runner, KeyRing keyRing, LimitedLog log) {
+    static RedisStores in(ScriptRunner runner, KeyRing keyRing, LimitedLog log) {
         PausingScripts scripts = new PausingScripts(runner, System::nanoTime);
         LockRenewal renewal = new LockRenewal(log).start();
-        return new RunStores() {
+        return new RedisStores() {
 
             @Override
             public RunStore forScope(KeyScope scope) {
@@ -65,14 +64,14 @@ public interface RunStores extends AutoCloseable {
     }
 
     /** For an application without Redis. Stages that need it are not available. */
-    static RunStores none() {
-        return new NoRunStores();
+    static RedisStores none() {
+        return new NoRedisStores();
     }
 
     /** Refuses every run. */
-    final class NoRunStores implements RunStores, RunStore {
+    final class NoRedisStores implements RedisStores, RunStore {
 
-        private NoRunStores() {}
+        private NoRedisStores() {}
 
         @Override
         public RunStore forScope(KeyScope scope) {
@@ -111,7 +110,8 @@ public interface RunStores extends AutoCloseable {
 
         private static RunLockException notConfigured() {
             return new RunLockException(
-                    Verdict.UNAVAILABLE, "it needs Redis, and guardian.redis.url or guardian.redis.host is not set");
+                    Verdict.UNAVAILABLE,
+                    "this service has no server-side storage. Set guardian.redis.url or guardian.redis.host");
         }
 
         @Override

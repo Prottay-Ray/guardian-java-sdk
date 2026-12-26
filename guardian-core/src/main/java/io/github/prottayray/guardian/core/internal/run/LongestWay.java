@@ -9,11 +9,11 @@ import java.util.Map;
 
 /**
  * Calculates how long a run can stay in one storage: the longest way through the stages that keep it there. Decision
- * 27 explains why this has to be fixed when the run enters the cookie.
+ * 27 explains why this has to be fixed when the client gets the run.
  */
 final class LongestWay {
 
-    private static final Duration LONGEST_IN_COOKIE = Duration.ofHours(24);
+    private static final Duration LONGEST_ON_CLIENT_SIDE = Duration.ofHours(24);
 
     private final FlowVersion version;
     private final StoragePolicy storage;
@@ -27,11 +27,11 @@ final class LongestWay {
         this.limit = limit;
     }
 
-    static Duration inCookie(FlowVersion version, Stage stage) {
-        return new LongestWay(version, StoragePolicy.CLIENT, LONGEST_IN_COOKIE).from(stage);
+    static Duration onClientSide(FlowVersion version, Stage stage) {
+        return new LongestWay(version, StoragePolicy.CLIENT, LONGEST_ON_CLIENT_SIDE).from(stage);
     }
 
-    static Duration inRedis(FlowVersion version, Stage stage) {
+    static Duration onServerSide(FlowVersion version, Stage stage) {
         return new LongestWay(version, StoragePolicy.SERVER, Run.LONGEST).from(stage);
     }
 

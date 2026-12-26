@@ -11,7 +11,7 @@ import io.github.prottayray.guardian.core.internal.cookie.CookieSettings;
 import io.github.prottayray.guardian.core.internal.cookie.RequestCookies;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import java.time.Clock;
@@ -131,7 +131,7 @@ class FloodTest {
                 new StorageSettings(
                         TestKeys.ring("k1"),
                         new CookieSettings(null, true, cookieSize, 7_168),
-                        RunStores.none(),
+                        RedisStores.none(),
                         16_384),
                 Clock.systemUTC(),
                 new DecisionListener() {},

@@ -83,8 +83,8 @@ final class FlowVersionReader {
             }
             if (stage.isStoredIn(StoragePolicy.CLIENT)) {
                 throw new UnusableVersionException("Stage \"" + stage.name() + "\" finds its run with a lookup and"
-                        + " stores it with CLIENT. Then whoever sends the request would get the run in a cookie. Use"
-                        + " SERVER for this stage");
+                        + " has client-side storage. Then whoever sends the request would get the run. Use"
+                        + " server-side storage for this stage");
             }
         }
     }

@@ -61,7 +61,7 @@ public record RunOwners(Caller caller, LimitedLog log) {
                 LOG,
                 Level.WARN,
                 "Runs of " + name(flow) + " belong to users, but this application does not"
-                        + " say who its users are, so everybody with the cookie can use them here. All services of a"
+                        + " say who its users are, so everybody who has a copy of one can use it here. All services of a"
                         + " flow need guardian.run.owner, or a RunOwnerProvider that returns the same names. This is"
                         + " logged only once");
     }

@@ -45,7 +45,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
      */
     public ConfigurationRefresher(
             ConfigurationDelivery delivery, @Nullable ConfigurationStore store, RefreshSettings settings, Clock clock) {
-        this.loader = new ConfigurationLoader(delivery, store, settings.hasRedis(), clock);
+        this.loader = new ConfigurationLoader(delivery, store, settings.hasServerSideStorage(), clock);
         this.settings = settings;
         this.clock = clock;
         this.report = new FailureReport(settings.interval());

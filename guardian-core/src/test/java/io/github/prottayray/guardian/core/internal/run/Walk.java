@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.prottayray.guardian.core.internal.configuration.TestConfiguration;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.time.Duration;
@@ -50,7 +50,7 @@ final class Walk {
         RequestCheck check = new RequestCheck(
                 request,
                 this::find,
-                RunStores.none().forScope(new KeyScope(1, null)),
+                RedisStores.none().forScope(new KeyScope(1, null)),
                 new RunOwners(Caller.notAsked(), new LimitedLog()),
                 now);
         List<FlowResult> results = configuration.current().orElseThrow().flows().stream()

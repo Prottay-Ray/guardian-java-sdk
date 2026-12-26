@@ -18,7 +18,7 @@ import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.redis.RedisState;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.Rule;
@@ -48,7 +48,7 @@ class DecisionListenerTest {
     private final Map<String, String> browser = new HashMap<>();
     private final List<String> heard = new ArrayList<>();
     private final LimitedLog log = new LimitedLog();
-    private RunStores stores = RunStores.none();
+    private RedisStores stores = RedisStores.none();
     private FlowGuard guard;
 
     @BeforeEach
@@ -90,7 +90,7 @@ class DecisionListenerTest {
     }
 
     /** Fails in a way that nobody expects. */
-    private static final class BrokenStores implements RunStores {
+    private static final class BrokenStores implements RedisStores {
 
         @Override
         public RunStore forScope(KeyScope scope) {

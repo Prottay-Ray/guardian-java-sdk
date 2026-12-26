@@ -9,9 +9,9 @@ import java.util.stream.Collectors;
 /**
  * Makes sure that a run fits where it is kept.
  *
- * @param maxInRedis the largest context in Redis, in bytes of JSON
+ * @param maxServerSide the largest context with server-side storage, in bytes of JSON
  */
-public record ContextSize(RunCookies cookies, int maxInRedis) {
+public record ContextSize(RunCookies cookies, int maxServerSide) {
 
     /**
      * Fails when the context is too large.
@@ -20,12 +20,12 @@ public record ContextSize(RunCookies cookies, int maxInRedis) {
      * @throws IllegalArgumentException with everything that helps to find the reason, except the values
      */
     public void requireFits(long flowId, Run run, String stage) {
-        if (run.isInRedis()) {
+        if (run.isServerSide()) {
             int size = JsonWriter.write(run.context()).length;
-            if (size > maxInRedis) {
+            if (size > maxServerSide) {
                 throw tooLarge(
-                        "The context is too large for Redis after " + stage + ". It has " + size + " bytes, and "
-                                + maxInRedis + " is the maximum",
+                        "The context is too large for server-side storage after " + stage + ". It has " + size
+                                + " bytes, and " + maxServerSide + " is the maximum",
                         run);
             }
             return;

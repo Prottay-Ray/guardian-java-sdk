@@ -312,7 +312,7 @@ class RunsInRedisTest {
 
         org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
                 .isThrownBy(() -> booking.context().put("text", "x".repeat(17_000)))
-                .withMessageContaining("too large for Redis after stage \"book\"")
+                .withMessageContaining("too large for server-side storage after stage \"book\"")
                 .withMessageContaining("16384 is the maximum");
     }
 

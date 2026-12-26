@@ -23,23 +23,23 @@ import org.jspecify.annotations.Nullable;
 record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, StageLocks locks, RunCheck runCheck) {
 
     /** Whether a lookup has to find the run of this request. */
-    boolean isNeeded(Flow flow, boolean isCookieMissing) {
+    boolean isNeeded(Flow flow, boolean isNothingSent) {
         return flow.versions().values().stream()
-                .anyMatch(version -> !stages(version, isCookieMissing).isEmpty());
+                .anyMatch(version -> !stages(version, isNothingSent).isEmpty());
     }
 
     /** The stages of a version that a request can be, and that find their run by a lookup. */
-    private List<Stage> stages(FlowVersion version, boolean isCookieMissing) {
+    private List<Stage> stages(FlowVersion version, boolean isNothingSent) {
         return matcher.find(version).stages().stream()
-                .filter(stage -> stage.findsRunByLookup(isCookieMissing))
+                .filter(stage -> stage.findsRunByLookup(isNothingSent))
                 .toList();
     }
 
     /** Finds the run and checks it. Starts a new one instead when the request can do that. */
-    Optional<FlowResult> check(Flow flow, boolean isCookieMissing) {
+    Optional<FlowResult> check(Flow flow, boolean isNothingSent) {
         NewRuns newRuns = runCheck.newRuns();
         try {
-            return find(flow, isCookieMissing)
+            return find(flow, isNothingSent)
                     .or(() -> newRuns.missingRun(
                             flow, new Problem(Rule.RUN, "no stage is possible with the run that its lookup found")));
         } catch (RunLockException exception) {
@@ -47,9 +47,9 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
         }
     }
 
-    private Optional<FlowResult> find(Flow flow, boolean isCookieMissing) throws RunLockException {
+    private Optional<FlowResult> find(Flow flow, boolean isNothingSent) throws RunLockException {
         List<Question> questions = flow.versions().values().stream()
-                .flatMap(version -> stages(version, isCookieMissing).stream().map(stage -> ask(version, stage)))
+                .flatMap(version -> stages(version, isNothingSent).stream().map(stage -> ask(version, stage)))
                 .toList();
         RunLock lock = open(flow, questions);
         Run run = Objects.requireNonNull(lock.run());
@@ -66,7 +66,8 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
         FlowVersion version = answered.get(0).version();
         ExpressionException error = matcher.find(version).error();
         if (error != null) {
-            // As with a cookie, the version of the run decides. Another stage may be meant, so no stage is certain.
+            // As with a run that the client sent, the version of the run decides. Another stage may be meant, so no
+            // stage is certain.
             lock.release();
             return runCheck.newRuns()
                     .start(flow)
@@ -103,7 +104,7 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
                     .orElse("its lookup returned no values"));
         }
         List<RunReference> found = store.find(wanted);
-        // Redis is asked for a run in any case. Otherwise the time of the answer shows whether a value exists.
+        // The store is asked for a run in any case. Otherwise the time of the answer shows whether a value exists.
         RunReference reference = found.size() == 1 ? found.get(0) : new RunReference(Run.newId(), 0);
         try {
             return store.open(flow.id(), reference, run -> runCheck.owners().problemWith(flow, run, true));

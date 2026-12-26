@@ -5,7 +5,7 @@ import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRe
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.RefreshHistory;
 import io.github.prottayray.guardian.core.internal.redis.RedisState;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,9 +18,9 @@ import java.util.Map;
 public final class GuardianHealth {
 
     private final ConfigurationRefresher refresher;
-    private final RunStores stores;
+    private final RedisStores stores;
 
-    public GuardianHealth(ConfigurationRefresher refresher, RunStores stores) {
+    public GuardianHealth(ConfigurationRefresher refresher, RedisStores stores) {
         this.refresher = refresher;
         this.stores = stores;
     }
@@ -42,21 +42,21 @@ public final class GuardianHealth {
                 .map(version ->
                         "version " + version.versionNumber() + " of " + name(version.flowName(), version.flowId()))
                 .toList();
-        List<String> withoutRedis = redis == RedisState.NOT_CONFIGURED ? flowsWithRedis(configuration) : List.of();
+        List<String> withoutStorage = redis == RedisState.NOT_CONFIGURED ? flowsWithRedis(configuration) : List.of();
         details.put("environment", configuration.environment().name());
         details.put("flows", configuration.flows().size());
         putUnlessEmpty(details, "unusableVersions", unusable);
-        putUnlessEmpty(details, "flowsWithoutRedis", withoutRedis);
+        putUnlessEmpty(details, "flowsWithoutRedis", withoutStorage);
         boolean isRedisFine = redis == RedisState.AVAILABLE || redis == RedisState.NOT_CONFIGURED;
         return new Report(
-                history.lastFailure().isEmpty() && isRedisFine && unusable.isEmpty() && withoutRedis.isEmpty(),
+                history.lastFailure().isEmpty() && isRedisFine && unusable.isEmpty() && withoutStorage.isEmpty(),
                 details);
     }
 
     private static List<String> flowsWithRedis(Configuration configuration) {
         return configuration.flows().stream()
                 .filter(Flow::enabled)
-                .filter(flow -> !flow.stagesWithRedis().isEmpty())
+                .filter(flow -> !flow.stagesWithServerSideStorage().isEmpty())
                 .map(flow -> name(flow.name(), flow.id()))
                 .toList();
     }

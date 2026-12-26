@@ -12,7 +12,7 @@ import io.github.prottayray.guardian.core.internal.cookie.RequestCookies;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
-import io.github.prottayray.guardian.core.internal.redis.RunStores;
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
@@ -259,7 +259,7 @@ class FlowGuardTest {
     private GuardedRequest send(String stage, Map<String, Object> body) {
         FlowGuard guard = new FlowGuard(
                 configuration,
-                new StorageSettings(keyRing, new CookieSettings(null, true, 4_096, 7_168), RunStores.none(), 16_384),
+                new StorageSettings(keyRing, new CookieSettings(null, true, 4_096, 7_168), RedisStores.none(), 16_384),
                 Clock.systemUTC(),
                 new DecisionLog(log),
                 log);

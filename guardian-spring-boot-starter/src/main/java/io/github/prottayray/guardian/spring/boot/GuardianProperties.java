@@ -106,7 +106,7 @@ record GuardianProperties(
             @Nullable Path file) {}
 
     /**
-     * The Redis for runs that are kept with SERVER storage. All services of a flow share it. The names are the same as
+     * The Redis for runs that are kept with server-side storage. All services of a flow share it. The names are the same as
      * below spring.data.redis, but Guardian never uses the Redis of the application on its own. It needs the dependency
      * io.lettuce:lettuce-core.
      *

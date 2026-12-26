@@ -13,7 +13,7 @@ These rules keep the code easy to read and to change. The build enforces most of
 | `log` | Limits how often requests can write the same to the log |
 | `expression` | Compiling and running CEL expressions |
 | `configuration` | The compiled configuration, its refresh in the background, and the saved copy in a file |
-| `run` | The rules of a flow: which stage a request is, and whether it may happen now |
+| `run` | The rules of a flow: which stage a request is, and whether it may happen now. It knows neither Redis nor cookies, only the interfaces `RunStore`, `RunLock` and `RunSource` |
 | `key` | The keys of the deployment, and those that are derived from them |
 | `seal` | Turns runs into encrypted text and back. Only this package knows Nimbus |
 | `cookie` | Runs in cookies |
@@ -107,6 +107,7 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 ## Tests
 
 - Test behaviour, including failures. A fixed bug gets a test that fails without the change.
+- `RunStoreContract` tests what every store has to guarantee. When `RunStore` or `RunLock` promises something new, add a test there, and leave what only Redis does to the tests of the package `redis`.
 - The name of a test states a condition and an outcome: `whenSecretIsRejected_thenLoadFailsAtOnce`.
 - `OldCookieSearchTest` searches for an order of requests in which a stage counts twice. After a change to the rules for runs or to a script, let it search for longer: `./gradlew :guardian-core:test --tests '*OldCookieSearchTest' -PsearchFlows=20000 -PsearchSeed=1`. It takes about 6 minutes.
 - `hmac-vectors.json` and `expression-examples.json` are copies of the files in guardian-server. Both sides test against them. `PatternSize` and its limit are copies too, because both sides have to refuse the same patterns.

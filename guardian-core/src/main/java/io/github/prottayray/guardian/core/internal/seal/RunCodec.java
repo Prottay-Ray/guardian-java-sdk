@@ -35,8 +35,8 @@ final class RunCodec {
         json.put(Field.STARTED_AT, run.startedAt().toEpochMilli());
         json.put(Field.LAST_TRANSITION_AT, run.lastTransitionAt().toEpochMilli());
         json.put(Field.EXPIRES_AT, run.expiresAt().toEpochMilli());
-        if (run.cookieStayEndsAt() != null) {
-            json.put(Field.COOKIE_STAY_ENDS_AT, run.cookieStayEndsAt().toEpochMilli());
+        if (run.clientStayEndsAt() != null) {
+            json.put(Field.COOKIE_STAY_ENDS_AT, run.clientStayEndsAt().toEpochMilli());
         }
         if (run.owner() != null) {
             json.put(Field.OWNER, run.owner().fingerprint());

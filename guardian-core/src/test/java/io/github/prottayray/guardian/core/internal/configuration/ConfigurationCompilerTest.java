@@ -91,10 +91,10 @@ class ConfigurationCompilerTest {
     }
 
     @Test
-    void whenStageWithLookupStoresItsRunInTheCookie_thenVersionCannotBeUsedAndTheProblemSaysWhy() throws JsonException {
+    void whenStageWithLookupHasClientSideStorage_thenVersionCannotBeUsedAndTheProblemSaysWhy() throws JsonException {
         assertThat(problemOfLookup("resolutionPolicy", "IDENTIFIER_ONLY", "lookupParams", "{'id': [request.body.id]}"))
-                .startsWith("Stage \"webhook\" finds its run with a lookup and stores it with CLIENT")
-                .contains("Use SERVER");
+                .startsWith("Stage \"webhook\" finds its run with a lookup and has client-side storage")
+                .contains("Use server-side storage");
     }
 
     @Test

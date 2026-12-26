@@ -203,7 +203,7 @@ class FlowExamplesTest {
                 "stageCount",
                 run.stageCount(),
                 "storagePolicy",
-                run.isInRedis() ? "SERVER" : "CLIENT",
+                run.isServerSide() ? "SERVER" : "CLIENT",
                 "expiresAfterMs",
                 Duration.ofSeconds(left).toMillis(),
                 "context",

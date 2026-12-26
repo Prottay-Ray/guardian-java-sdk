@@ -28,12 +28,15 @@ final class ConfigurationLoader {
     private @Nullable FlowSettings settings;
 
     ConfigurationLoader(
-            ConfigurationDelivery delivery, @Nullable ConfigurationStore store, boolean hasRedis, Clock clock) {
+            ConfigurationDelivery delivery,
+            @Nullable ConfigurationStore store,
+            boolean hasServerSideStorage,
+            Clock clock) {
         this.delivery = delivery;
         this.versions = new LoadedVersions(delivery.serviceName());
         this.compiler = new ConfigurationCompiler(clock);
         this.backup = new ConfigurationBackup(store, clock);
-        this.report = new ConfigurationReport(hasRedis);
+        this.report = new ConfigurationReport(hasServerSideStorage);
     }
 
     Optional<Configuration> current() {

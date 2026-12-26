@@ -39,7 +39,7 @@ record RunStorage(RunCookies cookies, RunStore store, ContextSize contextSize) {
         if (next == null) {
             return cookies.remove(flowId);
         }
-        return next.isInRedis()
+        return next.isServerSide()
                 ? cookies.refer(
                         flowId, new RunReference(next.id(), next.flowVersionId()), now, execution.referenceEndsAt(next))
                 : cookies.set(flowId, next, now);

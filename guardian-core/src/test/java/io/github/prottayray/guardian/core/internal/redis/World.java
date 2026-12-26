@@ -1,13 +1,10 @@
 package io.github.prottayray.guardian.core.internal.redis;
 
-import io.github.prottayray.guardian.core.internal.configuration.ConfigurationFormat;
-import io.github.prottayray.guardian.core.internal.configuration.ConfigurationStore;
 import io.github.prottayray.guardian.core.internal.configuration.TestConfiguration;
 import io.github.prottayray.guardian.core.internal.cookie.CookieChange;
 import io.github.prottayray.guardian.core.internal.cookie.CookieSettings;
 import io.github.prottayray.guardian.core.internal.cookie.RequestCookies;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
-import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.request.DecisionListener;
@@ -18,7 +15,7 @@ import io.github.prottayray.guardian.core.internal.request.IncomingRequest;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
 import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
-import io.github.prottayray.guardian.core.internal.run.RunStore;
+import io.github.prottayray.guardian.core.internal.run.RunStores;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.InMemoryRedis;
 import io.github.prottayray.guardian.fixture.SampleFlow;
@@ -85,37 +82,20 @@ final class World {
 
     /** Starts an instance whose clock differs from the one of Redis. */
     FlowGuard newInstance(Duration clockDifference) {
-        PausingScripts scripts =
-                new PausingScripts(redis, () -> Duration.ofMillis(passed).toNanos());
-        RunStores stores = new RunStores() {
-
-            @Override
-            public RunStore forScope(KeyScope scope) {
-                return new RedisRunStore(scripts, renewal, KEYS, scope);
-            }
-
-            @Override
-            public Optional<ConfigurationStore> configurationStore(ConfigurationFormat format, String name) {
-                return Optional.empty();
-            }
-
-            @Override
-            public RedisState state() {
-                return scripts.state();
-            }
-
-            @Override
-            public void close() {
-                // Nothing to close.
-            }
-        };
         InstantSource clock = () -> Instant.ofEpochMilli(milliseconds()).plus(clockDifference);
         return new FlowGuard(
                 configuration,
-                new StorageSettings(KEYS, new CookieSettings(null, true, 4_096, 7_168), stores, 16_384),
+                new StorageSettings(KEYS, new CookieSettings(null, true, 4_096, 7_168), newStores(), 16_384),
                 new InstanceClock(clock),
                 DecisionListener.all(List.of(new DecisionLog(log), new Recorder())),
                 log);
+    }
+
+    /** What each instance has of its own. The rest is in Redis. */
+    RunStores newStores() {
+        PausingScripts scripts =
+                new PausingScripts(redis, () -> Duration.ofMillis(passed).toNanos());
+        return scope -> new RedisRunStore(scripts, renewal, KEYS, scope);
     }
 
     /** Sends a request with these cookies. */

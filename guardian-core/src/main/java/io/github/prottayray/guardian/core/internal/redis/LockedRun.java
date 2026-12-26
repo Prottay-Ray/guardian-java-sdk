@@ -26,7 +26,7 @@ final class LockedRun implements RunLock {
     private final String owner = Run.newId();
     private final AtomicBoolean ended = new AtomicBoolean();
 
-    private @Nullable Run cookieRun;
+    private @Nullable Run sentRun;
     private @Nullable Run redisRun;
     private String revision = "";
     private Instant beganAt = Instant.EPOCH;
@@ -58,8 +58,8 @@ final class LockedRun implements RunLock {
         }
     }
 
-    void comesFromCookie(Run run) {
-        cookieRun = run;
+    void comesFromClient(Run run) {
+        sentRun = run;
     }
 
     void comesFromRedis(Run run, String itsRevision) {
@@ -83,9 +83,9 @@ final class LockedRun implements RunLock {
     }
 
     @Override
-    public void save(@Nullable Run next, boolean cookiesCanReturn, IndexChange index) throws RunLockException {
+    public void save(@Nullable Run next, boolean olderStatesCanReturn, IndexChange index) throws RunLockException {
         List<String> arguments = new ArrayList<>(List.of(owner));
-        arguments.addAll(new RunChange(cookieRun, revision, next, cookiesCanReturn)
+        arguments.addAll(new RunChange(sentRun, revision, next, olderStatesCanReturn)
                 .arguments(run -> seal.seal(keys.flowId(), run)));
         List<String> removed = index.before().stream()
                 .flatMap(group -> indexKeys.all(index.flowVersionId(), group).stream())

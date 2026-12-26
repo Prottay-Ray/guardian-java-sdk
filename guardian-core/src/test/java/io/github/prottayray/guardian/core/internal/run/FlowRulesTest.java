@@ -149,10 +149,10 @@ class FlowRulesTest {
         walk.pass("book");
         Run run = walk.runs.get(1L);
 
-        assertThat(Duration.between(run.lastTransitionAt(), run.cookieStayEndsAt()))
+        assertThat(Duration.between(run.lastTransitionAt(), run.clientStayEndsAt()))
                 .isEqualTo(Duration.ofSeconds(90));
         walk.pass("pay");
-        assertThat(walk.runs.get(1L).cookieStayEndsAt()).isEqualTo(run.cookieStayEndsAt());
+        assertThat(walk.runs.get(1L).clientStayEndsAt()).isEqualTo(run.clientStayEndsAt());
     }
 
     @Test

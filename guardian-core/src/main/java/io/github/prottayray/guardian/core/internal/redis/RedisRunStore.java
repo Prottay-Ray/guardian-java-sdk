@@ -53,12 +53,12 @@ final class RedisRunStore implements RunStore {
     @Override
     public RunLock enter(long flowId, Run run) throws RunLockException {
         LockedRun lock = newLock(flowId, run.id());
-        // The same tolerance as for reading the cookie.
-        long stayEndsAt = Objects.requireNonNull(run.cookieStayEndsAt())
+        // The same tolerance as for reading what the client sent.
+        long stayEndsAt = Objects.requireNonNull(run.clientStayEndsAt())
                 .plus(Run.CLOCK_TOLERANCE)
                 .toEpochMilli();
         requireLocked(lock.begin(List.of("enter", Long.toString(run.visit()), Long.toString(stayEndsAt))));
-        lock.comesFromCookie(run);
+        lock.comesFromClient(run);
         return lock;
     }
 
@@ -148,7 +148,8 @@ final class RedisRunStore implements RunStore {
                 throw new RunLockException(Verdict.BUSY, "another request of the same run is being handled");
             case RunScripts.OUTDATED ->
                 throw new RunLockException(
-                        Verdict.RUN_NOT_FOUND, "its cookie is an old one. The run has already moved on from there");
+                        Verdict.RUN_NOT_FOUND,
+                        "the client sent an older state of its run. The run has already moved on from there");
             default -> throw new RunLockException(Verdict.RUN_NOT_FOUND, "its run has ended or expired in Redis");
         }
     }
