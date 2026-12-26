@@ -9,9 +9,12 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.sun.net.httpserver.HttpExchange;
+import io.github.prottayray.guardian.core.internal.client.ConfigurationDelivery;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
 import io.github.prottayray.guardian.core.internal.client.Connections;
+import io.github.prottayray.guardian.core.internal.client.DeliveredSettings;
+import io.github.prottayray.guardian.core.internal.json.JsonObject;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
@@ -22,6 +25,8 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -34,10 +39,14 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.slf4j.LoggerFactory;
 
 class ConfigurationRefresherTest {
@@ -195,21 +204,160 @@ class ConfigurationRefresherTest {
         start(Duration.ZERO, true);
 
         assertThat(isEnabled()).isTrue();
-        assertThat(messages(Level.WARN)).anyMatch(message -> message.contains("0 hours ago"));
+        assertThat(messages(Level.ERROR))
+                .singleElement()
+                .asString()
+                .contains("no flows, so it uses those that were saved in " + directory, ", 0 hours ago")
+                .contains("The connection to ", "Check that guardian-server is running");
         server = FakeGuardianServer.startAt(port);
         server.publish(SampleFlow.of(1, 10).with("enabled", "false"));
         waitUntil(() -> !isEnabled());
     }
 
-    @Test
-    void whenCredentialIsRejectedAtStartup_thenSavedConfigurationIsNotUsed()
-            throws ConfigurationLoadException, IOException {
+    static Stream<Arguments> answersWithoutFlows() {
+        String unknownContract = "{\"contractVersion\": \"2\"}";
+        return Stream.of(
+                Arguments.of(401, "application/problem+json", "{}", Reason.REJECTED, "exact reason"),
+                Arguments.of(503, "text/plain", "", Reason.UNAVAILABLE, "Look at the log of guardian-server"),
+                Arguments.of(404, "text/html", "", Reason.WRONG_ADDRESS, "Set guardian.server-url"),
+                Arguments.of(200, "text/html", "", Reason.WRONG_ADDRESS, "Set guardian.server-url"),
+                Arguments.of(200, "application/json", "[]", Reason.INVALID_ANSWER, "no proxy changes"),
+                Arguments.of(200, "application/json", unknownContract, Reason.UNSUPPORTED_CONTRACT, "same version"));
+    }
+
+    /** Also when the credential was revoked: Guardian must never be the reason why an application is down. */
+    @ParameterizedTest(name = "{3}")
+    @MethodSource("answersWithoutFlows")
+    void whenServerGivesNoFlowsAtStartup_thenSavedOnesAreUsedAndLogSaysWhatToDo(
+            int status, String contentType, String body, Reason reason, String advice)
+            throws ConfigurationLoadException {
         store = file(directory.resolve("guardian.json"));
         start(Duration.ZERO, true);
         refresher.close();
-        server.answerNext(401, "application/problem+json", "{}");
+        server.publish(SampleFlow.of(1, 10).with("enabled", "false"));
+        server.answerNext(status, contentType, body);
 
-        assertThatExceptionOfType(ConfigurationLoadException.class).isThrownBy(() -> start(Duration.ZERO, true));
+        start(Duration.ofHours(1), Duration.ZERO, true);
+
+        assertThat(messages(Level.ERROR)).singleElement().asString().contains("those that were saved in", advice);
+        assertThat(refresher.history().lastFailure()).contains(reason);
+        assertThat(isEnabled()).isTrue();
+        refresher.refreshSoon();
+        waitUntil(() -> !isEnabled());
+        waitUntil(() -> refresher.history().lastFailure().isEmpty());
+    }
+
+    @Test
+    void whenGuardianHasDefectAtStartup_thenSavedConfigurationIsUsed() throws ConfigurationLoadException {
+        store = file(directory.resolve("guardian.json"));
+        start(Duration.ZERO, true);
+        refresher.close();
+
+        refresher = new ConfigurationRefresher(
+                new BrokenDelivery(),
+                store,
+                new RefreshSettings(INTERVAL, Duration.ZERO, true, false),
+                Clock.systemUTC());
+        refresher.start();
+
+        assertThat(isEnabled()).isTrue();
+        assertThat(refresher.history().lastFailure()).contains(Reason.DEFECT);
+    }
+
+    /** Fails in a way that nobody expects. */
+    private static final class BrokenDelivery implements ConfigurationDelivery {
+
+        @Override
+        public String serviceName() {
+            return FakeGuardianServer.SERVICE_NAME;
+        }
+
+        @Override
+        public Optional<DeliveredSettings> loadSettings(String completeSnapshotId) {
+            throw new IllegalStateException("This is a defect");
+        }
+
+        @Override
+        public List<JsonObject> loadVersions(List<Long> ids) {
+            throw new IllegalStateException("This is a defect");
+        }
+
+        @Override
+        public void disconnect() {
+            // Nothing to close.
+        }
+    }
+
+    @Test
+    void whenServerStaysDownAndFlowsAreSaved_thenStartOnlyWaitsTenSeconds() throws ConfigurationLoadException {
+        store = file(directory.resolve("guardian.json"));
+        start(Duration.ZERO, true);
+        refresher.close();
+        server.close();
+        FastClock clock = new FastClock();
+        Instant begin = clock.instant();
+
+        refresher = new ConfigurationRefresher(
+                Connections.clientOf(server),
+                store,
+                new RefreshSettings(INTERVAL, Duration.ofMinutes(5), true, false),
+                clock);
+        refresher.start();
+
+        assertThat(isEnabled()).isTrue();
+        assertThat(refresher.history().failures(Reason.UNREACHABLE))
+                .as("attempts")
+                .isGreaterThan(1);
+        assertThat(Duration.between(begin, clock.instant())).isLessThan(Duration.ofMinutes(1));
+    }
+
+    /** Its time passes ten times as fast, so that a test does not have to wait. */
+    private static final class FastClock extends Clock {
+
+        private static final int FACTOR = 10;
+        private final long begin = System.nanoTime();
+
+        @Override
+        public ZoneOffset getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return Instant.parse("2026-12-26T12:00:00Z").plusNanos((System.nanoTime() - begin) * FACTOR);
+        }
+    }
+
+    @Test
+    void whenServerAnswersTheSecondTime_thenSavedConfigurationIsNotUsed() throws ConfigurationLoadException {
+        store = file(directory.resolve("guardian.json"));
+        start(Duration.ZERO, true);
+        refresher.close();
+        server.publish(SampleFlow.of(1, 10).with("enabled", "false"));
+        server.answerNext(503, "text/plain", "");
+
+        start(Duration.ofSeconds(5), true);
+
+        assertThat(isEnabled()).isFalse();
+        assertThat(messages(Level.ERROR)).isEmpty();
+    }
+
+    @Test
+    void whenSavedConfigurationCannotBeUsed_thenServerIsAskedAgainAndLogSaysItOnce() throws Exception {
+        store = file(Files.writeString(directory.resolve("guardian.json"), "nonsense"));
+        for (int i = 0; i < 2; i++) {
+            server.answerNext(503, "text/plain", "");
+        }
+
+        start(Duration.ofSeconds(5), true);
+
+        assertThat(isEnabled()).isTrue();
+        assertThat(messages(Level.WARN)).singleElement().asString().contains("cannot be used");
     }
 
     @Test

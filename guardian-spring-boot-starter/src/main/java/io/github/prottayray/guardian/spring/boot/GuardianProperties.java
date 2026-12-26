@@ -93,7 +93,8 @@ record GuardianProperties(
      * @param refreshInterval How often to ask for changes. At most 30 seconds, because new versions take effect
      *     60 seconds after they were published.
      * @param requestTimeout How long to wait for a complete answer of guardian-server.
-     * @param startupTimeout How long to try again at startup when guardian-server cannot be reached.
+     * @param startupTimeout How long to try again at startup when guardian-server cannot be reached. With
+     *     saved flows, 10 seconds at most.
      * @param file Where to save the last configuration, so that the application can start while guardian-server is
      *     down. In a container, it has to be on a volume that survives a restart.
      */

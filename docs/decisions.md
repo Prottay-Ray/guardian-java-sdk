@@ -14,7 +14,7 @@ These are the choices that the specification leaves open, and those that the ser
 |---|---|---|---|
 | [1](#1-supported-platforms) | Which Java and Spring Boot versions? | Java 17, Spring Boot 3 and 4 | Accepted |
 | [2](#2-libraries-in-the-core) | Which libraries may the core bring along? | Jackson 2 streaming, SLF4J and Nimbus JOSE JWT. CEL is inside the jar, under our own package names | Changed |
-| [3](#3-startup-without-a-configuration) | What if no configuration can be loaded at startup? | Start from the saved one in Redis or a file, otherwise do not start | Changed |
+| [3](#3-startup-without-a-configuration) | What if no configuration can be loaded at startup? | Start from the saved one in Redis or a file, whatever the reason is. Without one, do not start | Changed |
 | [4](#4-outdated-or-broken-configuration) | What if a later refresh fails, or a version is broken? | Keep the last valid one. A broken version affects only its flow | Changed |
 | [5](#5-new-versions-across-services) | When may new runs use a newly published version? | 60 seconds after it was published, at the same time in every service | Changed |
 | [6](#6-values-in-expressions) | What exactly do expressions see? | What Spring gives to the handler | Changed |
@@ -119,8 +119,8 @@ Without a configuration the SDK does not know which requests are protected.
 
 **Agreed:** the first configuration is loaded before the application accepts requests.
 
-1. Load it from guardian-server. Problems that can pass, such as a timeout, are tried again until `guardian.configuration.startup-timeout` (30 seconds) is over. A rejected signature is not tried again.
-2. If the server cannot be reached, use the saved configuration, and report its age. So applications can restart and scale up while guardian-server is down.
+1. Load it from guardian-server. Problems that can pass, such as a timeout, are tried again until `guardian.configuration.startup-timeout` (30 seconds) is over, or for 10 seconds when there is a saved configuration. A refused credential is not tried again.
+2. If the server gives none, use the saved configuration, **whatever the reason is**. An error in the log says how old it is, what is wrong and what to do. So applications can restart and scale up.
 3. Otherwise the application does not start, and the message says what to change.
 
 **Where it is saved:**
@@ -137,7 +137,13 @@ Only a complete configuration is saved, with all versions that runs can still ha
 
 The saved copy is not secret, but nobody may change what is enforced. It has an HMAC with a [derived key](#21-shared-keys) that covers the service, the environment and the audience. The HMAC does not stop someone who can write to the file or to Redis from putting back an older copy. Therefore the age is reported, and the copy is only used at startup.
 
-A rejected signature never falls back to the saved copy: a revoked credential has to have an effect.
+**Changed: a refused credential also leads to the saved copy.** Before, it stopped the start, so that revoking a credential has an effect. But running instances keep their flows anyway, so this had no effect until the next deployment, and then nothing started. The usual reasons are mistakes: a rotated secret after its grace period, a wrong clock, a service that somebody deactivated, or networks that do not include the application any more. Guardian must never be the reason why an application is down. The same holds for an answer that cannot be read, a wrong address, and a defect in Guardian.
+
+- **It is loud.** The log has one error with the reason and what to do. The health is `UNKNOWN` with `refreshFailed`, and the metrics count the failures and show the age, as for a running instance whose refresh fails.
+- **What this costs:** an application whose credential was revoked keeps checking requests with old flows, and no change in the console reaches it. To switch off Guardian there, use `guardian.enabled=false`.
+- Without a saved copy, the application still does not start, unless `guardian.configuration.required=false` allows it.
+
+**Why 10 seconds:** a new instance should wait for a short restart of guardian-server, because the saved flows can be old. Waiting longer only delays a deployment. The limit counts from the first attempt, and an attempt that has begun goes on. With the default `request-timeout` of 5 seconds, a server that accepts connections and never answers delays the start for 11 seconds. It can take longer when `request-timeout` is longer, or when guardian-server answers slowly but does answer. Breaking this off would throw away flows that are about to arrive.
 
 `guardian.configuration.required=false` is for development. The application then starts without a configuration, with a warning. Requests pass unchecked until the first load succeeds.
 

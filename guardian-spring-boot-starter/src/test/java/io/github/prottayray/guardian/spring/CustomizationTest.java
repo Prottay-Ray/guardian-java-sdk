@@ -90,7 +90,7 @@ class CustomizationTest {
                 "guardian.server-url=http://127.0.0.1:1",
                 "guardian.configuration.startup-timeout=0s")) {
             assertThat(application.newBrowser().post("/payments").statusCode()).isEqualTo(409);
-            assertThat(output).contains("Guardian uses the configuration that was saved in " + directory);
+            assertThat(output).contains("so it uses those that were saved in " + directory);
         }
     }
 

@@ -37,6 +37,11 @@ final class ConfigurationLoader {
         this.report = new ConfigurationReport(hasRedis);
     }
 
+    /** Where the configuration is saved, for the log. */
+    String placeOfSaved() {
+        return backup.place();
+    }
+
     Optional<Configuration> current() {
         return Optional.ofNullable(current);
     }
@@ -89,6 +94,8 @@ final class ConfigurationLoader {
     }
 
     /** Uses the saved configuration, and returns when it was saved. Empty when there is none that can be used. */
+    // Whatever is wrong with it, guardian-server can still answer the next attempt.
+    @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     Optional<Instant> loadSaved() {
         Optional<SavedConfiguration> saved = backup.load();
         if (saved.isEmpty()) {
@@ -100,7 +107,7 @@ final class ConfigurationLoader {
             }
             activate(FlowSettings.read(saved.get().settings()));
             return Optional.of(saved.get().savedAt());
-        } catch (IOException | JsonException exception) {
+        } catch (IOException | JsonException | RuntimeException exception) {
             backup.reportUnusable(exception);
             return Optional.empty();
         }

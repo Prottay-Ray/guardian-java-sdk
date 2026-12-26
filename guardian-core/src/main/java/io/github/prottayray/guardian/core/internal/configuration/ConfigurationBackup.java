@@ -2,7 +2,6 @@ package io.github.prottayray.guardian.core.internal.configuration;
 
 import java.io.IOException;
 import java.time.Clock;
-import java.time.Duration;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -17,6 +16,7 @@ final class ConfigurationBackup {
     private final Clock clock;
     private @Nullable String savedSnapshotId;
     private boolean failed;
+    private @Nullable String reportedProblem;
 
     ConfigurationBackup(@Nullable ConfigurationStore store, Clock clock) {
         this.store = store;
@@ -39,7 +39,7 @@ final class ConfigurationBackup {
                 failed = true;
                 LOG.warn(
                         "The Guardian configuration cannot be saved in {}, so this application cannot start while"
-                                + " guardian-server is down. Guardian tries again. Check that this place exists and"
+                                + " guardian-server is down or refuses its credential. Guardian tries again. Check that this place exists and"
                                 + " can be written",
                         store,
                         exception);
@@ -47,27 +47,30 @@ final class ConfigurationBackup {
         }
     }
 
-    /** Loads what was saved, and reports its age. Empty when there is nothing that can be used. */
+    /** Where the configuration is saved, for the log. */
+    String place() {
+        return String.valueOf(store);
+    }
+
+    /** Loads what was saved. Empty when there is nothing that can be used. */
     Optional<SavedConfiguration> load() {
         if (store == null) {
             return Optional.empty();
         }
         try {
-            Optional<SavedConfiguration> saved = store.load();
-            saved.ifPresent(configuration -> LOG.warn(
-                    "Guardian uses the configuration that was saved in {} at {}, {} hours ago. Changes since then are"
-                            + " missing until guardian-server answers",
-                    store,
-                    configuration.savedAt(),
-                    Duration.between(configuration.savedAt(), clock.instant()).toHours()));
-            return saved;
+            return store.load();
         } catch (IOException exception) {
             reportUnusable(exception);
             return Optional.empty();
         }
     }
 
+    // The start tries it several times.
     void reportUnusable(Exception problem) {
-        LOG.warn("The saved configuration in {} cannot be used. {}", store, problem.getMessage());
+        String text = String.valueOf(problem.getMessage());
+        if (!text.equals(reportedProblem)) {
+            reportedProblem = text;
+            LOG.warn("The saved configuration in {} cannot be used. {}", store, text);
+        }
     }
 }

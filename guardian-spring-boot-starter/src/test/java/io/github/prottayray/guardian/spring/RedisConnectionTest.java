@@ -94,7 +94,7 @@ class RedisConnectionTest {
             withoutServer[properties.length + 1] = "guardian.configuration.startup-timeout=0s";
             assertRunsWork(withoutServer);
 
-            assertThat(output).contains("uses the configuration that was saved in the Redis of Guardian");
+            assertThat(output).contains("uses those that were saved in the Redis of Guardian");
         }
     }
 

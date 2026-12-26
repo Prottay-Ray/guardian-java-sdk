@@ -29,8 +29,9 @@ final class ConfigurationStores {
         String name = connection.credentialId() + ":" + Objects.requireNonNullElse(connection.audienceId(), "");
         ConfigurationStore inRedis = stores.configurationStore(format, name).orElse(null);
         if (inRedis == null) {
-            LOG.info("The Guardian configuration is not saved, so this application cannot start while"
-                    + " guardian-server is down. Set guardian.configuration.file to change this");
+            LOG.info(
+                    "The Guardian configuration is not saved, so this application cannot start while"
+                            + " guardian-server is down or refuses its credential. Set guardian.configuration.file to change this");
         }
         return inRedis;
     }

@@ -8,9 +8,11 @@ import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.RedisServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -158,6 +160,26 @@ class MetricsAndHealthTest {
             assertThat(monitoring.get("health/guardian").body())
                     .contains(UNKNOWN, "\"refreshFailed\":\"UNREACHABLE\"")
                     .doesNotContain("127.0.0.1");
+            assertApplicationStaysInService(monitoring);
+        }
+    }
+
+    @Test
+    void whenCredentialIsRefusedAtStartup_thenSavedFlowsProtectAndMonitoringShowsIt(@TempDir Path directory) {
+        String key = "guardian.keys.k1=" + TestApplication.randomKey();
+        String file = "guardian.configuration.file=" + directory.resolve("guardian.json");
+        TestApplication.start(FLOWS, key, file).close();
+
+        try (TestApplication application = TestApplication.start(
+                FLOWS, Monitoring.with(key, file, "guardian.credential-secret=" + "A".repeat(43)))) {
+            assertThat(application.newBrowser().post("/payments").statusCode()).isEqualTo(409);
+            Monitoring monitoring = new Monitoring(application);
+            assertThat(monitoring.get("health/guardian").body())
+                    .contains(UNKNOWN, "\"configuration\":\"LOADED\"", "\"refreshFailed\":\"REJECTED\"");
+            assertThat(monitoring.metric(
+                            "guardian_configuration_refreshes_total", "result=\"failed\"", "reason=\"rejected\""))
+                    .isPositive();
+            assertThat(monitoring.metric("guardian_configuration_age_seconds")).isFinite();
             assertApplicationStaysInService(monitoring);
         }
     }

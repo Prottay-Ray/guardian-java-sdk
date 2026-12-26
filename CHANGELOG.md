@@ -16,7 +16,7 @@ The first release will be 1.0.0.
 - A run ends at the latest 30 days after it started
 - `guardian.cookie.domain` lets services under different host names share a flow
 - `BlockedRequestHandler` replaces the response to a blocked request
-- An application starts with the last flows while guardian-server is down. They are saved in the Redis of Guardian, or in the file in `guardian.configuration.file`
+- An application starts with the last flows when guardian-server is down, refuses its credential, or gives an answer that cannot be used. It waits about 10 seconds at most, and an error in the log says what to do. The flows are saved in the Redis of Guardian, or in the file in `guardian.configuration.file`
 - Metrics through Micrometer, when the application has it: what flows say about requests and why, the time that Guardian adds, Redis, and the age of the configuration
 - A part `guardian` in the health of the application. It never says `DOWN`, so Guardian cannot take an application out of service
 - `FlowRefusalListener` tells the application about refused requests

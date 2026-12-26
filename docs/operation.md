@@ -12,7 +12,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 | Does Redis answer, and how fast? | `guardian_redis_calls_seconds`, with the result `succeeded` or `failed` |
 | Can Guardian use Redis? | `guardian_redis_available` is 1. `guardian_redis_paused` is 1 from the fifth failure in a row until Redis answers a request again |
 | How old are the flows? | `guardian_configuration_age_seconds`. It is infinite when there are none. After a start from saved flows, it counts from when they were saved |
-| Does refreshing work? | `guardian_configuration_refreshes_total`, with the result `succeeded` or `failed` and a reason such as `unreachable` or `rejected` |
+| Does refreshing work? | `guardian_configuration_refreshes_total`, with the result `succeeded` or `failed` and a reason such as `unreachable`, or `rejected` when guardian-server refuses the credential |
 | Which versions cannot be used? | `guardian_unusable_versions` has the value 1 for each |
 | Did a `FlowRefusalListener` miss something? | `guardian_refusals_dropped_total` |
 
@@ -37,6 +37,7 @@ Alerts that are worth having:
 
 ```text
 guardian_configuration_age_seconds > 600
+increase(guardian_configuration_refreshes_total{reason="rejected"}[10m]) > 0
 guardian_redis_available == 0
 guardian_unusable_versions > 0
 increase(guardian_stages_total{result="not_saved"}[10m]) > 0
@@ -65,6 +66,8 @@ When users go back and forth through a loop to the first stage, they keep their 
 ## Health
 
 `/actuator/health` has a part `guardian`. It is `UP`, or `UNKNOWN` when something needs attention, and its details say what. It is never `DOWN`, because Guardian must not take your application out of service. `management.health.guardian.enabled=false` removes it.
+
+When `refreshFailed` is there, the last flows stay in use, and changes in the console do not reach this application. This is also so after a start with saved flows. `upToDateAt` says how old they are.
 
 ## Log
 
