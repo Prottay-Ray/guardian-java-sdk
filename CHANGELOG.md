@@ -26,6 +26,7 @@ The first release will be 1.0.0.
 - `guardian-spring-boot-test` tests an application without guardian-server, keys and Redis. A test can begin in the middle of a flow, let time pass, and ask where the run is and what its context has. [The flow file](docs/flow-file.md) says how a flow is written down
 - Every module has a list of its libraries (SBOM, CycloneDX), and a fixed name for Java modules
 - [What stays the same in 1.x](docs/decisions.md#37-what-stays-the-same-in-1x), and [what holds against an attacker](docs/how-it-works.md#what-holds-against-an-attacker)
+- [Applications of every kind](docs/applications.md) says how Guardian works with Spring Security, proxies, CORS, a servlet path, virtual threads, native images and more
 - An application with WebFlux does not start with Guardian, and says why. Without this, nobody would check its flows
 
 ### Changed

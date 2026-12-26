@@ -12,6 +12,7 @@ You build and publish flows in [guardian-console](https://github.com/Prottay-Ray
 | Test an application that uses it | [Test your application](#test-your-application) |
 | Count a stage exactly once, or connect a webhook | [Runs in Redis](docs/redis.md) |
 | Protect runs of users who sign in | [Let a run belong to its user](docs/users.md) |
+| Use Spring Security, a proxy, CORS, virtual threads or a native image | [Applications of every kind](docs/applications.md) |
 | See metrics, health and costs | [Run Guardian in production](docs/operation.md) |
 | Know how it works inside | [How Guardian works](docs/how-it-works.md) and [the decisions](docs/decisions.md) |
 
@@ -211,6 +212,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 - **Endless responses.** Guardian holds a response back until it is complete or larger than the limit, because cookies come before the body. `text/event-stream` and `application/x-ndjson` are sent at once, and the stage then counts as done when they begin.
 - **What expressions see** is what Spring gives to your handler. A request whose path has `..` is blocked when it could be a stage. If your application reads paths or JSON names without regard to case, or accepts several names for one field, the expressions have to consider this too.
 - **Order of filters.** Guardian runs after Spring Security, at the order -50.
+- **Proxies, CORS, a servlet path, native images and more:** [Applications of every kind](docs/applications.md) says what works, and what you have to do.
 - **Repeated requests.** With `CLIENT` storage, a browser can send an old cookie again and so repeat a stage. It cannot skip one. [`SERVER` storage](docs/redis.md) prevents this.
 - **Let every request matcher begin with the method and the path,** such as `request.method == 'POST' && request.path.startsWith('/bookings/')`. Guardian then rules out most of them [without running the expression](docs/operation.md#what-it-costs).
 
