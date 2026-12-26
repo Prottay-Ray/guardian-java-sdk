@@ -7,10 +7,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.SplittableRandom;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.random.RandomGenerator;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +38,8 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private final RefreshHistory history = new RefreshHistory();
     private final FailureReport report;
     private final FirstLoad firstLoad;
+    // Not Random, whose first numbers are alike when the seeds are, as with instances that start at the same moment.
+    private final RandomGenerator random = new SplittableRandom();
     private volatile Consumer<Configuration> reporter = configuration -> {};
 
     /**
@@ -49,7 +53,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         this.settings = settings;
         this.clock = clock;
         this.report = new FailureReport(settings.interval());
-        this.firstLoad = new FirstLoad(loader, history, report, clock);
+        this.firstLoad = new FirstLoad(loader, history, report, clock, random, Thread::sleep);
     }
 
     @Override
@@ -113,7 +117,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         } finally {
             loading.unlock();
         }
-        thread.start(this::refresh, settings.interval());
+        thread.start(this::refresh, RefreshTimes.of(settings.interval(), random));
     }
 
     @Override

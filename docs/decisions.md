@@ -126,6 +126,15 @@ Without a configuration the SDK does not know which requests are protected.
 2. If the server gives none, use the saved configuration, **whatever the reason is**. An error in the log says how old it is, what is wrong and what to do. So applications can restart and scale up.
 3. Otherwise the application does not start, and the message says what to change.
 
+**The pauses between the attempts have a random part.** Usually they are 0.5, 1, 2, 4 and then always 5 seconds, and each one is between half and one and a half times as long. Otherwise thousands of instances that start at the same moment would all come back at the same moment, and guardian-server would be too busy again. On average, an application starts as fast as without the random part, and the first pause is at most 0.25 seconds longer. No pause ends after the limit of point 1. When less time is left, the pause is shorter, and when not even half of it fits, the start stops trying.
+
+**`Retry-After` does not count.** When guardian-server has more requests than it can answer, it says 429 with `Retry-After: 2`:
+
+- It says the same to everybody, so it does not spread the instances. Only the random part does.
+- These requests have already waited 2 seconds there, and the pauses get longer by themselves.
+- With saved flows, a start has only 10 seconds. Longer pauses mean fewer attempts, so more instances would start with old flows.
+- A proxy can send any value, also one that is longer than the start may take.
+
 **Where it is saved:**
 
 | Configured | Saved in |
@@ -154,7 +163,7 @@ The saved copy is not secret, but nobody may change what is enforced. It has an 
 
 **Agreed:**
 
-- Ask for changes every 30 seconds, minus a random part of up to a fifth, using `If-None-Match`.
+- Ask for changes every 30 seconds, minus a random part of up to a fifth, using `If-None-Match`. The first time is at a random moment in the first 10 seconds. Each instance keeps its own pause of 24 to 30 seconds, counted from the end of the last refresh, so instances that started together do not stay together. The same holds after an outage of guardian-server: every instance goes on in its own rhythm. When many hanging requests get their answer at the same moment, the next ones are spread over 6 seconds.
 - The answers are packed with gzip, because expressions and IDs repeat a lot. The unpacked answer may have 64 MB at most, so a wrong or evil answer cannot fill the memory of the application. 100 versions have about 0.3 MB.
 - Load the settings of all flows first, and then only the versions that this instance does not have. A version never changes. See [below](#which-versions-are-loaded-when).
 - When a refresh fails, keep the last valid configuration without a time limit. Report its age in health and metrics.

@@ -41,6 +41,7 @@ The first release will be 1.0.0.
 - **A flow without a run for a request blocks it, also when another flow allows it.** Before, any enforced flow with a run let the request pass. Turn on `sharesRequests` in flows that have the same request
 - A service gets only the expressions that it evaluates itself. The answers of guardian-server are packed
 - The log names a stage without a number, and a version with its number and its ID
+- Instances that start together do not ask guardian-server again at the same moment, because the pauses between their attempts have a random part
 
 ### Fixed
 

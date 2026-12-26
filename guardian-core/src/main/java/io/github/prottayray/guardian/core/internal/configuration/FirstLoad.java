@@ -5,22 +5,28 @@ import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadExcep
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
+import java.util.random.RandomGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** Loads the first configuration, and tries again for some time when that fails. */
-record FirstLoad(ConfigurationLoader loader, RefreshHistory history, FailureReport report, Clock clock) {
+record FirstLoad(
+        ConfigurationLoader loader,
+        RefreshHistory history,
+        FailureReport report,
+        Clock clock,
+        RandomGenerator random,
+        Sleeper sleeper) {
 
     private static final Logger LOG = LoggerFactory.getLogger(ConfigurationRefresher.class);
-    private static final long FIRST_RETRY_DELAY_MS = 500;
-    private static final long LONGEST_RETRY_DELAY_MS = 5_000;
     // A restart must not take much longer than usual while guardian-server is away.
     private static final Duration LONGEST_WAIT_WITH_FLOWS = Duration.ofSeconds(10);
 
     void run(Duration timeout) throws ConfigurationLoadException {
         Instant begin = clock.instant();
         Duration longestWait = timeout;
-        long delayMs = FIRST_RETRY_DELAY_MS;
+        StartPauses pauses = new StartPauses(random);
         while (true) {
             try {
                 loadOnce();
@@ -40,13 +46,12 @@ record FirstLoad(ConfigurationLoader loader, RefreshHistory history, FailureRepo
                 if (loader.current().isPresent() && longestWait.compareTo(LONGEST_WAIT_WITH_FLOWS) > 0) {
                     longestWait = LONGEST_WAIT_WITH_FLOWS;
                 }
-                if (!exception.getReason().isTemporary()
-                        || clock.instant().plusMillis(delayMs).isAfter(begin.plus(longestWait))) {
+                Optional<Duration> pause = pauses.next(Duration.between(clock.instant(), begin.plus(longestWait)));
+                if (!exception.getReason().isTemporary() || pause.isEmpty()) {
                     throw exception;
                 }
-                waitAfter(exception, delayMs);
+                waitAfter(exception, pause.get());
             }
-            delayMs = Math.min(delayMs * 2, LONGEST_RETRY_DELAY_MS);
         }
     }
 
@@ -62,13 +67,23 @@ record FirstLoad(ConfigurationLoader loader, RefreshHistory history, FailureRepo
         }
     }
 
-    private static void waitAfter(ConfigurationLoadException failure, long delayMs) throws ConfigurationLoadException {
-        LOG.info("Loading the Guardian configuration again in {} ms: {}", delayMs, failure.getMessage());
+    private void waitAfter(ConfigurationLoadException failure, Duration pause) throws ConfigurationLoadException {
+        // Not a warning, because the next attempt mostly solves it. When none does, the end of the start says so.
+        LOG.info(
+                "Guardian has no answer with flows from guardian-server yet, and asks again in {} ms. {}",
+                pause.toMillis(),
+                failure.getMessage());
         try {
-            Thread.sleep(delayMs);
+            sleeper.sleep(pause.toMillis());
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new ConfigurationLoadException(Reason.UNREACHABLE, "The application is stopping", exception);
         }
+    }
+
+    /** Lets a test wait without losing time. */
+    @FunctionalInterface
+    interface Sleeper {
+        void sleep(long milliseconds) throws InterruptedException;
     }
 }
