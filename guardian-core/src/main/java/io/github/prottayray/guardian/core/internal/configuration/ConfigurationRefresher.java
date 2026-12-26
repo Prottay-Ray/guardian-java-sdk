@@ -36,10 +36,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private final Lock loading = new ReentrantLock();
     private final AtomicLong nextEarlyRefresh = new AtomicLong(System.nanoTime());
     private final RefreshHistory history = new RefreshHistory();
-    // Only used by the thread that loads.
-    private Optional<Reason> reportedFailure = Optional.empty();
-    // When the flows that the application started with were saved. Empty when they came from guardian-server.
-    private Optional<Instant> savedAt = Optional.empty();
+    private final FailureReport report;
 
     /**
      * Creates the refresher. Nothing is loaded before {@link #start()}.
@@ -51,6 +48,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         this.loader = new ConfigurationLoader(delivery, store, settings.hasRedis(), clock);
         this.settings = settings;
         this.clock = clock;
+        this.report = new FailureReport(settings.interval());
     }
 
     @Override
@@ -95,7 +93,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
             if (loader.current().isEmpty() && settings.requiredAtStartup()) {
                 throw exception;
             }
-            reportFailedStart(exception);
+            report.startFailed(exception, loader.current().isPresent(), clock.instant());
         } finally {
             loading.unlock();
         }
@@ -116,14 +114,17 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
             try {
                 loadOnce();
                 history.succeeded(clock.instant());
-                savedAt = Optional.empty();
+                report.startSucceeded();
                 return;
             } catch (ConfigurationLoadException exception) {
                 history.failed(exception.getReason());
                 // Before the next attempt, because it decides how long to try. When the application only starts again,
                 // there is still the last one, and it stays.
                 if (loader.current().isEmpty()) {
-                    useSaved();
+                    loader.loadSaved().ifPresent(backup -> {
+                        history.startedFromSaved(backup.savedAt());
+                        report.startedFrom(backup);
+                    });
                 }
                 if (loader.current().isPresent() && longestWait.compareTo(LONGEST_WAIT_WITH_FLOWS) > 0) {
                     longestWait = LONGEST_WAIT_WITH_FLOWS;
@@ -132,9 +133,8 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
                         || clock.instant().plusMillis(delayMs).isAfter(begin.plus(longestWait))) {
                     throw exception;
                 }
-                LOG.info("Loading the Guardian configuration again in {} ms: {}", delayMs, exception.getMessage());
+                waitAfter(exception, delayMs);
             }
-            sleep(delayMs);
             delayMs = Math.min(delayMs * 2, LONGEST_RETRY_DELAY_MS);
         }
     }
@@ -145,17 +145,14 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         try {
             loader.load();
         } catch (RuntimeException exception) {
+            LOG.error("Loading the Guardian configuration failed unexpectedly", exception);
             throw new ConfigurationLoadException(
                     Reason.DEFECT, "Guardian failed unexpectedly with " + exception, exception);
         }
     }
 
-    private void useSaved() {
-        savedAt = loader.loadSaved();
-        savedAt.ifPresent(history::startedFromSaved);
-    }
-
-    private static void sleep(long delayMs) throws ConfigurationLoadException {
+    private static void waitAfter(ConfigurationLoadException failure, long delayMs) throws ConfigurationLoadException {
+        LOG.info("Loading the Guardian configuration again in {} ms: {}", delayMs, failure.getMessage());
         try {
             Thread.sleep(delayMs);
         } catch (InterruptedException exception) {
@@ -172,54 +169,17 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
             loader.load();
             loader.loadOlderVersions();
             history.succeeded(clock.instant());
-            savedAt = Optional.empty();
-            if (reportedFailure.isPresent()) {
-                LOG.info("The Guardian configuration can be loaded again");
-                reportedFailure = Optional.empty();
-            }
+            report.refreshSucceeded();
         } catch (ConfigurationLoadException exception) {
             if (thread.isRunning()) {
                 history.failed(exception.getReason());
-                reportFailedRefresh(exception);
+                report.refreshFailed(exception, loader.current().isPresent());
             }
         } catch (RuntimeException exception) {
             history.failed(Reason.DEFECT);
             LOG.error("Refreshing the Guardian configuration failed unexpectedly", exception);
         } finally {
             loading.unlock();
-        }
-    }
-
-    private void reportFailedStart(ConfigurationLoadException exception) {
-        if (savedAt.isEmpty()) {
-            reportFailedRefresh(exception);
-            return;
-        }
-        reportedFailure = Optional.of(exception.getReason());
-        LOG.error(
-                "guardian-server gave this application no flows, so it uses those that were saved in {} at {}, {} hours"
-                        + " ago. Until this is solved, no change in the console has an effect here, also not switching a"
-                        + " flow off. {}. {} Guardian tries again every {} seconds",
-                loader.placeOfSaved(),
-                savedAt.get(),
-                Duration.between(savedAt.get(), clock.instant()).toHours(),
-                exception.getMessage(),
-                exception.getReason().advice(),
-                settings.interval().toSeconds(),
-                // Only the stack trace of a defect helps anybody.
-                exception.getReason() == Reason.DEFECT ? exception : null);
-    }
-
-    // One warning for each problem, not one for every refresh.
-    private void reportFailedRefresh(ConfigurationLoadException exception) {
-        if (!reportedFailure.equals(Optional.of(exception.getReason()))) {
-            reportedFailure = Optional.of(exception.getReason());
-            LOG.warn(
-                    "The Guardian configuration cannot be loaded. {} {}",
-                    loader.current().isEmpty()
-                            ? "Requests are NOT checked until it can be loaded."
-                            : "The last valid one stays in use.",
-                    exception.getMessage());
         }
     }
 }

@@ -1,0 +1,72 @@
+package io.github.prottayray.guardian.core.internal.configuration;
+
+import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException;
+import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Writes to the log when guardian-server gives no configuration. One line for each problem, not for every refresh. */
+final class FailureReport {
+
+    private static final Logger LOG = LoggerFactory.getLogger(FailureReport.class);
+
+    private final Duration interval;
+    private Optional<Reason> reported = Optional.empty();
+    // Empty when the current configuration came from guardian-server.
+    private Optional<UsedBackup> usedBackup = Optional.empty();
+
+    FailureReport(Duration interval) {
+        this.interval = interval;
+    }
+
+    void startedFrom(UsedBackup backup) {
+        usedBackup = Optional.of(backup);
+    }
+
+    void startSucceeded() {
+        usedBackup = Optional.empty();
+        reported = Optional.empty();
+    }
+
+    void startFailed(ConfigurationLoadException exception, boolean hasConfiguration, Instant now) {
+        if (usedBackup.isEmpty()) {
+            refreshFailed(exception, hasConfiguration);
+            return;
+        }
+        reported = Optional.of(exception.getReason());
+        UsedBackup backup = usedBackup.get();
+        LOG.error(
+                "guardian-server gave this application no flows, so it uses those that were saved in {} at {}, {} hours"
+                        + " ago. Until this is solved, no change in the console has an effect here, also not switching a"
+                        + " flow off. {}. {} Guardian tries again every {} seconds",
+                backup.place(),
+                backup.savedAt(),
+                Duration.between(backup.savedAt(), now).toHours(),
+                exception.getMessage(),
+                exception.getReason().advice(),
+                interval.toSeconds());
+    }
+
+    void refreshSucceeded() {
+        usedBackup = Optional.empty();
+        if (reported.isPresent()) {
+            LOG.info("The Guardian configuration can be loaded again");
+            reported = Optional.empty();
+        }
+    }
+
+    void refreshFailed(ConfigurationLoadException exception, boolean hasConfiguration) {
+        if (!reported.equals(Optional.of(exception.getReason()))) {
+            reported = Optional.of(exception.getReason());
+            LOG.warn(
+                    "The Guardian configuration cannot be loaded. {} {}",
+                    hasConfiguration
+                            ? "The last valid one stays in use."
+                            : "Requests are NOT checked until it can be loaded.",
+                    exception.getMessage());
+        }
+    }
+}

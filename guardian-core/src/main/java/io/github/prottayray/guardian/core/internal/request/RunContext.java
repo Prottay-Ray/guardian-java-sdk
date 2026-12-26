@@ -4,7 +4,6 @@ import io.github.prottayray.guardian.core.internal.configuration.EnforcementMode
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
-import io.github.prottayray.guardian.core.internal.run.RunLock;
 import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import java.time.Clock;
 import java.util.LinkedHashMap;
@@ -63,14 +62,6 @@ public final class RunContext {
 
     StageExecution execution() {
         return execution;
-    }
-
-    /** Ends the lock of the run, if it has one and nothing was saved. */
-    void release() {
-        RunLock lock = execution.lock();
-        if (lock != null) {
-            lock.release();
-        }
     }
 
     boolean isEnforced() {

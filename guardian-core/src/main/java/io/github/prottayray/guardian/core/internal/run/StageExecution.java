@@ -43,6 +43,13 @@ public record StageExecution(
         return new StageExecution(version, stage, before, lock, owner, true, isLookedUp);
     }
 
+    /** Ends the lock of the run, if it has one and nothing was saved. */
+    public void release() {
+        if (lock != null) {
+            lock.release();
+        }
+    }
+
     /** Whether the run still has to be locked, because this stage brings it to Redis. */
     boolean needsLock() {
         return lock == null && stage.isStoredIn(StoragePolicy.SERVER);

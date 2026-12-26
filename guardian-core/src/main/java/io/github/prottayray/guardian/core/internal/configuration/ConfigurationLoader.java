@@ -7,7 +7,6 @@ import io.github.prottayray.guardian.core.internal.client.DeliveredSettings;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
 import java.io.IOException;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -35,11 +34,6 @@ final class ConfigurationLoader {
         this.compiler = new ConfigurationCompiler(clock);
         this.backup = new ConfigurationBackup(store, clock);
         this.report = new ConfigurationReport(hasRedis);
-    }
-
-    /** Where the configuration is saved, for the log. */
-    String placeOfSaved() {
-        return backup.place();
     }
 
     Optional<Configuration> current() {
@@ -93,10 +87,10 @@ final class ConfigurationLoader {
         saveIfComplete();
     }
 
-    /** Uses the saved configuration, and returns when it was saved. Empty when there is none that can be used. */
+    /** Uses the saved configuration, and says which one it was. Empty when there is none that can be used. */
     // Whatever is wrong with it, guardian-server can still answer the next attempt.
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
-    Optional<Instant> loadSaved() {
+    Optional<UsedBackup> loadSaved() {
         Optional<SavedConfiguration> saved = backup.load();
         if (saved.isEmpty()) {
             return Optional.empty();
@@ -106,7 +100,7 @@ final class ConfigurationLoader {
                 versions.add(PackedJson.unpack(version));
             }
             activate(FlowSettings.read(saved.get().settings()));
-            return Optional.of(saved.get().savedAt());
+            return Optional.of(new UsedBackup(backup.place(), saved.get().savedAt()));
         } catch (IOException | JsonException | RuntimeException exception) {
             backup.reportUnusable(exception);
             return Optional.empty();

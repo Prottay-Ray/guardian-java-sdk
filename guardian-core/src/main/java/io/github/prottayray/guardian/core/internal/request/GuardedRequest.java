@@ -118,7 +118,7 @@ public final class GuardedRequest {
             } catch (RuntimeException exception) {
                 reportUnsaved(run, exception);
             }
-            run.release();
+            run.execution().release();
         }
         return fitCookies(done);
     }
@@ -150,7 +150,7 @@ public final class GuardedRequest {
             context.runs()
                     .forEach(run -> listener.handled(run.flow(), run.execution().stage(), Rule.RESPONSE_STATUS));
         }
-        context.runs().forEach(RunContext::release);
+        context.runs().forEach(run -> run.execution().release());
     }
 
     private void reportUnsaved(RunContext run, RuntimeException exception) {
