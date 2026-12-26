@@ -35,3 +35,4 @@ The first release will be 1.0.0.
 
 - A request that finds its run with a lookup is blocked when the request matcher of another stage fails, for example because the body cannot be read. This was already so with a cookie, and when a run starts
 - Guardian made up to 170 KB of garbage for each request in an application with many flows, also for requests of no flow. Now it is about 3 KB for those
+- After a failover of Redis without Sentinel, Guardian stayed connected to the old master when that became a replica. No stage with `SERVER` storage worked until a restart. Now Guardian connects again

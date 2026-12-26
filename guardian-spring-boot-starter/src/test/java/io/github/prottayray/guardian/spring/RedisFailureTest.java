@@ -209,6 +209,20 @@ class RedisFailureTest {
         }
     }
 
+    /** As when a managed Redis fails over: its name leads to another server, and nobody closes the connection. */
+    @Test
+    void whenMasterBecomesReplica_thenGuardianConnectsToTheNewOne() {
+        try (RedisServer next = RedisServer.start();
+                TestApplication application = start()) {
+            assertThat(isPaid(application)).isTrue();
+
+            network.leadTo(next.host(), next.port());
+            redis.cli("REPLICAOF", "127.0.0.1", "1");
+
+            waitUntil(() -> isPaid(application));
+        }
+    }
+
     @Test
     void whenRedisRestartsWithoutItsData_thenRunsStartAgainAndScriptsAreLoadedAgain() {
         try (TestApplication application = start()) {

@@ -86,6 +86,27 @@ public final class RedisServer implements AutoCloseable {
         return new RedisServer(container);
     }
 
+    /**
+     * Starts two Redis and a Sentinel, which calls their master "main". A Redis that is stopped starts again after two
+     * seconds. All ports are the same inside and outside.
+     */
+    public static RedisServer startWithFailover(int port, int otherPort, int sentinelPort) {
+        String restarting =
+                "(while true; do redis-server --port %d --save '' --protected-mode no %s; sleep 2; done) & ";
+        String command = restarting.formatted(port, "")
+                + restarting.formatted(otherPort, "--replicaof 127.0.0.1 " + port)
+                + "sleep 1; printf 'port " + sentinelPort + "\\nsentinel monitor main 127.0.0.1 " + port
+                + " 1\\nsentinel down-after-milliseconds main 1000\\nsentinel failover-timeout main 5000\\n'"
+                + " > /tmp/sentinel.conf && exec redis-server /tmp/sentinel.conf --sentinel --protected-mode no";
+        GenericContainer<?> container = new GenericContainer<>(IMAGE)
+                .withCommand("sh", "-c", command)
+                .withExposedPorts(port, otherPort, sentinelPort);
+        container.setPortBindings(
+                List.of(port + ":" + port, otherPort + ":" + otherPort, sentinelPort + ":" + sentinelPort));
+        container.start();
+        return new RedisServer(container);
+    }
+
     public String host() {
         return container.getHost();
     }

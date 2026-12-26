@@ -88,11 +88,11 @@ final class RedisConnector implements AutoCloseable {
         return current.async();
     }
 
-    /** Replaces a connection that does not answer any more, unless another request has done it already. */
-    void replace(RedisAsyncCommands<String, String> dead) {
+    /** Replaces a connection that is of no use any more, unless another request has done it already. */
+    void replace(RedisAsyncCommands<String, String> dead, String reason) {
         StatefulRedisConnection<String, String> current = connection.get();
         if (current != null && dead.equals(current.async()) && connection.compareAndSet(current, null)) {
-            problem = "did not answer, and Guardian connects again";
+            problem = reason;
             current.closeAsync();
             tryToConnect();
         }

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.Set;
@@ -18,8 +19,7 @@ public final class BrokenNetwork implements AutoCloseable {
 
     private final AtomicInteger connections = new AtomicInteger();
     private final ServerSocket entrance;
-    private final String host;
-    private final int port;
+    private volatile InetSocketAddress server;
     private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
     private final Set<Socket> dead = ConcurrentHashMap.newKeySet();
     private volatile long delayMs;
@@ -28,8 +28,7 @@ public final class BrokenNetwork implements AutoCloseable {
 
     /** Opens a port on this computer that leads to the server. */
     public BrokenNetwork(String host, int port) throws IOException {
-        this.host = host;
-        this.port = port;
+        this.server = new InetSocketAddress(host, port);
         this.entrance = new ServerSocket(0, WAITING_CONNECTIONS, InetAddress.getLoopbackAddress());
         start(this::accept);
     }
@@ -48,6 +47,11 @@ public final class BrokenNetwork implements AutoCloseable {
         delayMs = 0;
         swallowing = false;
         refusing = false;
+    }
+
+    /** Leads new connections to another server, as a changed name does. The others stay. */
+    public void leadTo(String host, int port) {
+        server = new InetSocketAddress(host, port);
     }
 
     /** Every answer takes longer. */
@@ -80,13 +84,13 @@ public final class BrokenNetwork implements AutoCloseable {
                     closeQuietly(client);
                     continue;
                 }
-                Socket server = new Socket(host, port);
+                Socket behind = new Socket(server.getAddress(), server.getPort());
                 client.setTcpNoDelay(true);
-                server.setTcpNoDelay(true);
+                behind.setTcpNoDelay(true);
                 sockets.add(client);
-                sockets.add(server);
-                start(() -> copy(client, server, false));
-                start(() -> copy(server, client, true));
+                sockets.add(behind);
+                start(() -> copy(client, behind, false));
+                start(() -> copy(behind, client, true));
             } catch (IOException exception) {
                 // The test ended, or the server is gone. The next connection may work.
                 continue;

@@ -718,6 +718,7 @@ Guardian must never be the reason why an application is down. The table in secti
 - **Short limits:** 1 second to connect and 200 milliseconds for a command.
 - **A pause:** after 5 failures in a row, Guardian does not ask Redis for 5 seconds, and stages that need it are treated as if it were down. Then one request tries again. During the pause nothing waits. Only saving ignores the pause, because its handler has already done its work.
 - **A new connection** after 5 answers in a row that did not come. A firewall or a failover can drop a connection without telling anyone, and the operating system would only notice after minutes.
+- **A new connection** also when Redis answers `READONLY`. After a failover, the old master is often a replica that still answers. The connection to it stays open, but no run could be saved until somebody restarts the application.
 - **A start without Redis works.** The application waits about 2 seconds for the first connection and then starts with a warning. Guardian tries again every 5 seconds.
 - One script does everything before the handler and one everything after it, so a request waits a few times and not for every step.
 - **Every key expires,** and it is written together with its expiry. A run is stored only after the handler succeeded.

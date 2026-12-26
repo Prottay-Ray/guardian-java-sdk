@@ -55,6 +55,9 @@ public final class LettuceScripts implements ScriptRunner {
             Thread.currentThread().interrupt();
             throw new RedisException("was not asked to the end, because the request was interrupted");
         } catch (ExecutionException exception) {
+            if (isReplica(exception.getCause())) {
+                connector.replace(commands, "is only a replica now, and Guardian connects again");
+            }
             throw new RedisException(describe(exception.getCause()));
         }
     }
@@ -63,7 +66,7 @@ public final class LettuceScripts implements ScriptRunner {
     private void replaceIfDead(RedisAsyncCommands<String, String> commands) {
         if (timeouts.incrementAndGet() >= TIMEOUTS_BEFORE_NEW_CONNECTION) {
             timeouts.set(0);
-            connector.replace(commands);
+            connector.replace(commands, "did not answer, and Guardian connects again");
         }
     }
 
@@ -105,6 +108,14 @@ public final class LettuceScripts implements ScriptRunner {
 
     private static CompletionStage<List<String>> failed(Throwable problem) {
         return CompletableFuture.failedFuture(problem);
+    }
+
+    // After a failover, the address can lead to another server, while this one still answers. In Redis 6, the code comes
+    // later in the message.
+    private static boolean isReplica(Throwable problem) {
+        return problem instanceof RedisCommandExecutionException
+                && problem.getMessage() != null
+                && problem.getMessage().contains("READONLY ");
     }
 
     private static boolean isUnknownScript(Throwable problem) {
