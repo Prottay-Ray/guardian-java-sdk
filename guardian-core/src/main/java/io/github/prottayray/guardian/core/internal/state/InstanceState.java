@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 record InstanceState(@Nullable String serverSideStorage, List<Version> versions) {
 
     static final int MOST_VERSIONS = 200;
-    // guardian-server accepts 64 KB. The versions without their stages need up to 35 KB of it.
+    // guardian-server accepts 64 KB. The versions without their stages need up to 38 KB of it.
     private static final int MOST_STAGE_KEYS = 600;
 
     /** Shortens a report to what guardian-server accepts, and keeps the versions with a problem. */
@@ -33,7 +33,7 @@ record InstanceState(@Nullable String serverSideStorage, List<Version> versions)
             room -= unhandled.size();
             List<String> matched = first(room, version.matchedStageKeys());
             room -= matched.size();
-            kept.add(new Version(version.id(), version.problem(), unhandled, matched));
+            kept.add(version.with(unhandled, matched));
         }
         return new InstanceState(serverSideStorage, kept);
     }
@@ -47,8 +47,7 @@ record InstanceState(@Nullable String serverSideStorage, List<Version> versions)
         return new InstanceState(
                 serverSideStorage,
                 versions.stream()
-                        .map(version ->
-                                new Version(version.id(), version.problem(), version.unhandledStageKeys(), List.of()))
+                        .map(version -> version.with(version.unhandledStageKeys(), List.of()))
                         .toList());
     }
 
@@ -63,13 +62,32 @@ record InstanceState(@Nullable String serverSideStorage, List<Version> versions)
      * A version that new runs use, now or soon.
      *
      * @param problem why this instance cannot use it, or null
+     * @param usesOlderVersion whether an older version goes on instead. Null without a problem, and when neither is true
+     * @param monitoredByService whether the properties of this application say that it never enforces the flow
      */
-    record Version(UUID id, @Nullable String problem, List<String> unhandledStageKeys, List<String> matchedStageKeys) {
+    record Version(
+            UUID id,
+            @Nullable String problem,
+            @Nullable Boolean usesOlderVersion,
+            boolean monitoredByService,
+            List<String> unhandledStageKeys,
+            List<String> matchedStageKeys) {
+
+        private Version with(List<String> unhandled, List<String> matched) {
+            return new Version(id, problem, usesOlderVersion, monitoredByService, unhandled, matched);
+        }
 
         private Map<String, Object> toJson() {
             Map<String, Object> json = new LinkedHashMap<>();
             json.put("flowVersionId", id.toString());
             json.put("problem", problem);
+            // Left out when they say nothing, because a report has room for only so much.
+            if (usesOlderVersion != null) {
+                json.put("usesOlderVersion", usesOlderVersion);
+            }
+            if (monitoredByService) {
+                json.put("monitoredByService", true);
+            }
             json.put("unhandledStageKeys", unhandledStageKeys);
             json.put("matchedStageKeys", matchedStageKeys);
             return json;

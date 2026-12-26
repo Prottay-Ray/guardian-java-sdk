@@ -2,6 +2,7 @@ package io.github.prottayray.guardian.core.internal.state;
 
 import static io.github.prottayray.guardian.fixture.FlowBuilder.flow;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -15,6 +16,7 @@ import io.github.prottayray.guardian.core.internal.expression.HandledRequests;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
 import io.github.prottayray.guardian.core.internal.json.JsonReader;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
+import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -74,6 +76,8 @@ class InstanceReporterTest {
                     .map(version -> new InstanceState.Version(
                             UUID.fromString((String) version.get("flowVersionId")),
                             (String) version.get("problem"),
+                            (Boolean) version.get("usesOlderVersion"),
+                            Boolean.TRUE.equals(version.get("monitoredByService")),
                             texts(version.get("unhandledStageKeys")),
                             texts(version.get("matchedStageKeys"))))
                     .toList();
@@ -343,7 +347,12 @@ class InstanceReporterTest {
         List<String> keys = Collections.nCopies(20, new UUID(-1, -1).toString());
         List<InstanceState.Version> versions = IntStream.range(0, 300)
                 .mapToObj(number -> new InstanceState.Version(
-                        new UUID(-1, number), number < 250 ? null : "EXPRESSION_INVALID", keys, keys))
+                        new UUID(-1, number),
+                        number < 250 ? null : "EXPRESSION_INVALID",
+                        number < 250 ? null : false,
+                        true,
+                        keys,
+                        keys))
                 .toList();
 
         InstanceState state = InstanceState.of("REDIS", versions);
@@ -351,6 +360,54 @@ class InstanceReporterTest {
         assertThat(state.versions()).hasSize(200);
         assertThat(state.versions().subList(0, 50)).allMatch(version -> version.problem() != null);
         assertThat(state.toJson().getBytes(StandardCharsets.UTF_8)).hasSizeLessThan(LARGEST_BODY);
+    }
+
+    @Test
+    void whenVersionCannotBeUsed_thenReportSaysWhetherAnOlderOneGoesOn() {
+        configuration.publishWithProblems(
+                flow(1).version(12, 12).stage("book").build().with("requires", "[\"NEW\"]"),
+                flow(1).version(11, 12).stage("book").build(),
+                flow(2).version(20, 20).stage("pay").build().with("requires", "[\"NEW\"]"));
+
+        report();
+
+        assertThat(versions(received.get(0)))
+                .extracting(version -> version.get("problem"), version -> version.get("usesOlderVersion"))
+                .containsExactlyInAnyOrder(tuple("RULE_UNKNOWN", true), tuple("RULE_UNKNOWN", false));
+    }
+
+    @Test
+    void whenSettingCannotBeRead_thenReportNamesItsVersion() {
+        configuration.publish(flow(1).version(10, 10).stage("book").build());
+        configuration.publishWithProblems(
+                flow(1).version(11, 11).mode("STRICT").stage("book").build(),
+                flow(2).version(20, 20).mode("STRICT").stage("pay").build());
+
+        report();
+
+        assertThat(versions(received.get(0)))
+                .extracting(
+                        version -> version.get("flowVersionId"),
+                        version -> version.get("problem"),
+                        version -> version.get("usesOlderVersion"))
+                .containsExactlyInAnyOrder(
+                        tuple(SampleFlow.id(10).toString(), null, null),
+                        tuple(SampleFlow.id(11).toString(), "SETTING_UNREADABLE", true),
+                        tuple(SampleFlow.id(20).toString(), "SETTING_UNREADABLE", null));
+    }
+
+    @Test
+    void whenServiceMonitorsFlow_thenEachOfItsVersionsSaysSo() {
+        configuration = new TestConfiguration(Set.of(1L));
+        configuration.publish(
+                flow(1).mode("DISABLED").stage("book").build(),
+                flow(2).stage("pay").build());
+
+        report();
+
+        assertThat(versions(received.get(0)))
+                .extracting(version -> Boolean.TRUE.equals(version.get("monitoredByService")))
+                .containsExactlyInAnyOrder(true, false);
     }
 
     private void request(String stage) {

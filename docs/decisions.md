@@ -50,7 +50,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [36](#36-publication) | How does a version get to Maven Central? | Somebody starts it by hand and publishes it by hand | Agreed |
 | [37](#37-what-stays-the-same-in-1x) | What can an application rely on? | Public classes, properties, codes, metrics and the flow file stay the same in 1.x | Agreed |
 | [38](#38-other-stores) | Can runs be somewhere else than in Redis? | Not yet. The rules do not know Redis, so another store needs no change to them | Agreed |
-| [39](#39-what-an-instance-reports) | How do people notice that a flow cannot work in an application? | Every instance reports versions that it cannot use, stages without a handler, and stages with requests | Agreed |
+| [39](#39-what-an-instance-reports) | How do people notice that a flow cannot work in an application? | Every instance reports versions that it cannot use, stages without a handler, and stages with requests | Changed |
 | [40](#40-flows-that-an-application-only-monitors) | A flow of another team blocks a service at night. What can its owner do? | Set `guardian.monitored-flows` to the ID of the flow. This application then only monitors it | Agreed |
 
 ## Configuration
@@ -1108,7 +1108,9 @@ A matcher with a wrong path never fails. The flow only never starts, or stops be
 | Part | Meaning |
 |---|---|
 | The server-side storage | Its type, when it is configured, also while it is down. The server knows which stages need one |
-| Each version that new runs use, now or soon | Whether this instance can use it, and why not. |
+| Each version that new runs use, now or soon | Whether this instance can use it, and why not. Then also whether an older version goes on, so that the console can tell "still protected" from "answers 503" |
+| `monitoredByService` for these versions | Whether this application only monitors the flow ([decision 40](#40-flows-that-an-application-only-monitors)), whatever its mode is |
+| A published version whose setting cannot be read | The problem `SETTING_UNREADABLE` ([decision 4](#a-setting-that-cannot-be-read)). Without a last setting, `usesOlderVersion` is left out, because the requests pass and are not refused |
 | Stages without a handler | Stages of this service that certainly fit no handler. The log has a warning too |
 | Stages with requests | Those whose matcher was true since the last report, also for blocked requests and in every mode |
 
@@ -1146,7 +1148,7 @@ A flow can have stages in services of several teams, and only the managers of it
 - **It is the real `MONITOR`** ([decision 8](#8-monitor-and-context-only-modes)). Problems are reported as `would_block`, runs move on, and one that breaks a rule gets the mark. When the property is removed, `ENFORCE` blocks these runs with `before_enforce`.
 - **Only this application changes.** Other services of the flow go on enforcing it. They also block runs that broke a rule here, because they see the mark. When a whole flow has to stop blocking, set the property in all of its services, or change the mode in the console.
 - **The ID and not the name,** because a name can change, and two flows can have the same one. Every message about a refused request has it after the name of the flow.
-- **Nobody should forget it.** There is a warning at every start with the names of the flows, `monitoredFlows` in the health, The health stays `UP`, because somebody wants it like this.
+- **Nobody should forget it.** There is a warning at every start with the names of the flows, `monitoredFlows` in the health, and every instance tells guardian-server, so that the console can warn the owners of the flow. The health stays `UP`, because somebody wants it like this.
 - **An ID that does not exist is a warning,** not an error, because a typing mistake at night must not keep the application down. The warning says which flows there are.
 
 `guardian-spring-boot-test` ignores the property. Its flows come from files with IDs of their own, and a test checks what a flow says, also while an application only monitors it.

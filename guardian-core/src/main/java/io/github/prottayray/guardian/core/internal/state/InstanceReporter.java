@@ -6,16 +6,12 @@ import io.github.prottayray.guardian.core.internal.client.StateReceiver;
 import io.github.prottayray.guardian.core.internal.configuration.Configuration;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
-import io.github.prottayray.guardian.core.internal.configuration.UnusableVersion;
-import io.github.prottayray.guardian.core.internal.configuration.VersionProblem.Kind;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -147,17 +143,21 @@ public final class InstanceReporter {
     }
 
     private List<InstanceState.Version> versionsOf(Configuration configuration, Instant now) {
-        Map<UUID, Kind> problems = configuration.unusableVersions().stream()
-                .collect(Collectors.toMap(
-                        UnusableVersion::versionId, version -> version.problem().kind(), (one, same) -> one));
+        VersionProblems problems = VersionProblems.of(configuration);
         List<InstanceState.Version> versions = new ArrayList<>();
         for (Flow flow : configuration.flows()) {
             for (UUID id : flow.versionIdsForNewRuns(now)) {
-                Kind problem = flow.version(id).isPresent() ? null : problems.getOrDefault(id, Kind.NOT_LOADED);
+                String problem = problems.of(flow, id);
                 versions.add(new InstanceState.Version(
-                        id, problem == null ? null : problem.name(), unhandledStages.of(id), matches.of(id)));
+                        id,
+                        problem,
+                        problem == null ? null : flow.hasOlderVersionFor(id),
+                        flow.monitoredByService(),
+                        unhandledStages.of(id),
+                        matches.of(id)));
             }
         }
+        versions.addAll(problems.withoutFlow(configuration, versions));
         return versions;
     }
 }

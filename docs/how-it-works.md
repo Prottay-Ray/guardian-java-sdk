@@ -145,6 +145,9 @@ serverSideStorage      REDIS | null, as it is configured
 versions[]             at most 200, for new runs now or soon
   flowVersionId
   problem              null | NOT_LOADED | RULE_UNKNOWN | EXPRESSION_INVALID | VERSION_INVALID
+                       | SETTING_UNREADABLE
+  usesOlderVersion     only with a problem. true: an older version goes on, false: there is none
+  monitoredByService   only when it is true: this application never enforces the flow
   unhandledStageKeys   own stages that certainly fit no handler
   matchedStageKeys     own stages with requests since the last report
 ```
