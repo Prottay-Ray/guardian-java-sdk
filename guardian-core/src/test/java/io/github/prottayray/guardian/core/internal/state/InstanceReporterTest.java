@@ -47,7 +47,7 @@ class InstanceReporterTest {
     private final MovingClock clock = new MovingClock();
     private Optional<List<HandledRequests>> handlers = Optional.empty();
     private boolean isUnderstood = true;
-    private boolean isDown;
+    private Optional<Reason> failure = Optional.empty();
     private InstanceReporter reporter = newReporter("REDIS");
     private TestConfiguration configuration =
             new TestConfiguration(flow(1).stage("book").stage("pay").build());
@@ -132,16 +132,39 @@ class InstanceReporterTest {
     @Test
     void whenReportDoesNotArrive_thenItIsSentAgainWithAllStagesAndLoggedOnce() {
         stage("book").requestMatcher().matchMemory().remember();
-        isDown = true;
+        failure = Optional.of(Reason.UNREACHABLE);
         report();
         stage("pay").requestMatcher().matchMemory().remember();
         report();
-        isDown = false;
+        failure = Optional.empty();
 
         report();
 
         assertThat(versions(received.get(0)).get(0).get("matchedStageKeys")).isEqualTo(List.of("1", "2"));
         assertThat(messages()).singleElement().asString().contains("Flows work as before");
+    }
+
+    @Test
+    void whenServerIsOnlyTooBusyForTheFirstReport_thenItIsSentAgainAndNothingIsLogged() {
+        failure = Optional.of(Reason.UNAVAILABLE);
+        report();
+        failure = Optional.empty();
+
+        report();
+
+        assertThat(received).hasSize(1);
+        assertThat(messages()).isEmpty();
+    }
+
+    @Test
+    void whenServerStaysTooBusyForReports_thenItIsLoggedOnce() {
+        failure = Optional.of(Reason.UNAVAILABLE);
+
+        report();
+        report();
+        report();
+
+        assertThat(messages()).singleElement().asString().contains("did not get the state");
     }
 
     @Test
@@ -268,8 +291,8 @@ class InstanceReporterTest {
     }
 
     private boolean receive(String json) throws ConfigurationLoadException {
-        if (isDown) {
-            throw new ConfigurationLoadException(Reason.UNREACHABLE, "Nobody is there");
+        if (failure.isPresent()) {
+            throw new ConfigurationLoadException(failure.get(), "Nobody is there");
         }
         received.add(json);
         return isUnderstood;

@@ -135,6 +135,8 @@ Without a configuration the SDK does not know which requests are protected.
 - With saved flows, a start has only 10 seconds. Longer pauses mean fewer attempts, so more instances would start with old flows.
 - A proxy can send any value, also one that is longer than the start may take.
 
+**The log stays calm while the start can still succeed.** Each attempt that fails is an `INFO` with the reason and the pause. Only the end of a start that got no flows is an error or a warning. The first refresh and the first report about the instance follow within seconds, when guardian-server can still be busy. When it answers one of them with 429 or 5xx, a warning only comes if the next one fails too.
+
 **Where it is saved:**
 
 | Configured | Saved in |
@@ -1075,7 +1077,7 @@ A matcher with a wrong path never fails. The flow only never starts, or stops be
 
 **When:** after a refresh that changed something of the first three, and otherwise every 5 minutes. Stages with requests alone are no reason for a report.
 
-**Nothing waits for it.** The thread that refreshes the flows sends it after the refresh, so a slow answer can at most delay the next refresh by `guardian.configuration.request-timeout`. A request only leaves a mark on the matcher. When a report does not arrive, the stages with requests stay for the next one, and the log says so once. A report that the server does not understand is not sent again. It contains IDs only, and nothing of a request or a user.
+**Nothing waits for it.** The thread that refreshes the flows sends it after the refresh, so a slow answer can at most delay the next refresh by `guardian.configuration.request-timeout`. A request only leaves a mark on the matcher. When a report does not arrive, the stages with requests stay for the next one, and the log says so once, but not when guardian-server was only too busy for the first report ([decision 3](#3-startup-without-a-configuration)). A report that the server does not understand is not sent again. It contains IDs only, and nothing of a request or a user.
 
 **A false alarm is worse than silence.** So a stage only counts as one without a handler when all of this is true:
 

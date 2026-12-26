@@ -17,6 +17,8 @@ final class FailureReport {
     private Optional<Reason> reported = Optional.empty();
     // Empty when the current configuration came from guardian-server.
     private Optional<UsedBackup> usedBackup = Optional.empty();
+    // The first refresh comes seconds after the start, when many instances can still keep guardian-server busy.
+    private boolean isFirstRefresh;
 
     FailureReport(Duration interval) {
         this.interval = interval;
@@ -29,6 +31,7 @@ final class FailureReport {
     void startSucceeded() {
         usedBackup = Optional.empty();
         reported = Optional.empty();
+        isFirstRefresh = true;
     }
 
     void startFailed(ConfigurationLoadException exception, boolean hasConfiguration, Instant now) {
@@ -51,6 +54,7 @@ final class FailureReport {
     }
 
     void refreshSucceeded() {
+        isFirstRefresh = false;
         usedBackup = Optional.empty();
         if (reported.isPresent()) {
             LOG.info("The Guardian configuration can be loaded again");
@@ -59,6 +63,16 @@ final class FailureReport {
     }
 
     void refreshFailed(ConfigurationLoadException exception, boolean hasConfiguration) {
+        boolean canPass = isFirstRefresh && exception.getReason() == Reason.UNAVAILABLE;
+        isFirstRefresh = false;
+        if (canPass) {
+            LOG.info(
+                    "guardian-server did not answer the first refresh after the start. The flows of the start stay in"
+                            + " use, and Guardian asks again in {} seconds at most. {}",
+                    interval.toSeconds(),
+                    exception.getMessage());
+            return;
+        }
         if (!reported.equals(Optional.of(exception.getReason()))) {
             reported = Optional.of(exception.getReason());
             LOG.warn(

@@ -1,6 +1,7 @@
 package io.github.prottayray.guardian.core.internal.state;
 
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException;
+import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
 import io.github.prottayray.guardian.core.internal.client.StateReceiver;
 import io.github.prottayray.guardian.core.internal.configuration.Configuration;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
@@ -41,6 +42,7 @@ public final class InstanceReporter {
     private @Nullable InstanceState lastState;
     private Instant lastSent = Instant.EPOCH;
     private String refused = "";
+    private boolean isFirstAttempt = true;
     private boolean hasFailed;
 
     /**
@@ -75,14 +77,8 @@ public final class InstanceReporter {
                 send(state, now);
             }
         } catch (ConfigurationLoadException exception) {
-            // The matches stay for the next report. When the application stops, nobody has to know.
-            if (!hasFailed && !Thread.currentThread().isInterrupted()) {
-                LOG.warn(
-                        "guardian-server did not get the state of this instance, so the console cannot show it. Flows"
-                                + " work as before. {}",
-                        exception.getMessage());
-            }
-            hasFailed = true;
+            // The matches stay for the next report.
+            failed(exception);
         } catch (RuntimeException exception) {
             if (!hasFailed) {
                 LOG.error("Reporting the state of this instance failed unexpectedly. Flows work as before", exception);
@@ -91,12 +87,29 @@ public final class InstanceReporter {
         }
     }
 
+    private void failed(ConfigurationLoadException exception) {
+        // When many instances start together, guardian-server can be too busy for the first report. The next refresh
+        // sends it again.
+        boolean canPass = isFirstAttempt && exception.getReason() == Reason.UNAVAILABLE;
+        isFirstAttempt = false;
+        // When the application stops, nobody has to know.
+        if (canPass || hasFailed || Thread.currentThread().isInterrupted()) {
+            return;
+        }
+        hasFailed = true;
+        LOG.warn(
+                "guardian-server did not get the state of this instance, so the console cannot show it. Flows work as"
+                        + " before. {}",
+                exception.getMessage());
+    }
+
     private void send(InstanceState state, Instant now) throws ConfigurationLoadException {
         String json = state.toJson();
         if (json.equals(refused)) {
             return;
         }
         boolean isAccepted = receiver.receive(json);
+        isFirstAttempt = false;
         // Also when it was refused, because the matches could be the reason.
         matches.sent(state);
         boolean isNew = refused.isEmpty();

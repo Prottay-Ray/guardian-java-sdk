@@ -49,6 +49,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 
 class ConfigurationRefresherTest {
@@ -122,13 +123,20 @@ class ConfigurationRefresherTest {
         assertThat(isEnabled()).isTrue();
     }
 
-    @Test
-    void whenServerStartsLate_thenFirstLoadIsTriedAgain() throws ConfigurationLoadException {
-        server.answerNext(503, "text/plain", "");
+    @ParameterizedTest
+    @ValueSource(ints = {429, 503})
+    void whenServerIsBusyAtStartup_thenFirstLoadIsTriedAgainWithoutWarning(int status)
+            throws ConfigurationLoadException {
+        server.answerNext(status, "application/problem+json", "{\"code\": \"SERVER_BUSY\"}");
 
         start(Duration.ofSeconds(5), true);
 
         assertThat(refresher.current()).isPresent();
+        assertThat(messages(Level.INFO))
+                .anySatisfy(message -> assertThat(message)
+                        .contains("asks again in", "answered with status " + status + " SERVER_BUSY"));
+        assertThat(messages(Level.WARN)).isEmpty();
+        assertThat(messages(Level.ERROR)).isEmpty();
     }
 
     @Test
