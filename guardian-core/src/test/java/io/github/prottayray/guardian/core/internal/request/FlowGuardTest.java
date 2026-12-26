@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.github.prottayray.guardian.core.internal.configuration.TestConfiguration;
 import io.github.prottayray.guardian.core.internal.cookie.CookieChange;
 import io.github.prottayray.guardian.core.internal.cookie.CookieSettings;
@@ -29,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.LoggerFactory;
 
 class FlowGuardTest {
 
@@ -266,6 +270,32 @@ class FlowGuardTest {
 
         assertThat(send("pay").blockedWith()).contains(Verdict.UNAVAILABLE);
         assertThat(configuration.askedForRefresh).hasValue(1);
+    }
+
+    /** The same request would ask again and again, because the version is there and cannot be used. */
+    @Test
+    void whenVersionOfTheRunCannotBeUsed_thenLogNamesItAndGuardianDoesNotAskForChanges() {
+        use(flow(1).version(10, 10).stage("book").stage("pay"));
+        send("book");
+        succeed();
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        Logger logger = (Logger) LoggerFactory.getLogger(DecisionLog.class);
+        logger.addAppender(logs);
+
+        configuration = new TestConfiguration();
+        configuration.publishWithProblems(
+                flow(1).version(11, 11).stage("book").stage("pay").build(),
+                flow(1).version(10, 11).stage("book").stage("pay").build().with("requires", "[\"NEW\"]"));
+
+        assertThat(send("pay").blockedWith()).contains(Verdict.UNAVAILABLE);
+        logger.detachAppender(logs);
+        assertThat(configuration.askedForRefresh).hasValue(0);
+        assertThat(logs.list)
+                .singleElement()
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .asString()
+                .contains("one of its stages of version 10: this application cannot use the version of its run");
     }
 
     /** After somebody restored an older database of guardian-server, no refresh brings the version back. */

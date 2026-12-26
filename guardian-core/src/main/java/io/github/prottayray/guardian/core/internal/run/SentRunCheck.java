@@ -42,9 +42,13 @@ record SentRunCheck(
             // For example after somebody restored an older database of guardian-server.
             return runCheck.newRuns().startOr(flow, new Problem(Rule.RUN, name + "does not exist here"));
         }
+        Long unusable = flow.unusableVersions().get(reference.flowVersionId());
         return runCheck.newRuns()
                 .start(flow)
-                .or(() -> Optional.of(FlowResult.unavailable(flow, name + "is not loaded or cannot be used")));
+                .or(() -> Optional.of(
+                        unusable == null
+                                ? FlowResult.unavailable(flow, name + "is not loaded yet")
+                                : FlowResult.unusable(flow, unusable)));
     }
 
     private Optional<FlowResult> checkCandidates(
@@ -66,7 +70,9 @@ record SentRunCheck(
                     ? runCheck.newRuns().unfitRun(flow, otherVersion(version))
                     : Optional.of(locks.lock(result.get()));
         } catch (RunLockException exception) {
-            return runCheck.newRuns().insteadOf(flow, exception, candidates.get(0));
+            return runCheck.newRuns()
+                    .insteadOf(flow, exception, candidates.get(0))
+                    .map(result -> result.ofVersion(version.number()));
         }
     }
 

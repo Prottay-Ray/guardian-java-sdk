@@ -116,6 +116,12 @@ When `refreshFailed` is there, the last flows stay in use, and changes in the co
 
 The log has every reason for which requests are refused. When there are many, it has the first 5 of each kind in a minute, and then their number. The same holds for warnings and errors that requests cause, so nobody can fill your disk with requests.
 
+```text
+Flow "Pay for a booking" (12) blocked a request for stage "Pay" of version 7: it cannot follow stage "Book"
+```
+
+**The version is the one of the run,** which can be older than the published one: a run keeps the version that it started with. So look at this version in the console when you want to know which rule was meant. There is no version when the request has no run.
+
 When a request check fails, the log names the part that failed. The parts are what `&&` joins:
 
 ```text

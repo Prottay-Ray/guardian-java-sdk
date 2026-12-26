@@ -16,6 +16,7 @@ import java.util.UUID;
  * @param monitoredByService whether the properties of this application say that it never enforces the flow
  * @param deliveredVersionIds every version that a run can have, whether this instance can use it or not
  * @param versions all versions that can be used, by their ID
+ * @param unusableVersions the numbers of the versions that this instance has but cannot use, by their ID
  * @param matchers the request matchers of this service in all delivered versions, each of them once
  */
 public record Flow(
@@ -27,6 +28,7 @@ public record Flow(
         boolean monitoredByService,
         Set<UUID> deliveredVersionIds,
         Map<UUID, FlowVersion> versions,
+        Map<UUID, Long> unusableVersions,
         VersionsForNewRuns versionsForNewRuns,
         List<Expression> matchers) {
 

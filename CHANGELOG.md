@@ -37,6 +37,7 @@ The first release will be 1.0.0.
 
 ### Changed
 
+- The log line of a refused request names the version of its run, such as `for stage "Pay" of version 7`. When this application cannot use that version, the line says so with its number
 - **With a file and a Redis, the last flows are saved in both,** and the newest copy counts. So an application with an empty disk also starts while guardian-server is down. The copy in Redis is found after the credential was replaced too. The log names the environment of the saved flows, and flows of several environments are never mixed up. The user of Guardian in Redis needs the new right `+hgetall`
 - A flow whose setting cannot be read, for example because it has a new mode, no longer keeps all flows from getting their changes. It goes on with its last setting, and `guardian_unreadable_settings` shows it
 - **An enforced flow whose versions cannot be used answers 503.** Before, all of its requests passed unchecked. An older version that can be used goes on first, also after a restart. `guardian_unusable_versions` has the new labels `mode` and `effect`, which say what happens to requests

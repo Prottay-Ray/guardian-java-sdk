@@ -23,12 +23,14 @@ public final class DecisionLog implements DecisionListener {
     @Override
     public void refused(FlowResult result) {
         String request = describe(result);
+        Long version = result.versionNumber();
         Problem problem = result.problem();
         log.write(
                 LOG,
                 Level.INFO,
                 request + ": " + kindOf(problem),
-                request + ": " + (problem == null ? "" : problem.text()));
+                request + (version == null ? "" : " of version " + version) + ": "
+                        + (problem == null ? "" : problem.text()));
     }
 
     // Names and IDs only, because the path and all values can be private.

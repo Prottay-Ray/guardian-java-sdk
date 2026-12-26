@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -51,6 +52,9 @@ final class DeliveredFlow {
                 isMonitoredHere,
                 Set.copyOf(setting.versionIds()),
                 Map.copyOf(usable),
+                versions.values().stream()
+                        .filter(version -> version.version() == null)
+                        .collect(Collectors.toUnmodifiableMap(CompiledVersion::id, CompiledVersion::number)),
                 forNewRuns,
                 matchers());
     }

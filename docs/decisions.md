@@ -1030,6 +1030,7 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 **Changed:** the same limit holds for every other warning and error that a request can cause, such as a response check that fails, a value that does not fit, a run that cannot be saved, or a defect in Guardian.
 
 - What counts as the same problem never contains anything that a client can choose, or a number that is different every time. Otherwise every request would be a new problem.
+- The line names the version of the run, because its rules decided and not those of the published version. The version does not count for the limit, so many old runs with the same problem are still one problem.
 - After 1,000 different problems in a minute, all others count as one. No application has so many, so this only limits the harm of a mistake in the rule above.
 - Only the first line of a defect has the stack trace. The others name the exception and the line where it happened.
 
