@@ -12,6 +12,8 @@ import java.util.UUID;
  * A flow with its current setting and every version that a run can have.
  *
  * @param projectId changes when somebody moves the flow to another project
+ * @param enforcementMode what counts here, also when only this application monitors the flow
+ * @param monitoredByService whether the properties of this application say that it never enforces the flow
  * @param deliveredVersionIds every version that a run can have, whether this instance can use it or not
  * @param versions all versions that can be used, by their ID
  * @param matchers the request matchers of this service in all delivered versions, each of them once
@@ -22,6 +24,7 @@ public record Flow(
         String name,
         boolean enabled,
         EnforcementMode enforcementMode,
+        boolean monitoredByService,
         Set<UUID> deliveredVersionIds,
         Map<UUID, FlowVersion> versions,
         VersionsForNewRuns versionsForNewRuns,
@@ -61,6 +64,13 @@ public record Flow(
      */
     public List<UncheckableStage> uncheckableStages(Instant now) {
         return versionsForNewRuns.at(now).uncheckable();
+    }
+
+    /** Whether new runs can start although this instance cannot use the version that they should have. */
+    public boolean hasOlderVersionFor(UUID versionId) {
+        VersionForNewRuns after = versionsForNewRuns.after();
+        VersionForNewRuns needed = after.ids().contains(versionId) ? after : versionsForNewRuns.before();
+        return needed.version() != null;
     }
 
     /**

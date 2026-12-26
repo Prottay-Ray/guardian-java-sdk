@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * A flow whose setting this SDK cannot read, for example because it has a mode that did not exist yet.
  *
- * @param publishedVersionId null when not even this can be read
+ * @param publishedVersionId null when it cannot be read either, or has no stage in this service
  * @param problem for the log
  * @param usesLastSetting whether the flow goes on with the last setting that could be read. Otherwise it checks nothing
  */

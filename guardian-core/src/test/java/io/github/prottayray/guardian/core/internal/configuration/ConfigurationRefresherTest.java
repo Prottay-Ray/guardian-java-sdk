@@ -312,7 +312,7 @@ class ConfigurationRefresherTest {
         refresher = new ConfigurationRefresher(
                 new BrokenDelivery(),
                 store,
-                new RefreshSettings(INTERVAL, Duration.ZERO, true, false),
+                new RefreshSettings(INTERVAL, Duration.ZERO, true, false, Set.of()),
                 Clock.systemUTC());
         refresher.start();
 
@@ -356,7 +356,7 @@ class ConfigurationRefresherTest {
         refresher = new ConfigurationRefresher(
                 Connections.clientOf(server),
                 store,
-                new RefreshSettings(INTERVAL, Duration.ofMinutes(5), true, false),
+                new RefreshSettings(INTERVAL, Duration.ofMinutes(5), true, false, Set.of()),
                 clock);
         refresher.start();
 
@@ -710,7 +710,7 @@ class ConfigurationRefresherTest {
         refresher = new ConfigurationRefresher(
                 Connections.clientOf(server),
                 store,
-                new RefreshSettings(interval, startupTimeout, required, false),
+                new RefreshSettings(interval, startupTimeout, required, false, Set.of()),
                 Clock.systemUTC());
         refresher.start();
     }

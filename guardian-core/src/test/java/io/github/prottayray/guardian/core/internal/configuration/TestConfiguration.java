@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** A configuration in memory, as other packages use it in their tests. */
@@ -22,14 +23,20 @@ public final class TestConfiguration implements ConfigurationSource {
     private final ConfigurationCompiler compiler;
     private final LoadedVersions versions = new LoadedVersions(FakeGuardianServer.SERVICE_NAME);
     private Configuration current;
+    private FlowSettings last;
 
     public TestConfiguration(SampleFlow... flows) {
         this(Clock.systemUTC());
         publish(flows);
     }
 
+    /** The application has these IDs in {@code guardian.monitored-flows}. */
+    public TestConfiguration(Set<Long> monitoredFlows) {
+        compiler = new ConfigurationCompiler(Clock.systemUTC(), monitoredFlows);
+    }
+
     TestConfiguration(Clock clock) {
-        compiler = new ConfigurationCompiler(clock);
+        compiler = new ConfigurationCompiler(clock, Set.of());
     }
 
     public void publish(SampleFlow... flows) {
@@ -60,7 +67,8 @@ public final class TestConfiguration implements ConfigurationSource {
         for (SampleFlow flow : flows) {
             versions.add(json(flow.version()));
         }
-        current = compiler.compile(new SettingsReader(null, versions::has).read(settings), versions, current);
+        last = new SettingsReader(last, versions::has).read(settings);
+        current = compiler.compile(last, versions, current);
         return current;
     }
 

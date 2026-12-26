@@ -9,6 +9,7 @@ import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -46,6 +47,8 @@ public final class GuardianHealth {
         details.put("flows", configuration.flows().size());
         putUnlessEmpty(details, "unusableVersions", unusable);
         putUnlessEmpty(details, "unreadableSettings", unreadable);
+        // Somebody wants this, so it is no reason for UNKNOWN.
+        putUnlessEmpty(details, "monitoredFlows", namesOf(configuration, Flow::monitoredByService));
         putUnlessEmpty(details, "flowsWithoutRedis", withoutStorage);
         boolean isRedisFine = redis == RedisState.AVAILABLE || redis == RedisState.NOT_CONFIGURED;
         return new Report(
@@ -70,9 +73,14 @@ public final class GuardianHealth {
     }
 
     private static List<String> flowsWithRedis(Configuration configuration) {
+        return namesOf(
+                configuration,
+                flow -> flow.enabled() && !flow.stagesWithServerSideStorage().isEmpty());
+    }
+
+    private static List<String> namesOf(Configuration configuration, Predicate<Flow> which) {
         return configuration.flows().stream()
-                .filter(Flow::enabled)
-                .filter(flow -> !flow.stagesWithServerSideStorage().isEmpty())
+                .filter(which)
                 .map(flow -> name(flow.name(), flow.id()))
                 .toList();
     }

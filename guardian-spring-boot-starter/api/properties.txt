@@ -16,6 +16,7 @@ guardian.credential-secret : java.lang.String
 guardian.enabled : java.lang.Boolean = true
 guardian.instance-id : java.lang.String
 guardian.keys : java.util.Map<java.lang.String,java.lang.String>
+guardian.monitored-flows : java.util.Set<java.lang.Long>
 guardian.redis.connect-timeout : java.time.Duration = 1s
 guardian.redis.database : java.lang.Integer = 0
 guardian.redis.host : java.lang.String

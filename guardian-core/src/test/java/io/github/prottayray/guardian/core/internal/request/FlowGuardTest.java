@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -233,6 +234,26 @@ class FlowGuardTest {
         configuration.publish("team-a", flow(1).stage("book").stage("pay").build());
 
         assertThat(send("pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+    }
+
+    /** The property goes away with a restart, and the runs of the time before are still in the browsers. */
+    @Test
+    void whenServiceOnlyMonitoredFlow_thenRunThatBrokeRuleIsBlockedAfterwards() {
+        SampleFlow flow = flow(1).stage("book")
+                .stage("pay")
+                .stage("confirm")
+                .stage("rate")
+                .build();
+        configuration = new TestConfiguration(Set.of(1L));
+        configuration.publish(flow);
+        send("book");
+        succeed();
+        send("confirm");
+        succeed();
+
+        configuration = new TestConfiguration(flow);
+
+        assertThat(send("rate").blockedWith()).contains(Verdict.VIOLATION);
     }
 
     @Test

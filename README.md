@@ -288,6 +288,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 | `guardian.audience-id` | none | Separates teams that share an environment. Production ignores it |
 | `guardian.instance-id` | host name and a random suffix | Name of this instance in the logs of guardian-server |
 | `guardian.enabled` | `true` | `false` switches Guardian off. The other properties are then not needed |
+| `guardian.monitored-flows` | none | IDs of flows that this application never enforces, such as `12,15`. [For an emergency](docs/operation.md#a-flow-blocks-requests-that-it-should-not) |
 | `guardian.run.owner` | none | `authenticated-user` lets a run belong to the user of Spring Security, see [users.md](docs/users.md) |
 | `guardian.cookie.domain` | none | Shares the cookies between the hosts of a domain, see [above](#several-services-in-one-flow) |
 | `guardian.cookie.secure` | `true` | `false` allows cookies over plain HTTP. Use it only for development |
@@ -332,6 +333,8 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 | Redis restarts without its data | The users have to start their flows again |
 | A `RunOwnerProvider` throws an exception or returns null | An enforced flow answers 503. All others let the request pass. The log names the provider and the type of the exception, but not its message, because that could contain the user |
 | Guardian itself has a defect | An enforced flow answers 503. All others let the request pass. The log has an error |
+
+**A flow blocks requests that it should not, and nobody can change it in the console?** Set `guardian.monitored-flows` to its ID and restart. [This says how](docs/operation.md#a-flow-blocks-requests-that-it-should-not).
 
 ## Not in version 1
 

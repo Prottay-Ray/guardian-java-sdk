@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.InstantSource;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
@@ -100,7 +101,11 @@ final class GuardianBeans implements BeanFactoryPostProcessor {
 
     private static ConfigurationRefresher refresher(FlowFiles flowFiles) {
         return new ConfigurationRefresher(
-                flowFiles, null, new RefreshSettings(REFRESH_INTERVAL, Duration.ZERO, true, true), Clock.systemUTC());
+                flowFiles,
+                null,
+                // A test checks what the flow says, also when the application only monitors it at the moment.
+                new RefreshSettings(REFRESH_INTERVAL, Duration.ZERO, true, true, Set.of()),
+                Clock.systemUTC());
     }
 
     private static InstantSource time(ConfigurableListableBeanFactory beans) {

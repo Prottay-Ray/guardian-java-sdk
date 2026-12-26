@@ -42,6 +42,22 @@ record FlowSetting(
                 flow.required("versionIds", JsonType.listOf(JsonType.ID)));
     }
 
+    /** The same setting, but this application does not enforce it. Nothing gets stricter: any other mode stays. */
+    FlowSetting monitored() {
+        return enforcementMode == EnforcementMode.ENFORCE
+                ? new FlowSetting(
+                        flowId,
+                        projectId,
+                        flowName,
+                        enabled,
+                        EnforcementMode.MONITOR,
+                        publishedVersionId,
+                        effectiveAt,
+                        previousVersionId,
+                        versionIds)
+                : this;
+    }
+
     /** The previous version, which also goes on when the published one cannot be used. Without one, the published one. */
     Optional<UUID> firstVersionForNewRuns() {
         return versionIds.stream()

@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -23,6 +24,8 @@ import org.springframework.util.unit.DataSize;
  * @param keys Keys that protect the cookies, by their ID. Each one is 32 random bytes in Base64. All services of a flow
  *     need the same keys, and each environment its own. Keep them out of files in version control.
  * @param activeKeyId ID of the key for new cookies. Only needed when there is more than one key.
+ * @param monitoredFlows IDs of flows that this application never enforces, whatever the console says. They are then
+ *     checked and reported as in MONITOR. For an emergency, when a flow blocks requests that it should not.
  */
 @ConfigurationProperties("guardian")
 record GuardianProperties(
@@ -35,6 +38,7 @@ record GuardianProperties(
         @Nullable String instanceId,
         @DefaultValue Map<String, String> keys,
         @Nullable String activeKeyId,
+        @DefaultValue Set<Long> monitoredFlows,
         @DefaultValue Run run,
         @DefaultValue Cookie cookie,
         @DefaultValue Body body,

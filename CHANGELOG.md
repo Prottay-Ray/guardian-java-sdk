@@ -33,6 +33,7 @@ The first release will be 1.0.0.
 - Every instance tells guardian-server which versions it cannot use, which stages had requests, and which stages fit no handler of the application. The console shows it, the first request of a stage within about 30 seconds, and the log has a warning for a stage without a handler
 - `request.segments` has the parts of the path, so that a check can compare the ID in it: `request.segments[1] == string(context.tripId)`
 - Several flows can share a request, such as one payment page for hotels and tours. A version says `sharesRequests`, and then an enforced flow of the same project can allow the request with a run from before
+- `guardian.monitored-flows` lets one application only monitor some flows, for example when a flow of another team blocks it at night. The console shows it
 
 ### Changed
 

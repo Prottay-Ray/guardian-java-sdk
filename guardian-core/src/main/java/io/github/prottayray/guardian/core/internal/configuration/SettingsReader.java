@@ -101,12 +101,11 @@ record SettingsReader(@Nullable FlowSettings last, Predicate<UUID> isLoaded) {
 
     private static UnreadableSetting describe(long id, JsonObject flow, @Nullable JsonObject lastOne, String problem) {
         String lastName = lastOne == null ? "" : readOr(lastOne, "name", JsonType.TEXT, "");
+        UUID published = readOr(flow, "publishedVersionId", JsonType.ID, null);
+        boolean isHere = readOr(flow, VERSION_IDS, JsonType.listOf(JsonType.ID), List.<UUID>of())
+                .contains(published);
         return new UnreadableSetting(
-                id,
-                readOr(flow, "name", JsonType.TEXT, lastName),
-                readOr(flow, "publishedVersionId", JsonType.ID, null),
-                problem,
-                lastOne != null);
+                id, readOr(flow, "name", JsonType.TEXT, lastName), isHere ? published : null, problem, lastOne != null);
     }
 
     private static <T extends @Nullable Object> T readOr(JsonObject flow, String name, JsonType<T> type, T other) {

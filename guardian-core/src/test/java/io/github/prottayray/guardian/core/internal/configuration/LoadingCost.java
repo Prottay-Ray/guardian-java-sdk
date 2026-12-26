@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -96,6 +97,7 @@ public final class LoadingCost {
                     new ConfigurationFile(
                             file, new ConfigurationFormat(TestKeys.ring("k1"), FakeGuardianServer.SERVICE_NAME, null)),
                     false,
+                    Set.of(),
                     Clock.systemUTC());
             print(
                     "the first expression, ms",

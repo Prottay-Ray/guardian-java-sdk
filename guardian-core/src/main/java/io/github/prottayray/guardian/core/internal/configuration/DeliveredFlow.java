@@ -15,16 +15,19 @@ import org.jspecify.annotations.Nullable;
 final class DeliveredFlow {
 
     private final FlowSetting setting;
+    private final boolean isMonitoredHere;
     private final Map<UUID, CompiledVersion> versions = new LinkedHashMap<>();
     private final VersionsForNewRuns forNewRuns;
 
     /**
      * Creates it.
      *
+     * @param isMonitoredHere whether this application never enforces the flow
      * @param lastUsed the version that new runs of this instance used so far, or null
      */
-    DeliveredFlow(FlowSetting setting, LoadedVersions loaded, @Nullable FlowVersion lastUsed) {
-        this.setting = setting;
+    DeliveredFlow(FlowSetting setting, boolean isMonitoredHere, LoadedVersions loaded, @Nullable FlowVersion lastUsed) {
+        this.setting = isMonitoredHere ? setting.monitored() : setting;
+        this.isMonitoredHere = isMonitoredHere;
         for (UUID id : setting.versionIds()) {
             CompiledVersion version = loaded.get(id);
             if (version != null) {
@@ -45,6 +48,7 @@ final class DeliveredFlow {
                 setting.flowName(),
                 setting.enabled(),
                 setting.enforcementMode(),
+                isMonitoredHere,
                 Set.copyOf(setting.versionIds()),
                 Map.copyOf(usable),
                 forNewRuns,

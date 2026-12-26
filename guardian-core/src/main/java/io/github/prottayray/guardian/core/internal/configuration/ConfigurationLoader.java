@@ -9,6 +9,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
@@ -35,13 +36,14 @@ final class ConfigurationLoader {
             ConfigurationDelivery delivery,
             @Nullable ConfigurationStore store,
             boolean hasServerSideStorage,
+            Set<Long> monitoredFlows,
             Clock clock) {
         this.delivery = delivery;
         this.versions = new LoadedVersions(delivery.serviceName());
-        this.compiler = new ConfigurationCompiler(clock);
+        this.compiler = new ConfigurationCompiler(clock, monitoredFlows);
         this.backup = new ConfigurationBackup(store, clock);
         this.saved = new SavedFlows(backup, versions);
-        this.report = new ConfigurationReport(hasServerSideStorage);
+        this.report = new ConfigurationReport(hasServerSideStorage, monitoredFlows);
     }
 
     Optional<Configuration> current() {

@@ -2,6 +2,7 @@ package io.github.prottayray.guardian.core.internal.configuration;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,14 +14,16 @@ final class ConfigurationReport {
     private static final Duration ACCEPTED_CLOCK_DIFFERENCE = Duration.ofSeconds(5);
 
     private final boolean hasServerSideStorage;
+    private final MonitoredFlowsReport monitoredFlows;
     private @Nullable String lastSnapshotId;
     private List<UnusableVersion> unusableVersions = List.of();
     private List<UnreadableSetting> unreadableSettings = List.of();
     private List<String> withoutStorage = List.of();
     private boolean clockDiffers;
 
-    ConfigurationReport(boolean hasServerSideStorage) {
+    ConfigurationReport(boolean hasServerSideStorage, Set<Long> monitoredFlows) {
         this.hasServerSideStorage = hasServerSideStorage;
+        this.monitoredFlows = new MonitoredFlowsReport(monitoredFlows);
     }
 
     void report(Configuration configuration) {
@@ -46,6 +49,7 @@ final class ConfigurationReport {
         }
         unusableVersions = configuration.unusableVersions();
         reportUnreadable(configuration.unreadableSettings());
+        monitoredFlows.report(configuration);
         reportMissingStorage(configuration);
     }
 

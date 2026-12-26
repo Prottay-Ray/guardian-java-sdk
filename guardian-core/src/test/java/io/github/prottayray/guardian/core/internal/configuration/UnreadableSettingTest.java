@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -128,6 +129,7 @@ class UnreadableSettingTest {
                         directory.resolve("guardian.json"),
                         new ConfigurationFormat(KEYS, FakeGuardianServer.SERVICE_NAME, null)),
                 false,
+                Set.of(),
                 Clock.systemUTC());
     }
 

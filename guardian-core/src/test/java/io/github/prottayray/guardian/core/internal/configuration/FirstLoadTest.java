@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
@@ -62,8 +63,8 @@ class FirstLoadTest {
     private static List<Long> attemptsOf(RandomGenerator random, Duration timeout) {
         SleepingClock clock = new SleepingClock();
         List<Long> attempts = new ArrayList<>();
-        ConfigurationLoader loader =
-                new ConfigurationLoader(new BusyServer(() -> attempts.add(clock.millis())), null, false, clock);
+        ConfigurationLoader loader = new ConfigurationLoader(
+                new BusyServer(() -> attempts.add(clock.millis())), null, false, Set.of(), clock);
         FirstLoad firstLoad =
                 new FirstLoad(loader, new RefreshHistory(), new FailureReport(TIMEOUT), clock, random, clock::sleep);
 

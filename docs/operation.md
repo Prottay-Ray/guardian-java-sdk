@@ -67,6 +67,20 @@ The way out is the same for all of them: update the SDK of this application, or 
 
 For percentiles, set `management.metrics.distribution.percentiles-histogram.guardian.overhead=true`.
 
+## A flow blocks requests that it should not
+
+The best way is to change the mode of the flow to `MONITOR` in the console. It applies in all services within 30 seconds. When you cannot do this, for example because the flow belongs to another team that sleeps:
+
+1. **Find the ID of the flow.** It is in the log, after its name: `Flow "Pay for a booking" (12) blocked a request ...`. It is also the label `flow_id` of the metrics.
+2. **Set `guardian.monitored-flows=12`** and restart the application. Several IDs are separated by commas. As an environment variable, it is `GUARDIAN_MONITOREDFLOWS`, without an underscore between the words.
+3. **Look at the log.** A warning names the flows that this application only monitors, and another one the IDs that it does not know.
+
+This application then blocks nothing because of this flow. Everything else goes on: it reports `would_block`, and the values of the flow are there. No other flow changes, and nothing ever gets stricter.
+
+**Other services still enforce the flow.** They also block users whose run broke a rule in this application. To stop this, set the property in all services of the flow.
+
+When the reason is gone, remove the property and restart. Users whose run broke a rule in the meantime have to start the flow again, [as after `MONITOR`](#change-the-mode-of-a-flow). The health shows `monitoredFlows`, and the console shows it too, so nobody forgets it.
+
 ## Change the mode of a flow
 
 The new mode applies with the next refresh, after 30 seconds at most, also to users who are in the middle of the flow.

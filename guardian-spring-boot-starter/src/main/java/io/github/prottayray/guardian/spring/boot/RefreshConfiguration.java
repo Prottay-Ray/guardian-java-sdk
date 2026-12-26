@@ -9,6 +9,7 @@ import io.github.prottayray.guardian.core.internal.state.InstanceReporter;
 import io.github.prottayray.guardian.spring.internal.StageReports;
 import java.time.Clock;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,7 +39,8 @@ class RefreshConfiguration {
                         configuration.refreshInterval(),
                         configuration.startupTimeout(),
                         configuration.required(),
-                        properties.redis().isConfigured()),
+                        properties.redis().isConfigured(),
+                        Set.copyOf(properties.monitoredFlows())),
                 clock);
         InstanceReporter reporter = new InstanceReporter(
                 client,
