@@ -197,7 +197,7 @@ class FlowExamplesTest {
                         .users()
                         .flows()
                         .version(flow)
-                        .stage(run.stageId())
+                        .stage(run.stageKey())
                         .orElseThrow()
                         .name(),
                 "stageCount",

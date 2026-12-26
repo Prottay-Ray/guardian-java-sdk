@@ -94,12 +94,12 @@ An application sets its audience with `guardian.audience-id`. It is optional, an
 
 ```text
 contractVersion   "1"
-snapshotId        also the ETag
+snapshotId        also in the ETag, W/"<snapshotId>"
 deliveredAt       time of the server. Not part of the snapshotId
 environment       id, name, type DEVELOPMENT | STAGING | PRODUCTION
 audienceId        null when the request had none
 flows[]
-  id, name, enabled
+  id, projectId, name, enabled   a flow can move to another project
   enforcementMode     DISABLED | MONITOR | ENFORCE
   publishedVersionId  for new runs from effectiveAt on
   effectiveAt
@@ -112,24 +112,30 @@ flows[]
 - A new mode applies at once, also to runs in progress.
 - A flow that is switched off is still delivered, with `enabled` set to `false`. A flow without a setting for the caller is not delivered.
 
-**`GET /sdk/v1/flow-versions?ids=42,41`** returns up to 100 versions, in any order. It leaves out a version that is not in the settings any more. Load the settings again when this happens.
+**`GET /sdk/v1/flow-versions?ids=<id>,<id>`** returns up to 100 versions, in any order. It leaves out a version that is not in the settings any more. Load the settings again when this happens.
 
 ```text
 items[]
-  flowVersionId, flowId, version
+  flowVersionId, version         the ID is a UUID, the number is for people
+  requires[]                     rules that an SDK has to know. Empty in 1.0
   contextPropagationEnabled
+  sharesRequests
   stages[]        all stages, also those of other services
-    id, stageKey, serviceId, serviceName, name, type
-    storagePolicy        CLIENT | SERVER, for the whole run. Null on the last stages
+    stageKey, serviceName, name  the key is the same in every version of the flow
+    storagePolicy        CLIENT | SERVER, for the whole run. SERVER or null on the last stages
     ttlMs                null on the last stages
     contextWhitelist     null keeps everything, [] keeps nothing
     identifier    requestMatcher, resolutionPolicy, lookupParams, indexParams
     validator     delayMinMs, delayMaxMs, repeatMin, repeatMax,
                   requestValidator, responseValidator
-  connectors[]    fromStageId, toStageId
+  connectors[]    fromStageKey, toStageKey
 ```
 
 - `delayMaxMs` and `repeatMax` are null when there is no maximum.
+- A stage of another service has null as `requestMatcher`, `lookupParams`, `requestValidator` and `responseValidator`. Only its own service evaluates them.
+- A name in `requires` that the SDK does not know makes the version unusable, whatever else it contains.
+
+Answers are packed with gzip when the request has `Accept-Encoding: gzip`. `delivery-examples.json` has every answer with all of its fields. It belongs to guardian-server, and the tests here read a copy.
 
 Rejected requests are answered with `application/problem+json` and a stable `code`.
 

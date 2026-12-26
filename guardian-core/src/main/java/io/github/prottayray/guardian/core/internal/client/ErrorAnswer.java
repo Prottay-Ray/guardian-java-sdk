@@ -5,7 +5,6 @@ import io.github.prottayray.guardian.core.internal.json.JsonException;
 import io.github.prottayray.guardian.core.internal.json.JsonObject;
 import io.github.prottayray.guardian.core.internal.json.JsonType;
 import java.net.HttpURLConnection;
-import java.net.http.HttpResponse;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
@@ -28,8 +27,8 @@ final class ErrorAnswer {
 
     private ErrorAnswer() {}
 
-    static ConfigurationLoadException toException(HttpResponse<byte[]> response, Instant receivedAt) {
-        int status = response.statusCode();
+    static ConfigurationLoadException toException(ServerAnswer response, Instant receivedAt) {
+        int status = response.status();
         String answer = response.uri().getAuthority() + " answered with status " + status
                 + code(response).map(code -> " " + code).orElse("");
         if (status == HttpURLConnection.HTTP_UNAUTHORIZED) {
@@ -41,7 +40,7 @@ final class ErrorAnswer {
         return new ConfigurationLoadException(Reason.WRONG_ADDRESS, answer);
     }
 
-    static void requireJson(HttpResponse<byte[]> response) throws ConfigurationLoadException {
+    static void requireJson(ServerAnswer response) throws ConfigurationLoadException {
         String contentType = response.headers().firstValue("Content-Type").orElse("no content type");
         if (!contentType.startsWith("application/json")) {
             throw new ConfigurationLoadException(
@@ -50,7 +49,7 @@ final class ErrorAnswer {
         }
     }
 
-    private static Optional<String> code(HttpResponse<byte[]> response) {
+    private static Optional<String> code(ServerAnswer response) {
         try {
             return JsonObject.read(response.body()).optional("code", JsonType.TEXT);
         } catch (JsonException exception) {
@@ -59,7 +58,7 @@ final class ErrorAnswer {
     }
 
     // The server does not say why it rejected a request, but its clock is in every answer.
-    private static String reasonFor(HttpResponse<byte[]> response, Instant receivedAt) {
+    private static String reasonFor(ServerAnswer response, Instant receivedAt) {
         return serverTime(response)
                 .map(serverTime -> Duration.between(serverTime, receivedAt))
                 .filter(difference -> difference.abs().compareTo(ACCEPTED_CLOCK_DIFFERENCE) > 0)
@@ -70,7 +69,7 @@ final class ErrorAnswer {
                 .orElse(POSSIBLE_REASONS);
     }
 
-    private static Optional<Instant> serverTime(HttpResponse<byte[]> response) {
+    private static Optional<Instant> serverTime(ServerAnswer response) {
         try {
             return response.headers()
                     .firstValue("Date")

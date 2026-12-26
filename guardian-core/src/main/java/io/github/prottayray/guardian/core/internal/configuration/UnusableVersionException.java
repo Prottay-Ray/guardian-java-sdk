@@ -5,11 +5,19 @@ final class UnusableVersionException extends Exception {
 
     private static final long serialVersionUID = 1L;
 
-    UnusableVersionException(String message, Throwable cause) {
+    private final VersionProblem.Kind kind;
+
+    UnusableVersionException(VersionProblem.Kind kind, String message, Throwable cause) {
         super(message, cause);
+        this.kind = kind;
     }
 
-    UnusableVersionException(String message) {
+    UnusableVersionException(VersionProblem.Kind kind, String message) {
         super(message);
+        this.kind = kind;
+    }
+
+    VersionProblem problem() {
+        return new VersionProblem(kind, String.valueOf(getMessage()));
     }
 }

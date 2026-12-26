@@ -52,7 +52,7 @@ final class Walk {
                 this::find,
                 RedisStores.none().forScope(new KeyScope(1, null)),
                 new RunOwners(Caller.notAsked(), new LimitedLog()),
-                now);
+                new Moment(now, false));
         List<FlowResult> results = configuration.current().orElseThrow().flows().stream()
                 .flatMap(flow -> check.check(flow).stream())
                 .toList();

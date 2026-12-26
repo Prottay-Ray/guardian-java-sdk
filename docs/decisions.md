@@ -154,6 +154,7 @@ The saved copy is not secret, but nobody may change what is enforced. It has an 
 **Agreed:**
 
 - Ask for changes every 30 seconds, minus a random part of up to a fifth, using `If-None-Match`.
+- The answers are packed with gzip, because expressions and IDs repeat a lot. The unpacked answer may have 64 MB at most, so a wrong or evil answer cannot fill the memory of the application. 100 versions have about 0.3 MB.
 - Load the settings of all flows first, and then only the versions that this instance does not have. A version never changes. See [below](#which-versions-are-loaded-when).
 - When a refresh fails, keep the last valid configuration without a time limit. Report its age in health and metrics.
 - An answer is used as a whole or not at all. An unknown `contractVersion`, a missing field or an unreadable setting rejects all of it, and so does a load that stops before the versions for new runs are there.
@@ -161,7 +162,18 @@ The saved copy is not secret, but nobody may change what is enforced. It has an 
 
 **What new runs of the affected flow use:** the version before it, as delivered by the server ([decision 5](#5-new-versions-across-services)). If that one is broken too, the version that this instance used last. If there is none, no new runs start, and the flow cannot protect its first request. When this instance can use no version at all, not even one of a run in progress, every request of the flow passes, also in `ENFORCE`: nobody knows then which requests are its stages, and blocking all requests of the application would be worse. The README says so, with the metric and the alert. A broken version is reported once, with an error in the log that names the flow, the version, the stage and the problem.
 
-**Every service compiles all expressions of a flow, also those of other services, which it never runs.** So services with the same version of the SDK agree on which versions they can use, and new runs stay on the version before. If each looked only at its own stages, one service would start runs that the next one has to refuse. Leaving the others out saves at most 0.3 s of a start with 200 flows, which is not worth it.
+**Changed: every service compiles only what it needs.** Before, it compiled the expressions of all services, so that services with the same SDK agree on which versions they can use. guardian-server now delivers an expression only to the service that evaluates it, so that a service does not learn how another one checks its requests. The exception is `indexParams`: every service gets those of all stages, because the next stage has to remove the entries of the stage before it.
+
+So one service may be able to use a version that another one cannot. This is rare: guardian-server compiles every expression with the same CEL when somebody finalizes a version. It takes a service with an older SDK, for example when a version needs a rule that this SDK does not know. Then:
+
+- **The service with the first stage decides which version a new run gets.** When it can use the version, runs start on it.
+- **The service that cannot use it answers 503 `FLOW_UNAVAILABLE` to these runs in `ENFORCE`,** and passes them in `MONITOR`. It never guesses, and it never takes the rules of another version.
+- **The console shows it,** because every instance reports which versions it cannot use, and why. The log of the application has the same.
+- **The way out** is to update the SDK of that service. Until then, publish the version before it again. New runs use it at once, because every instance still has it.
+
+**Rejected:** the services agree on a version among themselves, or the server waits until every instance has said that it can use one. Both need an answer from every instance, and an instance that hangs would stop every publication.
+
+**A version can need rules that this SDK does not know.** It names them in `requires`, which is empty in 1.0. A name that the SDK does not know makes the version unusable, whatever else it contains. Without this, an older SDK would ignore a field that it does not know, and enforce something else than the console shows.
 
 A run that already uses the broken version cannot be checked. In `ENFORCE` its requests get 503 `FLOW_UNAVAILABLE`.
 
@@ -207,6 +219,7 @@ A flow can span services. If service A starts a run on version 2 before service 
 - Mode, and on or off, always apply at once.
 - **A request that is a stage in the version for new runs never passes unchecked.** A run of an older version may not know this stage. The request then gets `FLOW_RUN_NOT_FOUND`, and the log says that the run is from an older version. Otherwise somebody could keep a run from before a publication, and use the endpoint that was just protected. So a publication that adds a stage can block users who are in the middle of a flow, when the application already sends them to the new stage.
 - If a run still has an unknown version, answer 503 `FLOW_UNAVAILABLE`, refresh in the background, and let the client retry.
+- **The exception is a version that does not exist any more,** for example after somebody restored an older database of guardian-server. When this instance asked for changes within the last 45 seconds and the flow does not name the version, no retry will help. The run then counts as missing, so the user gets `FLOW_RUN_NOT_FOUND` and starts again. The 45 seconds are shorter than the 60 seconds that a new version waits, so a version that is only new is never taken for one that does not exist. Versions have random IDs for the same reason: a restored database gives the next version an ID that no old cookie has.
 - The clocks of the application servers do not matter. The SDK takes the difference between `effectiveAt` and `deliveredAt`, which both come from the server, and measures it from the moment it received the answer.
 
 **Cost:** publishing a new version takes a minute to have an effect. The server knows the time, so the console can show it.
@@ -1036,7 +1049,7 @@ Three fields in the answer of `GET /sdk/v1/flows`. All times are from the clock 
 |---|---|---|
 | `deliveredAt` | Time | When the server created this answer. **Not part of `snapshotId`**, because it changes with every answer |
 | `flows[].effectiveAt` | Time | From when new runs use `publishedVersionId` |
-| `flows[].previousVersionId` | Number or null | What new runs use until `effectiveAt`, and afterwards if the published version cannot be used. Null when there was none |
+| `flows[].previousVersionId` | ID or null | What new runs use until `effectiveAt`, and afterwards if the published version cannot be used. Null when there was none |
 
 `effectiveAt` and `previousVersionId` belong to the setting of the caller. They are part of `snapshotId`, and they are fixed when the setting changes, so that time passing never changes the ETag.
 

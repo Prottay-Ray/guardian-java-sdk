@@ -5,12 +5,12 @@ import io.github.prottayray.guardian.core.internal.json.JsonException;
 import io.github.prottayray.guardian.core.internal.json.JsonObject;
 import io.github.prottayray.guardian.core.internal.json.JsonType;
 import java.net.HttpURLConnection;
-import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
@@ -42,8 +42,8 @@ public final class ConfigurationClient implements ConfigurationDelivery {
     @Override
     public Optional<DeliveredSettings> loadSettings(@Nullable String completeSnapshotId)
             throws ConfigurationLoadException {
-        HttpResponse<byte[]> response = httpClient.get(SETTINGS_PATH, completeSnapshotId);
-        if (response.statusCode() == HttpURLConnection.HTTP_NOT_MODIFIED) {
+        ServerAnswer response = httpClient.get(SETTINGS_PATH, completeSnapshotId);
+        if (response.status() == HttpURLConnection.HTTP_NOT_MODIFIED) {
             return Optional.empty();
         }
         Instant receivedAt = clock.instant();
@@ -51,7 +51,7 @@ public final class ConfigurationClient implements ConfigurationDelivery {
     }
 
     @Override
-    public List<JsonObject> loadVersions(List<Long> ids) throws ConfigurationLoadException {
+    public List<JsonObject> loadVersions(List<UUID> ids) throws ConfigurationLoadException {
         String list = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
         return read(
                 httpClient.get(VERSIONS_PATH + list, null),
@@ -75,9 +75,9 @@ public final class ConfigurationClient implements ConfigurationDelivery {
                 Duration.between(answer.required("deliveredAt", JsonType.TIME), receivedAt));
     }
 
-    private static <T> T read(HttpResponse<byte[]> response, Instant receivedAt, AnswerReader<T> reader)
+    private static <T> T read(ServerAnswer response, Instant receivedAt, AnswerReader<T> reader)
             throws ConfigurationLoadException {
-        if (response.statusCode() != HttpURLConnection.HTTP_OK) {
+        if (response.status() != HttpURLConnection.HTTP_OK) {
             throw ErrorAnswer.toException(response, receivedAt);
         }
         ErrorAnswer.requireJson(response);

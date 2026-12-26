@@ -22,7 +22,7 @@ record StageCandidates(
 
     /** The stages that can follow now, and then the others. A first stage starts a new run when it cannot follow. */
     List<StageExecution> inOrder(List<Stage> stages) {
-        Set<Stage> following = version.stage(run.stageId())
+        Set<Stage> following = version.stage(run.stageKey())
                 .map(version::successors)
                 .map(Set::copyOf)
                 .orElse(Set.of());

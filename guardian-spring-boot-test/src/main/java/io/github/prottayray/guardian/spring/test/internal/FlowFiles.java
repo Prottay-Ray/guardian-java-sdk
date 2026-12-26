@@ -14,16 +14,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 
-/** Delivers flows from files instead of guardian-server. The number of a file is the ID of its flow and its version. */
+/** Delivers flows from files instead of guardian-server. The number of a file is the ID of its flow. */
 final class FlowFiles implements ConfigurationDelivery {
 
     private static final String SNAPSHOT = "files";
     // Every new run uses the version, however far a clock is behind.
     private static final String LONG_AGO = "1970-01-01T00:00:00Z";
+
+    // Flows that a test uses together are of one project, so that they can share requests.
+    private static final long PROJECT = 1;
 
     private final String serviceName;
     private final List<String> places;
@@ -104,6 +108,8 @@ final class FlowFiles implements ConfigurationDelivery {
             settings.add(toJson(Map.of(
                     "id",
                     id,
+                    "projectId",
+                    PROJECT,
                     "name",
                     flows.get(index).name(),
                     "enabled",
@@ -111,21 +117,25 @@ final class FlowFiles implements ConfigurationDelivery {
                     "enforcementMode",
                     EnforcementMode.ENFORCE.name(),
                     "publishedVersionId",
-                    id,
+                    versionId(id).toString(),
                     "effectiveAt",
                     LONG_AGO,
                     "versionIds",
-                    List.of(id))));
+                    List.of(versionId(id).toString()))));
         }
         JsonObject environment = toJson(Map.of("id", 1L, "name", "Tests", "type", "DEVELOPMENT"));
         return Optional.of(new DeliveredSettings(SNAPSHOT, environment, null, settings, Duration.ZERO));
     }
 
     @Override
-    public List<JsonObject> loadVersions(List<Long> ids) {
+    public List<JsonObject> loadVersions(List<UUID> ids) {
         return ids.stream()
-                .map(id -> toJson(DeliveredVersion.of(id, flows.get(id.intValue() - 1))))
+                .map(id -> toJson(DeliveredVersion.of(id, flows.get((int) id.getLeastSignificantBits() - 1))))
                 .toList();
+    }
+
+    private static UUID versionId(long flowId) {
+        return new UUID(0, flowId);
     }
 
     private static JsonObject toJson(Map<String, Object> values) {

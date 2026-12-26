@@ -97,7 +97,7 @@ class FlowGuardTest {
 
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> context.put("text", "private".repeat(600)))
-                .withMessageContaining("stage \"book\" (1) of flow \"Flow 1\" (1)")
+                .withMessageContaining("stage \"book\" of flow \"Flow 1\" (1)")
                 .withMessageContaining("id=4")
                 .withMessageContaining("text=4202")
                 .withMessageContaining("store an ID instead")
@@ -245,6 +245,22 @@ class FlowGuardTest {
 
         assertThat(send("pay").blockedWith()).contains(Verdict.UNAVAILABLE);
         assertThat(configuration.askedForRefresh).hasValue(1);
+    }
+
+    /** After somebody restored an older database of guardian-server, no refresh brings the version back. */
+    @Test
+    void whenVersionOfTheRunDoesNotExistAnyMore_thenUserCanStartAgain() {
+        use(flow(1).version(10, 10).stage("book").stage("pay"));
+        send("book");
+        succeed();
+
+        configuration.publish(flow(1).version(11, 11).stage("book").stage("pay").build());
+        configuration.isUpToDate = true;
+
+        assertThat(send("pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+        assertThat(send("book").blockedWith()).isEmpty();
+        succeed();
+        assertThat(send("pay").blockedWith()).isEmpty();
     }
 
     private void use(FlowBuilder... flows) {

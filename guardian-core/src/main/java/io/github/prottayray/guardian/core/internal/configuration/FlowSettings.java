@@ -6,6 +6,7 @@ import io.github.prottayray.guardian.core.internal.json.JsonObject;
 import io.github.prottayray.guardian.core.internal.json.JsonType;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * What the server says about all flows, without the versions themselves.
@@ -30,14 +31,14 @@ record FlowSettings(DeliveredSettings delivered, Environment environment, List<F
     }
 
     /** The versions without which new runs cannot start. */
-    List<Long> versionsForNewRuns() {
+    List<UUID> versionsForNewRuns() {
         return flows.stream()
                 .flatMap(flow -> flow.versionsForNewRuns().stream())
                 .toList();
     }
 
     /** All versions that a run can have, including the ones for new runs. */
-    List<Long> allVersions() {
+    List<UUID> allVersions() {
         return flows.stream().flatMap(flow -> flow.versionIds().stream()).toList();
     }
 }

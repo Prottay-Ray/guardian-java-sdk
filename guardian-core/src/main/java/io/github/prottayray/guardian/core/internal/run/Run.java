@@ -5,13 +5,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
  * One way of a user through a flow, after its last successful stage. It never changes: a stage that succeeds
  * creates the next one.
  *
- * @param stageId the last successful stage
+ * @param stageKey the last successful stage
  * @param stageCount how often this stage succeeded in this visit
  * @param visit how often the run moved from the client to the store
  * @param deviated whether the run came here in a way that {@code ENFORCE} would not have allowed, or that nobody
@@ -25,8 +26,8 @@ import org.jspecify.annotations.Nullable;
  */
 public record Run(
         String id,
-        long flowVersionId,
-        long stageId,
+        UUID flowVersionId,
+        String stageKey,
         long stageCount,
         long visit,
         boolean deviated,

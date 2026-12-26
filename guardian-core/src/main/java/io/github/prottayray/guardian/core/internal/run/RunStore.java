@@ -4,6 +4,7 @@ import io.github.prottayray.guardian.core.internal.expression.ValueGroup;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -52,7 +53,7 @@ public interface RunStore {
      * @param wanted the values, by the version of the flow
      * @return not always all of them, but more than one when there is more than one
      */
-    List<RunReference> find(Map<Long, Set<ValueGroup>> wanted) throws RunLockException;
+    List<RunReference> find(Map<UUID, Set<ValueGroup>> wanted) throws RunLockException;
 
     /**
      * Locks a run in the store and reads it. When the request must not have the run, it is as if there was none, also

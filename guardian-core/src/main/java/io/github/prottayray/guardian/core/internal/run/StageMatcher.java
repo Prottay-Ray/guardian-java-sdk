@@ -40,7 +40,7 @@ final class StageMatcher {
         ExpressionException error = null;
         for (Stage stage : version.stages()) {
             if (stage.ownedByThisService()) {
-                Result result = match(stage.identifier().requestMatcher());
+                Result result = match(stage.requestMatcher());
                 if (result.matches()) {
                     stages.add(stage);
                 }

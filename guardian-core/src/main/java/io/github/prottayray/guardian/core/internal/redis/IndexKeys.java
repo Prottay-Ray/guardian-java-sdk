@@ -14,6 +14,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -36,12 +37,12 @@ final class IndexKeys {
     }
 
     /** The name for writing. */
-    String active(long flowVersionId, ValueGroup group) {
+    String active(UUID flowVersionId, ValueGroup group) {
         return name(activeKey, write(flowVersionId, group));
     }
 
     /** The names with every key that is accepted, because another instance can have used another one. */
-    List<String> all(long flowVersionId, ValueGroup group) {
+    List<String> all(UUID flowVersionId, ValueGroup group) {
         byte[] content = write(flowVersionId, group);
         return keys.values().stream().map(key -> name(key, content)).toList();
     }
@@ -57,10 +58,10 @@ final class IndexKeys {
     }
 
     /** Every part has its type and length, so that two different groups never give the same bytes. */
-    private static byte[] write(long flowVersionId, ValueGroup group) {
+    private static byte[] write(UUID flowVersionId, ValueGroup group) {
         ByteArrayOutputStream content = new ByteArrayOutputStream();
         try (DataOutputStream output = new DataOutputStream(content)) {
-            output.writeLong(flowVersionId);
+            writeText(output, flowVersionId.toString());
             writeText(output, group.name());
             for (Object value : group.values()) {
                 writeText(output, typeOf(value));

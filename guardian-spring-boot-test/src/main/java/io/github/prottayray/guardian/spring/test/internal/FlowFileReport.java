@@ -17,7 +17,8 @@ record FlowFileReport(BeanFactory beans) implements ApplicationListener<ContextR
                 .flatMap(configuration -> configuration.unusableVersions().stream())
                 .findFirst()
                 .ifPresent(version -> {
-                    throw beans.getBean(FlowFiles.class).invalid(version.flowId(), version.problem());
+                    throw beans.getBean(FlowFiles.class)
+                            .invalid(version.flowId(), version.problem().text());
                 });
     }
 }

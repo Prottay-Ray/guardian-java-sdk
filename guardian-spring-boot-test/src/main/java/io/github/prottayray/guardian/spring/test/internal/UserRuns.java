@@ -81,7 +81,7 @@ final class UserRuns {
         return new Run(
                 run.id(),
                 run.flowVersionId(),
-                run.stageId(),
+                run.stageKey(),
                 execution.stage().validator().repeatMin(),
                 run.visit(),
                 run.deviated(),
@@ -115,7 +115,7 @@ final class UserRuns {
                 flow.name(),
                 stages.get(false),
                 stages.get(true),
-                run == null ? null : version.stage(run.stageId()).orElseThrow().name(),
+                run == null ? null : version.stage(run.stageKey()).orElseThrow().name(),
                 run == null ? Map.of() : run.context(),
                 hint);
     }

@@ -21,6 +21,8 @@ public final class FlowBuilder {
     private String mode = "ENFORCE";
     private boolean enabled = true;
     private boolean contextPropagationEnabled = true;
+    private long projectId = 1;
+    private boolean sharesRequests;
     private String effectiveAt = "2020-01-01T00:00:00Z";
     private String previousVersionId = "null";
 
@@ -47,6 +49,17 @@ public final class FlowBuilder {
 
     public FlowBuilder switchedOff() {
         enabled = false;
+        return this;
+    }
+
+    public FlowBuilder project(long id) {
+        projectId = id;
+        return this;
+    }
+
+    /** Lets another flow of the project allow requests that have no run of this one. */
+    public FlowBuilder sharingRequests() {
+        sharesRequests = true;
         return this;
     }
 
@@ -87,46 +100,59 @@ public final class FlowBuilder {
 
     /** Connects two stages by their numbers, starting at 1. */
     public FlowBuilder connect(int from, int to) {
-        connectors.add("{\"fromStageId\": " + from + ", \"toStageId\": " + to + "}");
+        connectors.add("{\"fromStageKey\": \"" + from + "\", \"toStageKey\": \"" + to + "\"}");
         return this;
     }
 
     public SampleFlow build() {
         List<String> stagesJson = new ArrayList<>();
         for (int i = 0; i < stages.size(); i++) {
-            stagesJson.add(stageJson(i + 1, stages.get(i)));
+            stagesJson.add(stageJson(i + 1, asDelivered(stages.get(i))));
         }
         return new SampleFlow("""
-                {"flowVersionId": %d, "version": %d,
-                 "flow": {"id": %d, "name": "Flow %d", "enabled": %b, "enforcementMode": "%s",
-                          "publishedVersionId": %d, "effectiveAt": "%s", "previousVersionId": %s},
-                 "contextPropagationEnabled": %b, "stages": [%s], "connectors": [%s]}
+                {"flowVersionId": "%s", "version": %d, "requires": [],
+                 "flow": {"id": %d, "projectId": %d, "name": "Flow %d", "enabled": %b, "enforcementMode": "%s",
+                          "publishedVersionId": "%s", "effectiveAt": "%s", "previousVersionId": %s},
+                 "contextPropagationEnabled": %b, "sharesRequests": %b, "stages": [%s], "connectors": [%s]}
                 """.formatted(
-                        versionId,
+                        SampleFlow.id(versionId),
                         versionId,
                         flowId,
+                        projectId,
                         flowId,
                         enabled,
                         mode,
-                        publishedVersionId,
+                        SampleFlow.id(publishedVersionId),
                         effectiveAt,
                         previousVersionId,
                         contextPropagationEnabled,
+                        sharesRequests,
                         String.join(",", stagesJson),
                         String.join(",", connectors)));
     }
 
+    // Expressions that only the service of a stage evaluates are not delivered to other services.
+    private static Map<String, String> asDelivered(Map<String, String> stage) {
+        Map<String, String> delivered = new LinkedHashMap<>(stage);
+        if (!stage.getOrDefault("serviceName", FakeGuardianServer.SERVICE_NAME)
+                .equals(FakeGuardianServer.SERVICE_NAME)) {
+            List.of("requestMatcher", "lookupParams", "requestValidator", "responseValidator")
+                    .forEach(delivered::remove);
+        }
+        return delivered;
+    }
+
     private String stageJson(int id, Map<String, String> stage) {
-        boolean isLast = connectors.stream().noneMatch(connector -> connector.contains("\"fromStageId\": " + id + ","));
+        boolean isLast =
+                connectors.stream().noneMatch(connector -> connector.contains("\"fromStageKey\": \"" + id + "\","));
         return """
-                {"id": %d, "stageKey": "%d", "serviceId": 7, "serviceName": "%s", "name": "%s", "type": "API",
+                {"stageKey": "%d", "serviceName": "%s", "name": "%s",
                  "storagePolicy": %s, "ttlMs": %s, "contextWhitelist": %s,
                  "identifier": {"requestMatcher": %s, "resolutionPolicy": "%s", "lookupParams": %s,
                                 "indexParams": %s},
                  "validator": {"delayMinMs": %s, "delayMaxMs": %s, "repeatMin": %s, "repeatMax": %s,
                                "requestValidator": %s, "responseValidator": %s}}
                 """.formatted(
-                        id,
                         id,
                         stage.getOrDefault("serviceName", FakeGuardianServer.SERVICE_NAME),
                         stage.get("name"),

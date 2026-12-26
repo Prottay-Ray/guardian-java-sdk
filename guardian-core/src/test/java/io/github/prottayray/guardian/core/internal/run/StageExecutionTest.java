@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
 import io.github.prottayray.guardian.core.internal.configuration.TestConfiguration;
+import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
@@ -16,7 +17,32 @@ class StageExecutionTest {
 
     @Test
     void whenRunIsAlmostThirtyDaysOld_thenNoStageCanRenewItBeyondThat() {
-        FlowVersion version = new TestConfiguration(flow(1).stage("book")
+        FlowVersion version = version();
+        Instant startedAt = NOW.minus(Duration.ofDays(30)).plusSeconds(10);
+        Run run = new Run(
+                "id",
+                version.id(),
+                "2",
+                1,
+                0,
+                false,
+                startedAt,
+                NOW,
+                NOW.plusSeconds(60),
+                NOW.plusSeconds(90),
+                null,
+                Map.of());
+
+        Run next = new StageExecution(version, version.stage("2").orElseThrow(), run, null, null, false, false)
+                .succeed(Map.of(), NOW)
+                .orElseThrow();
+
+        assertThat(next.startedAt()).isEqualTo(startedAt);
+        assertThat(next.expiresAt()).isEqualTo(NOW.plusSeconds(10));
+    }
+
+    private static FlowVersion version() {
+        return new TestConfiguration(flow(1).stage("book")
                         .stage("edit", "ttlMs", "60000", "repeatMax", "null")
                         .connect(2, 2)
                         .stage("confirm")
@@ -25,17 +51,7 @@ class StageExecutionTest {
                 .orElseThrow()
                 .flows()
                 .get(0)
-                .version(1)
+                .version(SampleFlow.id(1))
                 .orElseThrow();
-        Instant startedAt = NOW.minus(Duration.ofDays(30)).plusSeconds(10);
-        Run run = new Run(
-                "id", 1, 2, 1, 0, false, startedAt, NOW, NOW.plusSeconds(60), NOW.plusSeconds(90), null, Map.of());
-
-        Run next = new StageExecution(version, version.stage(2).orElseThrow(), run, null, null, false, false)
-                .succeed(Map.of(), NOW)
-                .orElseThrow();
-
-        assertThat(next.startedAt()).isEqualTo(startedAt);
-        assertThat(next.expiresAt()).isEqualTo(NOW.plusSeconds(10));
     }
 }

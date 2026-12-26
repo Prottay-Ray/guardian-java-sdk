@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import io.github.prottayray.guardian.core.internal.expression.ValueGroup;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
+import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,7 +31,7 @@ import org.junit.jupiter.api.Timeout;
 public abstract class RunStoreContract {
 
     private static final long FLOW = 1;
-    private static final long VERSION = 10;
+    private static final UUID VERSION = SampleFlow.id(10);
     private static final KeyScope SCOPE = new KeyScope(1, null);
     private static final Duration HOUR = Duration.ofHours(1);
     /** Longer than any lock without its instance. */
@@ -281,7 +283,7 @@ public abstract class RunStoreContract {
         assertThat(find(VERSION, Set.of(new ValueGroup("refund", List.of(5L))))).isEmpty();
         assertThat(find(VERSION, Set.of(new ValueGroup("payment", List.of(5L, 5L)))))
                 .isEmpty();
-        assertThat(find(VERSION + 1, Set.of(new ValueGroup("payment", List.of(5L)))))
+        assertThat(find(SampleFlow.id(11), Set.of(new ValueGroup("payment", List.of(5L)))))
                 .isEmpty();
     }
 
@@ -390,7 +392,7 @@ public abstract class RunStoreContract {
         return instance.open(FLOW, referenceTo(run), EVERYBODY);
     }
 
-    private List<RunReference> find(long version, Set<ValueGroup> groups) throws RunLockException {
+    private List<RunReference> find(UUID version, Set<ValueGroup> groups) throws RunLockException {
         return otherInstance.find(Map.of(version, groups));
     }
 
@@ -410,7 +412,7 @@ public abstract class RunStoreContract {
         Instant now = world.now();
         Map<String, Object> context = Map.of("email", "somebody@example.com");
         Instant end = now.plus(timeToLive);
-        return new Run(id, VERSION, 3, 1, visit, false, now, now, end, clientStayEndsAt, null, context);
+        return new Run(id, VERSION, "3", 1, visit, false, now, now, end, clientStayEndsAt, null, context);
     }
 
     private static List<Verdict> atTheSameTime(Callable<RunLock> request) throws Exception {

@@ -36,7 +36,7 @@ public final class DecisionLog implements DecisionListener {
         Stage stage = result.stage();
         return "Flow \"" + result.flow().name() + "\" (" + result.flow().id() + ") "
                 + (result.isEnforced() ? "blocked" : "would block") + " a request for "
-                + (stage == null ? "one of its stages" : "stage \"" + stage.name() + "\" (" + stage.id() + ")");
+                + (stage == null ? "one of its stages" : "stage \"" + stage.name() + "\"");
     }
 
     // The text about timing says how much time passed, which is almost never the same.

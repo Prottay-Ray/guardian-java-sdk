@@ -233,7 +233,7 @@ class DecisionListenerTest {
                 .last()
                 .asString()
                 .startsWith("95 more times in the last minute: Flow \"Flow 1\" (1) would block a request for stage"
-                        + " \"pay\" (2): ");
+                        + " \"pay\": ");
 
         log.summarize();
         send("pay");

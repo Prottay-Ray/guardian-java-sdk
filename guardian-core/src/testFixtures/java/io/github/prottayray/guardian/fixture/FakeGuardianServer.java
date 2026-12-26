@@ -3,6 +3,7 @@ package io.github.prottayray.guardian.fixture;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -23,12 +24,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
+import java.util.zip.GZIPOutputStream;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Answers like {@code GET /sdk/v1/flows} and {@code GET /sdk/v1/flow-versions} of guardian-server. It checks the signature with its own code, so
- * that a mistake of the SDK cannot hide itself.
+ * Answers SDKs like guardian-server. It checks the signature with its own code, so that a mistake of the SDK cannot
+ * hide itself.
  */
 public final class FakeGuardianServer implements AutoCloseable {
 
@@ -37,6 +39,7 @@ public final class FakeGuardianServer implements AutoCloseable {
     public static final String SECRET = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
 
     private static final int OK = 200;
+    private static final int NO_CONTENT = 204;
     private static final int NOT_MODIFIED = 304;
     private static final int UNAUTHORIZED = 401;
     private static final int BAD_REQUEST = 400;
@@ -48,6 +51,7 @@ public final class FakeGuardianServer implements AutoCloseable {
     private final Set<String> usedNonces = ConcurrentHashMap.newKeySet();
     private final Queue<HttpHandler> nextAnswers = new ConcurrentLinkedQueue<>();
     private final List<Request> requests = new CopyOnWriteArrayList<>();
+    private final List<String> reports = new CopyOnWriteArrayList<>();
     private final HttpServer server;
 
     private volatile List<SampleFlow> flowVersions = List.of();
@@ -101,6 +105,11 @@ public final class FakeGuardianServer implements AutoCloseable {
         answerNext(exchange -> respond(exchange, status, contentType, body));
     }
 
+    /** The bodies of all reports of instances, in their order. */
+    public List<String> reports() {
+        return List.copyOf(reports);
+    }
+
     public List<Request> requests() {
         return List.copyOf(requests);
     }
@@ -123,14 +132,18 @@ public final class FakeGuardianServer implements AutoCloseable {
     }
 
     private void answer(HttpExchange exchange) throws IOException {
-        if (!isSigned(exchange) || !isFresh(exchange) || !usedNonces.add(header(exchange, "X-Nonce"))) {
+        byte[] body = exchange.getRequestBody().readAllBytes();
+        if (!isSigned(exchange, body) || !isFresh(exchange) || !usedNonces.add(header(exchange, "X-Nonce"))) {
             respondProblem(exchange, UNAUTHORIZED, "SDK_AUTHENTICATION_FAILED");
             return;
         }
-        if (exchange.getRequestURI().getPath().equals("/sdk/v1/flows")) {
-            answerSettings(exchange);
-        } else {
-            answerVersions(exchange);
+        switch (exchange.getRequestURI().getPath()) {
+            case "/sdk/v1/flows" -> answerSettings(exchange);
+            case "/sdk/v1/flow-versions" -> answerVersions(exchange);
+            default -> {
+                reports.add(new String(body, StandardCharsets.UTF_8));
+                exchange.sendResponseHeaders(NO_CONTENT, -1);
+            }
         }
     }
 
@@ -138,7 +151,7 @@ public final class FakeGuardianServer implements AutoCloseable {
         String audienceId = header(exchange, "X-Audience-ID");
         String flows = String.join(",", SampleFlow.settings(flowVersions));
         String snapshotId = sha256(contractVersion + flows + audienceId);
-        boolean unchanged = header(exchange, "If-None-Match").equals('"' + snapshotId + '"');
+        boolean unchanged = header(exchange, "If-None-Match").equals("W/\"" + snapshotId + '"');
         remember(exchange, unchanged ? NOT_MODIFIED : OK);
         if (unchanged) {
             exchange.sendResponseHeaders(NOT_MODIFIED, -1);
@@ -179,7 +192,7 @@ public final class FakeGuardianServer implements AutoCloseable {
         requests.add(new Request(exchange.getRequestURI().toString(), header(exchange, "User-Agent"), status));
     }
 
-    private static boolean isSigned(HttpExchange exchange) {
+    private static boolean isSigned(HttpExchange exchange, byte[] body) {
         String query = Objects.requireNonNullElse(exchange.getRequestURI().getRawQuery(), "");
         String signedText = String.join(
                 "\n",
@@ -187,7 +200,7 @@ public final class FakeGuardianServer implements AutoCloseable {
                 exchange.getRequestMethod(),
                 exchange.getRequestURI().getRawPath(),
                 Arrays.stream(query.split("&")).sorted().collect(Collectors.joining("&")),
-                sha256(""),
+                sha256(new String(body, StandardCharsets.UTF_8)),
                 header(exchange, "X-Service-Name"),
                 header(exchange, "X-Credential-ID"),
                 header(exchange, "X-Timestamp"),
@@ -214,9 +227,22 @@ public final class FakeGuardianServer implements AutoCloseable {
 
     private static void respond(HttpExchange exchange, int status, String contentType, String body) throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        if (header(exchange, "Accept-Encoding").equals("gzip")) {
+            exchange.getResponseHeaders().set("Content-Encoding", "gzip");
+            bytes = pack(bytes);
+        }
         exchange.getResponseHeaders().set("Content-Type", contentType);
         exchange.sendResponseHeaders(status, bytes.length);
         exchange.getResponseBody().write(bytes);
+    }
+
+    /** Packs a body as guardian-server does. */
+    public static byte[] pack(byte[] body) throws IOException {
+        ByteArrayOutputStream packed = new ByteArrayOutputStream();
+        try (GZIPOutputStream output = new GZIPOutputStream(packed)) {
+            output.write(body);
+        }
+        return packed.toByteArray();
     }
 
     private static String sha256(String text) {

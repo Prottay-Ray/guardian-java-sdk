@@ -18,6 +18,7 @@ import io.github.prottayray.guardian.core.internal.key.MasterKey;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.core.internal.run.FoundRun;
 import io.github.prottayray.guardian.core.internal.run.Run;
+import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.text.ParseException;
 import java.time.Duration;
 import java.time.Instant;
@@ -161,8 +162,8 @@ class RunCookiesTest {
     private static Run run(Map<String, Object> context) {
         return new Run(
                 "id",
-                1,
-                2,
+                SampleFlow.id(1),
+                "2",
                 3,
                 0,
                 true,

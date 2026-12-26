@@ -90,7 +90,7 @@ public record StageExecution(
         return new Run(
                 lock == null ? Run.newId() : lock.runId(),
                 version.id(),
-                stage.id(),
+                stage.key(),
                 1,
                 isServerSide ? 1 : 0,
                 deviates,
@@ -107,8 +107,8 @@ public record StageExecution(
         return new Run(
                 run.id(),
                 version.id(),
-                stage.id(),
-                run.stageId() == stage.id() ? run.stageCount() + 1 : 1,
+                stage.key(),
+                run.stageKey().equals(stage.key()) ? run.stageCount() + 1 : 1,
                 isServerSide && !run.isServerSide() ? run.visit() + 1 : run.visit(),
                 deviates || run.deviated(),
                 run.startedAt(),

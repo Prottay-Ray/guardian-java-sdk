@@ -50,7 +50,7 @@ record OlderRuns(RedisAge redis, KeyRing cookieKeys, KeyRing redisKeys) {
         return new Run(
                 run.id(),
                 run.flowVersionId(),
-                run.stageId(),
+                run.stageKey(),
                 run.stageCount(),
                 run.visit(),
                 run.deviated(),

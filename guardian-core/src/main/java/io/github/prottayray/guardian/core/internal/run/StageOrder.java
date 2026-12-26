@@ -23,7 +23,7 @@ final class StageOrder {
 
     /** Returns what is wrong, or nothing. */
     static Optional<Problem> findProblem(FlowVersion version, Run run, Stage next, Instant now) {
-        Stage current = version.stage(run.stageId()).orElse(null);
+        Stage current = version.stage(run.stageKey()).orElse(null);
         if (current == null || !version.connects(current, next)) {
             return Optional.of(new Problem(
                     Rule.ORDER, "it cannot follow " + (current == null ? "an unknown stage" : quote(current))));
@@ -34,7 +34,7 @@ final class StageOrder {
     }
 
     private @Nullable Problem repetitionProblem() {
-        if (next.id() == current.id()) {
+        if (next.key().equals(current.key())) {
             Long maximum = next.validator().repeatMax();
             return maximum == null || run.stageCount() < maximum
                     ? null

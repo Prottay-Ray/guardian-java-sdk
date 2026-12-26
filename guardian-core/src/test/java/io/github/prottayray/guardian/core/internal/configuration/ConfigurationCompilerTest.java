@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test;
 class ConfigurationCompilerTest {
 
     private static final Instant NOW = Instant.parse("2026-12-25T12:00:00Z");
+    private static final String CREATE_BOOKING = "11111111-1111-1111-1111-111111111111";
+    private static final String PAY = "22222222-2222-2222-2222-222222222222";
     private static final String BROKEN = "\"request.path = '/bookings'\"";
 
     private final TestConfiguration configuration = new TestConfiguration(Clock.fixed(NOW, ZoneOffset.UTC));
@@ -24,15 +26,15 @@ class ConfigurationCompilerTest {
 
     @Test
     void whenVersionIsValid_thenItIsCompiledCompletely() throws JsonException {
-        use(SampleFlow.of(1, 10));
+        use(SampleFlow.of(1, 10).with("requestValidator", "\"request.body.price > 0\""));
 
         assertThat(current.unusableVersions()).isEmpty();
         assertThat(current.environment()).isEqualTo(new Environment(1, "Development", EnvironmentType.DEVELOPMENT));
         Flow flow = current.flow(1).orElseThrow();
         assertThat(flow.enabled()).isTrue();
         assertThat(flow.enforcementMode()).isEqualTo(EnforcementMode.ENFORCE);
-        FlowVersion version = flow.version(10).orElseThrow();
-        assertThat(version.connectors()).containsExactly(new Connector(1, 2));
+        FlowVersion version = flow.version(SampleFlow.id(10)).orElseThrow();
+        assertThat(version.connectors()).containsExactly(new Connector(CREATE_BOOKING, PAY));
         Stage booking = version.stages().get(0);
         assertThat(booking.state())
                 .isEqualTo(new Stage.StoredState(StoragePolicy.CLIENT, Duration.ofMinutes(5), Set.of("bookingId")));
@@ -40,7 +42,10 @@ class ConfigurationCompilerTest {
         Stage payment = version.stages().get(1);
         assertThat(payment.validator().delayMax()).isEqualTo(Duration.ofMinutes(1));
         assertThat(payment.state()).isNull();
-        assertThat(payment.validator().requestValidator()).hasToString("request.body.bookingId == context.bookingId");
+        assertThat(booking.validator().requestValidator()).hasToString("request.body.price > 0");
+        assertThat(payment.identifier().requestMatcher())
+                .as("of another service")
+                .isNull();
         assertThat(version.stages()).extracting(Stage::ownedByThisService).containsExactly(true, false);
     }
 
@@ -50,19 +55,21 @@ class ConfigurationCompilerTest {
         use(published(10, 11), published(11, 11).with("requestMatcher", BROKEN));
 
         assertThat(versionForNewRuns(NOW)).contains(10L);
-        assertThat(current.flow(1).orElseThrow().version(11)).isEmpty();
+        assertThat(current.flow(1).orElseThrow().version(SampleFlow.id(11))).isEmpty();
         assertThat(current.unusableVersions()).singleElement().satisfies(unusable -> {
             assertThat(unusable.flowName()).isEqualTo("Flow 1");
-            assertThat(unusable.versionId()).isEqualTo(11);
-            assertThat(unusable.problem()).startsWith("An expression of stage \"Create booking\" does not compile: ");
+            assertThat(unusable.versionId()).isEqualTo(SampleFlow.id(11));
+            assertThat(unusable.problem().kind()).isEqualTo(VersionProblem.Kind.EXPRESSION_INVALID);
+            assertThat(unusable.problem().text())
+                    .startsWith("An expression of stage \"Create booking\" does not compile: ");
         });
     }
 
     @Test
     void whenInstanceStartsWithBrokenVersion_thenNewRunsUseThePreviousOne() throws JsonException {
         use(
-                published(10, 11).with("previousVersionId", "10"),
-                published(11, 11).with("previousVersionId", "10").with("requestMatcher", BROKEN));
+                published(10, 11).with("previousVersionId", 10),
+                published(11, 11).with("previousVersionId", 10).with("requestMatcher", BROKEN));
 
         assertThat(versionForNewRuns(NOW)).contains(10L);
     }
@@ -82,12 +89,28 @@ class ConfigurationCompilerTest {
     }
 
     @Test
+    void whenVersionNeedsUnknownRule_thenItIsNotUsedAndTheProblemNamesTheRule() throws JsonException {
+        use(published(10, 10));
+        use(
+                published(10, 11),
+                published(11, 11).with("requires", "[\"SOMETHING_NEW\"]").with("contextPropagationEnabled", "\"new\""));
+
+        assertThat(versionForNewRuns(NOW)).contains(10L);
+        assertThat(current.unusableVersions()).singleElement().satisfies(unusable -> {
+            assertThat(unusable.problem().kind()).isEqualTo(VersionProblem.Kind.RULE_UNKNOWN);
+            assertThat(unusable.problem().text()).contains("[SOMETHING_NEW]").contains("Update the SDK");
+        });
+    }
+
+    @Test
     void whenStageBeforeAnotherHasNoTtl_thenVersionCannotBeUsed() throws JsonException {
         use(SampleFlow.of(1, 10).with("ttlMs", "null"));
 
         assertThat(current.unusableVersions())
                 .singleElement()
-                .satisfies(unusable -> assertThat(unusable.problem()).isEqualTo("stages[0].ttlMs is missing"));
+                .satisfies(unusable -> assertThat(unusable.problem())
+                        .isEqualTo(
+                                new VersionProblem(VersionProblem.Kind.VERSION_INVALID, "stages[0].ttlMs is missing")));
     }
 
     @Test
@@ -110,12 +133,12 @@ class ConfigurationCompilerTest {
                 .stage("confirm")
                 .build());
         assertThat(versionForNewRuns(NOW)).isEmpty();
-        return current.unusableVersions().get(0).problem();
+        return current.unusableVersions().get(0).problem().text();
     }
 
     @Test
     void whenConnectorLeadsNowhere_thenVersionCannotBeUsed() throws JsonException {
-        use(SampleFlow.of(1, 10).with("toStageId", "3"));
+        use(SampleFlow.of(1, 10).with("toStageKey", "\"3\""));
 
         assertThat(current.unusableVersions()).hasSize(1);
     }
@@ -127,10 +150,10 @@ class ConfigurationCompilerTest {
                 clockDifference,
                 published(10, 11)
                         .with("effectiveAt", "\"2026-12-25T12:04:00Z\"")
-                        .with("previousVersionId", "10"),
+                        .with("previousVersionId", 10),
                 published(11, 11)
                         .with("effectiveAt", "\"2026-12-25T12:04:00Z\"")
-                        .with("previousVersionId", "10"));
+                        .with("previousVersionId", 10));
 
         assertThat(versionForNewRuns(NOW.plusSeconds(59))).contains(10L);
         assertThat(versionForNewRuns(NOW.plusSeconds(60))).contains(11L);
@@ -147,10 +170,10 @@ class ConfigurationCompilerTest {
     @Test
     void whenPublishedVersionDoesNotUseThisService_thenNoRunsStartHere() throws JsonException {
         use(published(10, 10));
-        use(published(10, 11).with("previousVersionId", "10"));
+        use(published(10, 11).with("previousVersionId", 10));
 
         assertThat(versionForNewRuns(NOW)).isEmpty();
-        assertThat(current.flow(1).orElseThrow().version(10)).isPresent();
+        assertThat(current.flow(1).orElseThrow().version(SampleFlow.id(10))).isPresent();
         assertThat(current.unusableVersions()).isEmpty();
     }
 
@@ -162,11 +185,11 @@ class ConfigurationCompilerTest {
     }
 
     private static SampleFlow published(long versionId, long publishedVersionId) {
-        return SampleFlow.of(1, versionId).with("publishedVersionId", publishedVersionId + " ");
+        return SampleFlow.of(1, versionId).with("publishedVersionId", publishedVersionId);
     }
 
     private Optional<Long> versionForNewRuns(Instant time) {
-        return current.flow(1).orElseThrow().versionForNewRuns(time).map(FlowVersion::id);
+        return current.flow(1).orElseThrow().versionForNewRuns(time).map(FlowVersion::number);
     }
 
     private void use(SampleFlow... flowVersions) throws JsonException {

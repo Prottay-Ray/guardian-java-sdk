@@ -5,41 +5,33 @@ import io.github.prottayray.guardian.spring.test.internal.FileFlow.FileValidator
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
-/** Writes a flow in the form in which guardian-server delivers versions. There, stages have numbers. */
+/** Writes a flow in the form in which guardian-server delivers versions. */
 final class DeliveredVersion {
 
-    private final List<String> keys;
+    private DeliveredVersion() {}
 
-    private DeliveredVersion(FileFlow flow) {
-        this.keys = flow.stages().stream().map(FileStage::key).toList();
-    }
-
-    static Map<String, Object> of(long id, FileFlow flow) {
-        DeliveredVersion version = new DeliveredVersion(flow);
+    static Map<String, Object> of(UUID id, FileFlow flow) {
         Map<String, Object> json = new LinkedHashMap<>();
-        json.put("flowVersionId", id);
-        json.put("flowId", id);
+        json.put("flowVersionId", id.toString());
         json.put("version", flow.version());
+        json.put("requires", List.of());
         json.put("contextPropagationEnabled", flow.contextPropagationEnabled());
-        json.put("stages", flow.stages().stream().map(version::write).toList());
+        json.put("sharesRequests", flow.sharesRequests());
+        json.put("stages", flow.stages().stream().map(DeliveredVersion::write).toList());
         json.put(
                 "connectors",
                 flow.connectors().stream()
                         .map(connector -> Map.of(
-                                "fromStageId", version.idOf(connector.from()),
-                                "toStageId", version.idOf(connector.to())))
+                                "fromStageKey", connector.from(),
+                                "toStageKey", connector.to()))
                         .toList());
         return json;
     }
 
-    private long idOf(String key) {
-        return keys.indexOf(key) + 1L;
-    }
-
-    private Map<String, Object> write(FileStage stage) {
+    private static Map<String, Object> write(FileStage stage) {
         Map<String, Object> json = new LinkedHashMap<>();
-        json.put("id", idOf(stage.key()));
         json.put("stageKey", stage.key());
         json.put("serviceName", stage.service());
         json.put("name", stage.name());

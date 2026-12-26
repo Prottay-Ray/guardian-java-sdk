@@ -8,6 +8,7 @@ import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class TestConfiguration implements ConfigurationSource {
 
     public final AtomicInteger askedForRefresh = new AtomicInteger();
+    public boolean isUpToDate;
     private final ConfigurationCompiler compiler;
     private final LoadedVersions versions = new LoadedVersions(FakeGuardianServer.SERVICE_NAME);
     private Configuration current;
@@ -70,6 +72,11 @@ public final class TestConfiguration implements ConfigurationSource {
     @Override
     public Optional<Configuration> current() {
         return Optional.of(current);
+    }
+
+    @Override
+    public boolean knowsAllVersions(Instant now) {
+        return isUpToDate;
     }
 
     @Override

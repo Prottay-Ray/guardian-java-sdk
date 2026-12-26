@@ -3,6 +3,7 @@ package io.github.prottayray.guardian.core.internal.client;
 import io.github.prottayray.guardian.core.internal.json.JsonObject;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /** Delivers the settings of all flows and single flow versions, in the form of the contract with guardian-server. */
@@ -26,7 +27,7 @@ public interface ConfigurationDelivery {
      *
      * @param ids at most {@link ConfigurationClient#MAX_VERSIONS}
      */
-    List<JsonObject> loadVersions(List<Long> ids) throws ConfigurationLoadException;
+    List<JsonObject> loadVersions(List<UUID> ids) throws ConfigurationLoadException;
 
     /** Lets go of connections and threads. The next load gets new ones. */
     default void disconnect() {}

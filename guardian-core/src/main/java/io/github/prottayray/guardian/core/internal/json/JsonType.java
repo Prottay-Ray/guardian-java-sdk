@@ -4,6 +4,7 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /** What a JSON value has to be, and how to turn it into a Java value. */
 @FunctionalInterface
@@ -19,6 +20,20 @@ public interface JsonType<T> {
         } catch (DateTimeException exception) {
             throw new JsonException(path + " is not a time", exception);
         }
+    };
+
+    JsonType<UUID> ID = (path, value) -> {
+        String text = TEXT.convert(path, value);
+        try {
+            UUID id = UUID.fromString(text);
+            // Java also reads short forms, and two texts must never be the same ID.
+            if (id.toString().equals(text)) {
+                return id;
+            }
+        } catch (IllegalArgumentException exception) {
+            throw new JsonException(path + " is not a UUID", exception);
+        }
+        throw new JsonException(path + " is not a UUID");
     };
 
     /**

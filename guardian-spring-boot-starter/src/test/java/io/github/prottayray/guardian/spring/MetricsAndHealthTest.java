@@ -90,7 +90,7 @@ class MetricsAndHealthTest {
             assertThat(honest.post("/status?status=200&state=a").statusCode()).isEqualTo(200);
             assertRequests(new Monitoring(application), "status", "blocked", "before_enforce");
             assertThat(output)
-                    .contains("Flow \"Flow 4\" (4) blocked a request for stage \"status\" (3): before the flow was"
+                    .contains("Flow \"Flow 4\" (4) blocked a request for stage \"status\": before the flow was"
                             + " enforced, its run broke a rule in MONITOR");
         }
     }

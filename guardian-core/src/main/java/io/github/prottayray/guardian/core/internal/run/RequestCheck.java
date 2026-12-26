@@ -24,9 +24,10 @@ public final class RequestCheck {
      * @param runs finds the runs that the client sent
      * @param store locks and reads the runs with server-side storage
      * @param owners knows who sent the request
-     * @param now the time of this instance. For a run in the store, the time of the store counts instead
+     * @param moment when the request came
      */
-    public RequestCheck(Map<String, ?> request, RunSource runs, RunStore store, RunOwners owners, Instant now) {
+    public RequestCheck(Map<String, ?> request, RunSource runs, RunStore store, RunOwners owners, Moment moment) {
+        Instant now = moment.now();
         this.runs = runs;
         this.owners = owners;
         this.matcher = new StageMatcher(request);
@@ -34,7 +35,7 @@ public final class RequestCheck {
         this.newRuns = new NewRuns(request, matcher, locks, owners, now);
         RunCheck runCheck = new RunCheck(request, newRuns, owners);
         this.lookup = new RunLookup(request, matcher, store, locks, runCheck);
-        this.sentRunCheck = new SentRunCheck(matcher, store, locks, runCheck, lookup, now);
+        this.sentRunCheck = new SentRunCheck(matcher, store, locks, runCheck, lookup, moment);
     }
 
     /**

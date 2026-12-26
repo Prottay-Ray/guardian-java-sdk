@@ -2,17 +2,28 @@ package io.github.prottayray.guardian.core.internal.configuration;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
-/** One version of a flow, with all of its stages, also those of other services. It never changes. */
+/**
+ * One version of a flow, with all of its stages, also those of other services. It never changes.
+ *
+ * @param number for people. Only the ID says which version it is
+ * @param sharesRequests whether another flow of the project can allow a request that has no run of this one
+ */
 public record FlowVersion(
-        long id, long number, boolean contextPropagationEnabled, List<Stage> stages, List<Connector> connectors) {
+        UUID id,
+        long number,
+        boolean contextPropagationEnabled,
+        boolean sharesRequests,
+        List<Stage> stages,
+        List<Connector> connectors) {
 
-    public Optional<Stage> stage(long stageId) {
-        return stages.stream().filter(stage -> stage.id() == stageId).findFirst();
+    public Optional<Stage> stage(String stageKey) {
+        return stages.stream().filter(stage -> stage.key().equals(stageKey)).findFirst();
     }
 
     public boolean connects(Stage from, Stage to) {
-        return connectors.contains(new Connector(from.id(), to.id()));
+        return connectors.contains(new Connector(from.key(), to.key()));
     }
 
     /** Whether runs use both storages, so that a client could bring an older state back to the store. */
@@ -33,7 +44,7 @@ public record FlowVersion(
     }
 
     public boolean hasPredecessor(Stage stage) {
-        return connectors.stream().anyMatch(connector -> connector.toStageId() == stage.id());
+        return connectors.stream().anyMatch(connector -> connector.toStageKey().equals(stage.key()));
     }
 
     public List<Stage> successors(Stage stage) {

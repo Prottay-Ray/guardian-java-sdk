@@ -32,6 +32,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -190,7 +191,8 @@ class ConfigurationRefresherTest {
 
         assertThat(messages(Level.ERROR))
                 .containsExactly(
-                        "Version 10 of flow \"Flow 1\" (flow 1) cannot be used. An expression of stage"
+                        "Version 10 (" + SampleFlow.id(10)
+                                + ") of flow \"Flow 1\" (flow 1) cannot be used. An expression of stage"
                                 + " \"Create booking\" does not compile: The expression must return true or false but returns dyn");
     }
 
@@ -280,7 +282,7 @@ class ConfigurationRefresherTest {
         }
 
         @Override
-        public List<JsonObject> loadVersions(List<Long> ids) {
+        public List<JsonObject> loadVersions(List<UUID> ids) {
             throw new IllegalStateException("This is a defect");
         }
 
@@ -387,9 +389,9 @@ class ConfigurationRefresherTest {
                 .extracting(FakeGuardianServer.Request::uri, FakeGuardianServer.Request::status)
                 .containsExactly(
                         tuple("/sdk/v1/flows", 200),
-                        tuple("/sdk/v1/flow-versions?ids=12,11", 200),
+                        tuple("/sdk/v1/flow-versions?ids=" + SampleFlow.id(12) + "," + SampleFlow.id(11), 200),
                         tuple("/sdk/v1/flows", 200),
-                        tuple("/sdk/v1/flow-versions?ids=10", 200),
+                        tuple("/sdk/v1/flow-versions?ids=" + SampleFlow.id(10), 200),
                         tuple("/sdk/v1/flows", 304));
         assertThat(loadedVersions()).containsExactlyInAnyOrder(10L, 11L, 12L);
     }
@@ -617,8 +619,8 @@ class ConfigurationRefresherTest {
                 .boxed()
                 .sorted(Comparator.reverseOrder())
                 .map(id -> SampleFlow.of(1, id)
-                        .with("publishedVersionId", published + " ")
-                        .with("previousVersionId", published - 1 + " "))
+                        .with("publishedVersionId", published)
+                        .with("previousVersionId", published - 1))
                 .toArray(SampleFlow[]::new);
     }
 
@@ -638,18 +640,14 @@ class ConfigurationRefresherTest {
                 .orElseThrow()
                 .flow(1)
                 .orElseThrow()
-                .version(id)
+                .version(SampleFlow.id(id))
                 .orElseThrow();
     }
 
     private Set<Long> loadedVersions() {
-        return refresher
-                .current()
-                .orElseThrow()
-                .flow(1)
-                .orElseThrow()
-                .versions()
-                .keySet();
+        return refresher.current().orElseThrow().flow(1).orElseThrow().versions().values().stream()
+                .map(FlowVersion::number)
+                .collect(Collectors.toSet());
     }
 
     private void start(Duration startupTimeout, boolean required) throws ConfigurationLoadException {

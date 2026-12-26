@@ -26,7 +26,7 @@ final class RunCodec {
 
     byte[] write(long flowId, Run run) {
         Map<String, Object> json = begin(flowId, new RunReference(run.id(), run.flowVersionId()));
-        json.put(Field.STAGE, run.stageId());
+        json.put(Field.STAGE, run.stageKey());
         json.put(Field.COUNT, run.stageCount());
         json.put(Field.VISIT, run.visit());
         if (run.deviated()) {
@@ -60,7 +60,7 @@ final class RunCodec {
             json.put(Field.AUDIENCE, scope.audienceId());
         }
         json.put(Field.RUN, reference.runId());
-        json.put(Field.VERSION, reference.flowVersionId());
+        json.put(Field.VERSION, reference.flowVersionId().toString());
         return json;
     }
 
@@ -74,8 +74,8 @@ final class RunCodec {
             }
             requireSamePlace(flowId, json);
             RunReference reference = new RunReference(
-                    json.required(Field.RUN, JsonType.TEXT), json.required(Field.VERSION, JsonType.NUMBER));
-            return json.optional(Field.STAGE, JsonType.NUMBER).isEmpty()
+                    json.required(Field.RUN, JsonType.TEXT), json.required(Field.VERSION, JsonType.ID));
+            return json.optional(Field.STAGE, JsonType.TEXT).isEmpty()
                     ? FoundRun.of(reference)
                     : FoundRun.of(readRun(reference, json));
         } catch (JsonException exception) {
@@ -87,7 +87,7 @@ final class RunCodec {
         return new Run(
                 reference.runId(),
                 reference.flowVersionId(),
-                json.required(Field.STAGE, JsonType.NUMBER),
+                json.required(Field.STAGE, JsonType.TEXT),
                 json.required(Field.COUNT, JsonType.NUMBER),
                 json.required(Field.VISIT, JsonType.NUMBER),
                 json.optional(Field.DEVIATED, JsonType.FLAG).orElse(false),

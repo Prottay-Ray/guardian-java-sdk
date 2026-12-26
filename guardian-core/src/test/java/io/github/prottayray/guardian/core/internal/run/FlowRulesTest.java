@@ -268,7 +268,7 @@ class FlowRulesTest {
                 .stage("three", "requestMatcher", matcher));
 
         walk.pass("step", "step");
-        assertThat(walk.runs.get(1L).stageId()).isEqualTo(2);
+        assertThat(walk.runs.get(1L).stageKey()).isEqualTo("2");
         walk.pass("step");
         assertThat(walk.runs).isEmpty();
     }
@@ -287,7 +287,7 @@ class FlowRulesTest {
                 .pass("book");
 
         assertThat(walk.post("pay", Map.of("type", "cash"), true)).isEmpty();
-        assertThat(walk.runs.get(1L).stageId()).isEqualTo(3);
+        assertThat(walk.runs.get(1L).stageKey()).isEqualTo("3");
     }
 
     @Test
@@ -350,7 +350,7 @@ class FlowRulesTest {
         walk.pass("pay", "book", "confirm", "book", "pay");
 
         assertThat(walk.problems()).isEmpty();
-        assertThat(walk.runs.get(1L).stageId()).isEqualTo(2);
+        assertThat(walk.runs.get(1L).stageKey()).isEqualTo("2");
     }
 
     @Test

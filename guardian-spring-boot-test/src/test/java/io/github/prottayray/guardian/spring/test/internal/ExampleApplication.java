@@ -176,6 +176,11 @@ final class ExampleApplication implements AutoCloseable, DecisionListener {
         }
 
         @Override
+        public boolean knowsAllVersions(Instant now) {
+            return true;
+        }
+
+        @Override
         public void refreshSoon() {
             throw new AssertionError("Everything is loaded");
         }

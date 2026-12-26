@@ -34,11 +34,12 @@ final class ConfigurationReport {
         for (UnusableVersion unusable : configuration.unusableVersions()) {
             if (!unusableVersions.contains(unusable)) {
                 LOG.error(
-                        "Version {} of flow \"{}\" (flow {}) cannot be used. {}",
+                        "Version {} ({}) of flow \"{}\" (flow {}) cannot be used. {}",
                         unusable.versionNumber(),
+                        unusable.versionId(),
                         unusable.flowName(),
                         unusable.flowId(),
-                        unusable.problem());
+                        unusable.problem().text());
             }
         }
         unusableVersions = configuration.unusableVersions();

@@ -90,6 +90,11 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
     }
 
     @Override
+    public boolean knowsAllVersions(Instant now) {
+        return true;
+    }
+
+    @Override
     public void refreshSoon() {
         throw new AssertionError("Everything is loaded");
     }
@@ -130,7 +135,7 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
         // The time of Redis goes on by some milliseconds while a request is handled.
         long left = Duration.between(now, run.endsAt()).plusMillis(500).toSeconds();
         return Map.of(
-                "stageKey", version().stage(run.stageId()).orElseThrow().name(),
+                "stageKey", version().stage(run.stageKey()).orElseThrow().name(),
                 "stageCount", run.stageCount(),
                 "storagePolicy", run.isServerSide() ? "SERVER" : "CLIENT",
                 "expiresAfterMs", Duration.ofSeconds(left).toMillis(),

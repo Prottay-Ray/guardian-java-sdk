@@ -20,8 +20,8 @@ final class FlowFileReader {
 
     private static final long FORMAT_VERSION = 1;
     private static final String NAME = "name";
-    private static final Set<String> FLOW =
-            Set.of("formatVersion", NAME, "version", "contextPropagationEnabled", "stages", "connectors");
+    private static final Set<String> FLOW = Set.of(
+            "formatVersion", NAME, "version", "contextPropagationEnabled", "sharesRequests", "stages", "connectors");
     private static final Set<String> STAGE = Set.of(
             "stageKey",
             NAME,
@@ -63,6 +63,7 @@ final class FlowFileReader {
                 json.required(NAME, JsonType.TEXT),
                 json.optional("version", JsonType.NUMBER).orElse(1L),
                 json.required("contextPropagationEnabled", JsonType.FLAG),
+                json.optional("sharesRequests", JsonType.FLAG).orElse(false),
                 List.copyOf(stages),
                 List.copyOf(connectors));
     }

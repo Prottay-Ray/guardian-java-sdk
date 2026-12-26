@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
@@ -114,7 +115,7 @@ final class ConfigurationLoader {
     private boolean use(DeliveredSettings delivered) throws ConfigurationLoadException {
         try {
             FlowSettings loaded = FlowSettings.read(delivered);
-            List<Long> needed = loaded.versionsForNewRuns();
+            List<UUID> needed = loaded.versionsForNewRuns();
             versions.load(delivery, needed);
             if (!versions.hasAll(needed)) {
                 return false;

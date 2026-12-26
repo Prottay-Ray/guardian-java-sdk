@@ -7,6 +7,7 @@ import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
+import io.github.prottayray.guardian.core.internal.run.Moment;
 import io.github.prottayray.guardian.core.internal.run.RequestCheck;
 import io.github.prottayray.guardian.core.internal.run.RequestDecision;
 import io.github.prottayray.guardian.core.internal.run.RunOwners;
@@ -58,7 +59,7 @@ public final class FlowGuard {
                 flowId -> storage.cookies().find(request.cookies(), request.values(), flowId, now),
                 storage.store(),
                 new RunOwners(request.caller(), log),
-                now);
+                new Moment(now, source.knowsAllVersions(now)));
         List<FlowResult> results = new ArrayList<>();
         for (Flow flow : configuration.flows()) {
             check(check, flow).ifPresent(results::add);

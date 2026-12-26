@@ -5,25 +5,36 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * A flow with its current setting and every version that a run can have.
  *
+ * @param projectId changes when somebody moves the flow to another project
+ * @param deliveredVersionIds every version that a run can have, whether this instance can use it or not
  * @param versions all versions that can be used, by their ID
  * @param matchers the request matchers of this service in all of these versions, each of them once
  */
 public record Flow(
         long id,
+        long projectId,
         String name,
         boolean enabled,
         EnforcementMode enforcementMode,
-        Map<Long, FlowVersion> versions,
+        Set<UUID> deliveredVersionIds,
+        Map<UUID, FlowVersion> versions,
         VersionsForNewRuns versionsForNewRuns,
         List<Expression> matchers) {
 
     /** The version of a run that is in progress. Empty when it is not loaded yet or cannot be used. */
-    public Optional<FlowVersion> version(long versionId) {
+    public Optional<FlowVersion> version(UUID versionId) {
         return Optional.ofNullable(versions.get(versionId));
+    }
+
+    /** Whether guardian-server named this version. Then it is only not loaded yet, or cannot be used. */
+    public boolean isDelivered(UUID versionId) {
+        return deliveredVersionIds.contains(versionId);
     }
 
     /** Names of the stages of this service that need server-side storage, in any version. */

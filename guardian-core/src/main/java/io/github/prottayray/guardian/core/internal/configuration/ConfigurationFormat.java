@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ConfigurationFormat {
 
-    private static final String NAME = "guardian-configuration-2";
+    private static final String NAME = "guardian-configuration-3";
     private static final String ALGORITHM = "HmacSHA256";
     private static final int HEADER_PARTS = 4;
     private static final String NOT_READABLE = "It was not written by this version of Guardian";

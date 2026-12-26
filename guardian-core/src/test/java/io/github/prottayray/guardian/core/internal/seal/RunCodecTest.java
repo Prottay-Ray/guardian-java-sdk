@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.run.Owner;
 import io.github.prottayray.guardian.core.internal.run.Run;
+import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
@@ -14,8 +15,9 @@ import org.junit.jupiter.api.Test;
 class RunCodecTest {
 
     private static final Instant NOW = Instant.ofEpochMilli(1_000_000);
-    private static final String WITHOUT_OWNER = "{\"f\":1,\"w\":7,\"e\":1,\"r\":\"id\",\"v\":1,\"s\":2,\"n\":1,\"i\":0,"
-            + "\"b\":1000000,\"t\":1000000,\"x\":1060000,\"z\":1090000,\"c\":{\"a\":5}}";
+    private static final String WITHOUT_OWNER =
+            "{\"f\":1,\"w\":7,\"e\":1,\"r\":\"id\",\"v\":\"00000000-0000-4000-8000-000000000001\",\"s\":\"2\",\"n\":1,\"i\":0,"
+                    + "\"b\":1000000,\"t\":1000000,\"x\":1060000,\"z\":1090000,\"c\":{\"a\":5}}";
     private static final String WITH_OWNER = WITHOUT_OWNER.replace("\"c\":", "\"o\":\"abc\",\"c\":");
 
     private final RunCodec codec = new RunCodec(new KeyScope(1, null));
@@ -54,6 +56,17 @@ class RunCodecTest {
 
     private static Run run(Owner owner) {
         return new Run(
-                "id", 1, 2, 1, 0, false, NOW, NOW, NOW.plusSeconds(60), NOW.plusSeconds(90), owner, Map.of("a", 5L));
+                "id",
+                SampleFlow.id(1),
+                "2",
+                1,
+                0,
+                false,
+                NOW,
+                NOW,
+                NOW.plusSeconds(60),
+                NOW.plusSeconds(90),
+                owner,
+                Map.of("a", 5L));
     }
 }

@@ -10,6 +10,7 @@ record FileFlow(
         String name,
         long version,
         boolean contextPropagationEnabled,
+        boolean sharesRequests,
         List<FileStage> stages,
         List<FileConnector> connectors) {
 

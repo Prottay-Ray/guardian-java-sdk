@@ -159,7 +159,7 @@ public final class LoadingCost {
         Server(int flows) throws IOException {
             this.flows = flows;
             for (int id = 1; id <= flows * VERSIONS; id++) {
-                versions.put(Integer.toString(id), version(id));
+                versions.put(SampleFlow.id(id).toString(), version(id));
             }
             settings = settings();
             http = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -185,7 +185,7 @@ public final class LoadingCost {
         void change() {
             change++;
             int id = flows * VERSIONS + change;
-            versions.put(Integer.toString(id), version(id));
+            versions.put(SampleFlow.id(id).toString(), version(id));
             settings = settings();
         }
 
@@ -228,7 +228,7 @@ public final class LoadingCost {
                         .version(newest, newest)
                         .stage("a")
                         .build()
-                        .with("previousVersionId", Long.toString(previous)));
+                        .with("previousVersionId", previous));
                 for (int id = (flow - 1) * VERSIONS + 1; id <= flow * VERSIONS; id++) {
                     if (id != newest) {
                         its.add(FlowBuilder.flow(flow)
@@ -248,7 +248,7 @@ public final class LoadingCost {
         }
 
         private void answerSettings(HttpExchange exchange) throws IOException {
-            if (("\"s" + change + '"').equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
+            if (("W/\"s" + change + '"').equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
                 exchange.sendResponseHeaders(304, -1);
                 exchange.close();
             } else {
@@ -264,7 +264,9 @@ public final class LoadingCost {
             respond(exchange, ("{\"items\": [" + items + "]}").getBytes(StandardCharsets.UTF_8));
         }
 
-        private void respond(HttpExchange exchange, byte[] body) throws IOException {
+        private void respond(HttpExchange exchange, byte[] content) throws IOException {
+            byte[] body = FakeGuardianServer.pack(content);
+            exchange.getResponseHeaders().set("Content-Encoding", "gzip");
             bytes.addAndGet(body.length);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);

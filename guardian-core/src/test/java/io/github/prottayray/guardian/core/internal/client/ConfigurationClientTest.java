@@ -2,6 +2,7 @@ package io.github.prottayray.guardian.core.internal.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
@@ -43,8 +44,8 @@ class ConfigurationClientTest {
         DeliveredSettings settings = client.loadSettings(null).orElseThrow();
 
         assertThat(settings.flows()).hasSize(3);
-        assertThat(settings.flows().get(0).required("versionIds", JsonType.listOf(JsonType.NUMBER)))
-                .containsExactly(10L);
+        assertThat(settings.flows().get(0).required("versionIds", JsonType.listOf(JsonType.ID)))
+                .containsExactly(SampleFlow.id(10));
         assertThat(settings.audienceId()).isEqualTo("team-a");
         assertThat(server.requests())
                 .singleElement()
@@ -63,13 +64,15 @@ class ConfigurationClientTest {
 
     @Test
     void whenVersionIsNoLongerDelivered_thenItIsLeftOut() throws ConfigurationLoadException, JsonException {
-        List<JsonObject> versions = client.loadVersions(List.of(10L, 11L, 30L));
+        List<JsonObject> versions =
+                client.loadVersions(List.of(SampleFlow.id(10), SampleFlow.id(11), SampleFlow.id(30)));
 
         assertThat(versions).hasSize(2);
-        assertThat(versions.get(1).required("flowVersionId", JsonType.NUMBER)).isEqualTo(30);
+        assertThat(versions.get(1).required("flowVersionId", JsonType.ID)).isEqualTo(SampleFlow.id(30));
         assertThat(server.requests())
                 .singleElement()
-                .satisfies(request -> assertThat(request.uri()).endsWith("?ids=10,11,30"));
+                .satisfies(request -> assertThat(request.uri())
+                        .endsWith("?ids=%s,%s,%s".formatted(SampleFlow.id(10), SampleFlow.id(11), SampleFlow.id(30))));
     }
 
     @Test
@@ -131,6 +134,42 @@ class ConfigurationClientTest {
         });
 
         assertFails(Reason.UNREACHABLE, "The connection to " + server.url() + " failed");
+    }
+
+    @Test
+    void whenAnswerIsUnpacked_thenItCannotFillTheMemory() {
+        answerPacked(new byte[LimitedBody.MAX_SIZE + 1], 0);
+
+        assertFails(Reason.INVALID_ANSWER, "the answer has more than 67108864 bytes");
+    }
+
+    @Test
+    void whenPackedAnswerIsDamaged_thenNothingIsUsed() {
+        answerPacked("{}".getBytes(StandardCharsets.UTF_8), 5);
+
+        assertFails(Reason.INVALID_ANSWER, "The answer cannot be unpacked");
+    }
+
+    @Test
+    void whenProxyUnpacksAnswer_thenItIsReadToo() {
+        server.answerNext(exchange -> {
+            byte[] body = "{\"items\": []}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+        });
+
+        assertThatNoException().isThrownBy(() -> client.loadVersions(List.of(SampleFlow.id(10))));
+    }
+
+    private void answerPacked(byte[] body, int missingBytes) {
+        server.answerNext(exchange -> {
+            byte[] packed = FakeGuardianServer.pack(body);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.getResponseHeaders().set("Content-Encoding", "gzip");
+            exchange.sendResponseHeaders(200, packed.length - missingBytes);
+            exchange.getResponseBody().write(packed, 0, packed.length - missingBytes);
+        });
     }
 
     @Test

@@ -36,7 +36,7 @@ final class RunIndex {
     private static Set<ValueGroup> valuesOf(FlowVersion version, @Nullable Run run, @Nullable LimitedLog log) {
         Stage stage = run == null || !run.isServerSide()
                 ? null
-                : version.stage(run.stageId()).orElse(null);
+                : version.stage(run.stageKey()).orElse(null);
         Expression index = stage == null ? null : stage.identifier().indexParams();
         if (index == null) {
             return Set.of();
@@ -48,8 +48,8 @@ final class RunIndex {
                 log.write(
                         LOG,
                         Level.WARN,
-                        "The index parameters of stage \"" + stage.name() + "\" (" + stage.id()
-                                + ") failed, so no lookup finds the run. Requests of the user still do. "
+                        "The index parameters of stage \"" + stage.name()
+                                + "\" failed, so no lookup finds the run. Requests of the user still do. "
                                 + exception.getMessage());
             }
             return Set.of();

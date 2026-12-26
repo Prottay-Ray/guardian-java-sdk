@@ -1,6 +1,7 @@
 package io.github.prottayray.guardian.core.internal.client;
 
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
+import java.io.IOException;
 import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -25,6 +26,8 @@ final class SignedHttpClient {
     private static final String USER_AGENT = "guardian-java-sdk/"
             + Objects.requireNonNullElse(SignedHttpClient.class.getPackage().getImplementationVersion(), "development");
 
+    private static final String GZIP = "gzip";
+
     private final ServerConnection connection;
     private final RequestSigner signer;
     private final Duration timeout;
@@ -38,15 +41,16 @@ final class SignedHttpClient {
         this.clock = clock;
     }
 
-    HttpResponse<byte[]> get(String pathAndQuery, @Nullable String etag) throws ConfigurationLoadException {
+    ServerAnswer get(String pathAndQuery, @Nullable String etag) throws ConfigurationLoadException {
         URI uri = URI.create(connection.serverUrl() + pathAndQuery);
         HttpRequest.Builder request = HttpRequest.newBuilder(uri)
                 .header("Accept", "application/json, application/problem+json")
+                .header("Accept-Encoding", GZIP)
                 .header("User-Agent", USER_AGENT);
         signer.headers("GET", uri, "", clock.millis(), UUID.randomUUID().toString())
                 .forEach(request::header);
         if (etag != null) {
-            request.header("If-None-Match", '"' + etag + '"');
+            request.header("If-None-Match", "W/\"" + etag + '"');
         }
         return send(request.build());
     }
@@ -74,12 +78,11 @@ final class SignedHttpClient {
         return client;
     }
 
-    private HttpResponse<byte[]> send(HttpRequest request) throws ConfigurationLoadException {
+    private ServerAnswer send(HttpRequest request) throws ConfigurationLoadException {
         // The timeout of HttpRequest ends with the headers. This one also covers a body that stops halfway.
-        CompletableFuture<HttpResponse<byte[]>> response =
-                client().sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
+        CompletableFuture<HttpResponse<byte[]>> response = client().sendAsync(request, info -> new LimitedBody());
         try {
-            return response.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+            return unpack(response.get(timeout.toMillis(), TimeUnit.MILLISECONDS));
         } catch (TimeoutException exception) {
             throw new ConfigurationLoadException(
                     Reason.TIMEOUT,
@@ -95,6 +98,22 @@ final class SignedHttpClient {
             throw new ConfigurationLoadException(Reason.UNREACHABLE, "The application is stopping", exception);
         } finally {
             response.cancel(true);
+        }
+    }
+
+    private static ServerAnswer unpack(HttpResponse<byte[]> response) throws ConfigurationLoadException {
+        boolean isPacked = response.headers()
+                .firstValue("Content-Encoding")
+                .filter(GZIP::equalsIgnoreCase)
+                .isPresent();
+        try {
+            // An answer without a body, such as 304, can have the header too.
+            byte[] body =
+                    isPacked && response.body().length > 0 ? LimitedBody.unpack(response.body()) : response.body();
+            return new ServerAnswer(response.uri(), response.statusCode(), response.headers(), body);
+        } catch (IOException exception) {
+            throw new ConfigurationLoadException(
+                    Reason.INVALID_ANSWER, "The answer cannot be unpacked: " + exception.getMessage(), exception);
         }
     }
 

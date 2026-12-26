@@ -6,6 +6,7 @@ import io.github.prottayray.guardian.core.internal.json.JsonType;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -18,29 +19,31 @@ import org.jspecify.annotations.Nullable;
  */
 record FlowSetting(
         long flowId,
+        long projectId,
         String flowName,
         boolean enabled,
         EnforcementMode enforcementMode,
-        long publishedVersionId,
+        UUID publishedVersionId,
         Instant effectiveAt,
-        @Nullable Long previousVersionId,
-        List<Long> versionIds) {
+        @Nullable UUID previousVersionId,
+        List<UUID> versionIds) {
 
     static FlowSetting read(JsonObject flow, Duration clockDifference) throws JsonException {
         return new FlowSetting(
                 flow.required("id", JsonType.NUMBER),
+                flow.required("projectId", JsonType.NUMBER),
                 flow.required("name", JsonType.TEXT),
                 flow.required("enabled", JsonType.FLAG),
                 flow.required("enforcementMode", JsonType.constantOf(EnforcementMode.class)),
-                flow.required("publishedVersionId", JsonType.NUMBER),
+                flow.required("publishedVersionId", JsonType.ID),
                 flow.required("effectiveAt", JsonType.TIME).plus(clockDifference),
-                flow.optional("previousVersionId", JsonType.NUMBER).orElse(null),
-                flow.required("versionIds", JsonType.listOf(JsonType.NUMBER)));
+                flow.optional("previousVersionId", JsonType.ID).orElse(null),
+                flow.required("versionIds", JsonType.listOf(JsonType.ID)));
     }
 
-    List<Long> versionsForNewRuns() {
+    List<UUID> versionsForNewRuns() {
         return versionIds.stream()
-                .filter(id -> id == publishedVersionId || id.equals(previousVersionId))
+                .filter(id -> id.equals(publishedVersionId) || id.equals(previousVersionId))
                 .toList();
     }
 }

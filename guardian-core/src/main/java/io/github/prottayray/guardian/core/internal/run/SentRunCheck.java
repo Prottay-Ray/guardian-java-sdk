@@ -3,14 +3,13 @@ package io.github.prottayray.guardian.core.internal.run;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
-import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
 /** Checks a request with the run that the client sent, or to which it refers. */
 record SentRunCheck(
-        StageMatcher matcher, RunStore store, StageLocks locks, RunCheck runCheck, RunLookup lookup, Instant now) {
+        StageMatcher matcher, RunStore store, StageLocks locks, RunCheck runCheck, RunLookup lookup, Moment moment) {
 
     Optional<FlowResult> check(Flow flow, FoundRun found) {
         Run run = found.run();
@@ -33,13 +32,19 @@ record SentRunCheck(
             return lookup.check(flow, false);
         }
         return version == null
-                ? runCheck.newRuns()
-                        .start(flow)
-                        .or(() -> Optional.of(FlowResult.unavailable(
-                                flow,
-                                "version " + reference.flowVersionId()
-                                        + " of its run is not loaded or cannot be used")))
+                ? withoutVersion(flow, reference)
                 : runCheck.newRuns().startOr(flow, otherVersion(version));
+    }
+
+    private Optional<FlowResult> withoutVersion(Flow flow, RunReference reference) {
+        String name = "version " + reference.flowVersionId() + " of its run ";
+        if (moment.knowsAllVersions() && !flow.isDelivered(reference.flowVersionId())) {
+            // For example after somebody restored an older database of guardian-server.
+            return runCheck.newRuns().startOr(flow, new Problem(Rule.RUN, name + "does not exist here"));
+        }
+        return runCheck.newRuns()
+                .start(flow)
+                .or(() -> Optional.of(FlowResult.unavailable(flow, name + "is not loaded or cannot be used")));
     }
 
     private Optional<FlowResult> checkCandidates(
@@ -55,7 +60,7 @@ record SentRunCheck(
                 StageCandidates locked = runCheck.candidates(version, Objects.requireNonNull(lock.run()), lock, false);
                 result = runCheck.checkLocked(flow, locked, candidates, lock);
             } else {
-                result = runCheck.check(flow, runCheck.candidates(version, run, null, false), candidates, now);
+                result = runCheck.check(flow, runCheck.candidates(version, run, null, false), candidates, moment.now());
             }
             return result.isEmpty()
                     ? runCheck.newRuns().missingRun(flow, otherVersion(version))

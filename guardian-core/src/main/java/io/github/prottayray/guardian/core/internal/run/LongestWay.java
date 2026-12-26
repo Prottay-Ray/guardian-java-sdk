@@ -19,7 +19,7 @@ final class LongestWay {
     private final StoragePolicy storage;
     private final Duration limit;
     // A stage that is still being calculated has the longest time, which is right for a loop.
-    private final Map<Long, Duration> longestFrom = new HashMap<>();
+    private final Map<String, Duration> longestFrom = new HashMap<>();
 
     private LongestWay(FlowVersion version, StoragePolicy storage, Duration limit) {
         this.version = version;
@@ -40,7 +40,7 @@ final class LongestWay {
         if (state == null || state.storagePolicy() != storage) {
             return Duration.ZERO;
         }
-        Duration known = longestFrom.putIfAbsent(stage.id(), limit);
+        Duration known = longestFrom.putIfAbsent(stage.key(), limit);
         if (known != null) {
             return known;
         }
@@ -50,7 +50,7 @@ final class LongestWay {
                 .orElse(Duration.ZERO)
                 .plus(state.timeToLive());
         longest = longest.compareTo(limit) < 0 ? longest : limit;
-        longestFrom.put(stage.id(), longest);
+        longestFrom.put(stage.key(), longest);
         return longest;
     }
 }

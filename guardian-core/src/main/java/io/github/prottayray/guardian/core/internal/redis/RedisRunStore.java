@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 /** The runs of one environment and audience in Redis. Everything in them is encrypted. */
 final class RedisRunStore implements RunStore {
@@ -63,9 +64,9 @@ final class RedisRunStore implements RunStore {
     }
 
     @Override
-    public List<RunReference> find(Map<Long, Set<ValueGroup>> wanted) throws RunLockException {
+    public List<RunReference> find(Map<UUID, Set<ValueGroup>> wanted) throws RunLockException {
         List<String> names = new ArrayList<>();
-        List<Long> versions = new ArrayList<>();
+        List<UUID> versions = new ArrayList<>();
         wanted.forEach((version, groups) -> groups.stream()
                 .flatMap(group -> indexKeys.all(version, group).stream())
                 .forEach(name -> {
@@ -77,7 +78,7 @@ final class RedisRunStore implements RunStore {
             Set<RunReference> found = new LinkedHashSet<>();
             for (int index = 0; index < answer.size(); index += 2) {
                 // Lua counts from 1.
-                long version = versions.get(Integer.parseInt(answer.get(index)) - 1);
+                UUID version = versions.get(Integer.parseInt(answer.get(index)) - 1);
                 found.add(new RunReference(answer.get(index + 1), version));
             }
             return List.copyOf(found);

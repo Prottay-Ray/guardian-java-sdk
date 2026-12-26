@@ -7,17 +7,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /** Has the versions of one flow and decides which of them new runs use. */
 final class DeliveredFlow {
 
     private final FlowSetting setting;
-    private final Map<Long, CompiledVersion> versions = new LinkedHashMap<>();
+    private final Map<UUID, CompiledVersion> versions = new LinkedHashMap<>();
 
     DeliveredFlow(FlowSetting setting, LoadedVersions loaded) {
         this.setting = setting;
-        for (long id : setting.versionIds()) {
+        for (UUID id : setting.versionIds()) {
             CompiledVersion version = loaded.get(id);
             if (version != null) {
                 versions.put(id, version);
@@ -35,16 +37,18 @@ final class DeliveredFlow {
      * @param lastUsed the version that new runs of this instance used so far, or null
      */
     Flow toFlow(@Nullable FlowVersion lastUsed) {
-        Map<Long, FlowVersion> usable = new LinkedHashMap<>();
+        Map<UUID, FlowVersion> usable = new LinkedHashMap<>();
         versions.values().stream()
                 .filter(version -> version.version() != null)
                 .forEach(version -> usable.put(version.id(), version.version()));
-        FlowVersion previous = usable.get(setting.previousVersionId());
+        FlowVersion previous = setting.previousVersionId() == null ? null : usable.get(setting.previousVersionId());
         return new Flow(
                 setting.flowId(),
+                setting.projectId(),
                 setting.flowName(),
                 setting.enabled(),
                 setting.enforcementMode(),
+                Set.copyOf(setting.versionIds()),
                 Map.copyOf(usable),
                 new VersionsForNewRuns(previous, setting.effectiveAt(), published(usable, previous, lastUsed)),
                 matchers(usable.values()));
@@ -55,13 +59,13 @@ final class DeliveredFlow {
         return versions.stream()
                 .flatMap(version -> version.stages().stream())
                 .filter(Stage::ownedByThisService)
-                .map(stage -> stage.identifier().requestMatcher())
+                .map(Stage::requestMatcher)
                 .distinct()
                 .toList();
     }
 
     private @Nullable FlowVersion published(
-            Map<Long, FlowVersion> usable, @Nullable FlowVersion previous, @Nullable FlowVersion lastUsed) {
+            Map<UUID, FlowVersion> usable, @Nullable FlowVersion previous, @Nullable FlowVersion lastUsed) {
         // The server leaves out a published version that no longer has a stage in this service.
         if (!setting.versionIds().contains(setting.publishedVersionId())) {
             return null;

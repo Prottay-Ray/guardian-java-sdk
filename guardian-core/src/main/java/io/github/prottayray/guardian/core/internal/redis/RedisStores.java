@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /** What Guardian keeps in Redis: the runs, and the last configuration. */
 public interface RedisStores extends RunStores, AutoCloseable {
@@ -99,7 +100,7 @@ public interface RedisStores extends RunStores, AutoCloseable {
         }
 
         @Override
-        public List<RunReference> find(Map<Long, Set<ValueGroup>> wanted) throws RunLockException {
+        public List<RunReference> find(Map<UUID, Set<ValueGroup>> wanted) throws RunLockException {
             throw notConfigured();
         }
 
