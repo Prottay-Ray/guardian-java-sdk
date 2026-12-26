@@ -55,7 +55,6 @@ subprojects {
     apply(plugin = "checkstyle")
     apply(plugin = "pmd")
     apply(plugin = "maven-publish")
-    apply(plugin = "signing")
     apply(plugin = "org.cyclonedx.bom")
 
     configure<JavaPluginExtension> {
@@ -181,16 +180,6 @@ subprojects {
         }
     }
 
-    // Only a release has the key. The names of the variables are in docs/releasing.md.
-    configure<SigningExtension> {
-        val key = providers.environmentVariable("GUARDIAN_SIGNING_KEY").orNull
-        isRequired = key != null
-        if (key != null) {
-            useInMemoryPgpKeys(key, providers.environmentVariable("GUARDIAN_SIGNING_PASSWORD").orNull)
-            sign(the<PublishingExtension>().publications)
-        }
-    }
-
     tasks.withType<PublishToMavenRepository>().configureEach {
         dependsOn(rootProject.tasks.named("cleanCentralFiles"))
     }
@@ -206,7 +195,6 @@ val checkRelease =
     tasks.register("checkRelease") {
         description = "Fails when this version cannot be released."
         val version = project.version.toString()
-        val hasKey = providers.environmentVariable("GUARDIAN_SIGNING_KEY").map { it.isNotBlank() }.orElse(false)
         val changelog = providers.fileContents(layout.projectDirectory.file("CHANGELOG.md")).asText
         doLast {
             check(Regex("""\d+\.\d+\.\d+""").matches(version)) {
@@ -215,7 +203,6 @@ val checkRelease =
             check("## [$version]" in changelog.get()) {
                 "CHANGELOG.md has no section [$version]. Rename the section [Unreleased]"
             }
-            check(hasKey.get()) { "GUARDIAN_SIGNING_KEY is missing. docs/releasing.md says how to create the key" }
         }
     }
 
@@ -223,14 +210,15 @@ cleanCentralFiles { mustRunAfter(checkRelease) }
 
 tasks.register<Zip>("centralBundle") {
     group = "publishing"
-    description = "Creates the signed file for Maven Central. Uploads nothing."
+    description = "Creates the file for Maven Central, without signatures. Uploads nothing."
     dependsOn(checkRelease)
     subprojects.forEach { dependsOn("${it.path}:publishMavenPublicationToCentralRepository") }
     from(centralFiles) {
-        // Maven Central writes its own, and wants no checksums of signatures.
-        exclude("**/maven-metadata.xml*", "**/*.asc.*")
+        // Maven Central writes its own.
+        exclude("**/maven-metadata.xml*")
     }
-    archiveFileName = "guardian-java-sdk-${project.version}.zip"
+    // No plugin of this build ever sees the key: .github/scripts/sign-bundle.sh signs it afterwards.
+    archiveFileName = "guardian-java-sdk-${project.version}-unsigned.zip"
     destinationDirectory = layout.buildDirectory.dir("central")
 }
 

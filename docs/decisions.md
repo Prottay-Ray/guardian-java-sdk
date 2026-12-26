@@ -959,12 +959,15 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 **Agreed:** the SDK is published to Maven Central, in three steps that somebody has to start: create a tag, start the workflow, and publish the checked bundle on the page of Maven Central. The workflow can never publish on its own, because a version on Maven Central cannot be taken back. [releasing.md](releasing.md) has the steps.
 
 - **The group is `io.github.prottay-ray`,** the namespace that Maven Central gives to the GitHub name `Prottay-Ray`. Java does not allow a hyphen in the name of a package, so the packages begin with `io.github.prottayray`.
-- **The tests run in a job without secrets.** The job that has the key and the token runs only what creates and uploads the files. It uses no cache, because another workflow could have put something into it.
-- **Gradle's own plugins sign and write the files,** and a short script with `curl` uploads them. Plugins that do all of this exist, but they would be more code that sees the key.
-- **One plugin is new: CycloneDX.** It writes the SBOM, the list of all libraries, including those inside the jar of `guardian-core`, which no other file names. It runs only in the build, and nothing of it gets into the SDK. It brings about 50 libraries into the build that also signs, so their versions are locked, and checked for known vulnerabilities like all others.
+- **The tests and the build run in jobs without secrets.** They use no cache, because another workflow could have put something into it.
+- **No plugin of the build sees the key.** The job that has the key and the token runs no Gradle, only two short scripts: one signs with `gpg`, the other uploads with `curl`. A plugin that somebody took over could still change the files before they are signed, but it cannot steal the key and sign something later.
+- **One plugin is new: CycloneDX.** It writes the SBOM, the list of all libraries, including those inside the jar of `guardian-core`, which no other file names. It runs only in the build, and nothing of it gets into the SDK. It brings about 50 libraries into the build, so their versions are locked, and checked for known vulnerabilities like all others.
 - `./gradlew centralBundle` creates the same files on any computer, so the whole way up to the upload can be tried without publishing.
 
-**Rejected:** publishing with every tag. A tag is quickly created by mistake.
+**Rejected:**
+
+- Publishing with every tag. A tag is quickly created by mistake.
+- A file with the checksums of all libraries of the build (`verification-metadata.xml`). It would notice when a repository delivers another file for the same version. But every update of a library would need a change by hand, also those of Dependabot, and whoever writes the checksums takes them from the same repository. Maven Central does not change a version, the lock files fix all versions, and the scan looks for known vulnerabilities. A plugin that was taken over with a new version would pass this check too.
 
 ### 37. What stays the same in 1.x
 

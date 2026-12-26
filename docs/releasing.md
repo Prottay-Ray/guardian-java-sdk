@@ -86,7 +86,7 @@ Versions follow [Semantic Versioning](https://semver.org). [Decision 37](decisio
    gh workflow run release.yml --ref v1.0.0
    ```
 
-5. The first job runs all tests, without any secret. Then GitHub asks you to approve the second one, which signs, uploads, and waits until Maven Central has checked the bundle. It fails with the reasons when something is missing.
+5. The first job runs all tests, and the second one creates the bundle, both without any secret. Then GitHub asks you to approve the third one, which signs, uploads, and waits until Maven Central has checked the bundle. It fails with the reasons when something is missing.
 6. At [Deployments](https://central.sonatype.com/publishing/deployments), look at the files. **Publish** makes them public, and there is no way back. **Drop** removes them, and you can start again with the same number.
 7. Create a release on GitHub from the tag, with the text of the changelog.
 8. When the next version is not a patch, set it in `gradle.properties`, such as `1.1.0-SNAPSHOT`.
@@ -106,6 +106,12 @@ It takes a while until the files are at `https://repo1.maven.org/maven2/io/githu
 This creates the same bundle on your computer and uploads nothing. The changelog needs a section for the version:
 
 ```bash
+./gradlew centralBundle -Pversion=1.0.0
+```
+
+Then sign it. The script needs `gpg`, `zip` and `unzip`:
+
+```bash
 export GUARDIAN_SIGNING_KEY="$(gpg --armor --export-secret-keys <fingerprint>)"
 ```
 
@@ -114,7 +120,7 @@ read -rs GUARDIAN_SIGNING_PASSWORD && export GUARDIAN_SIGNING_PASSWORD
 ```
 
 ```bash
-./gradlew centralBundle -Pversion=1.0.0
+.github/scripts/sign-bundle.sh build/central/guardian-java-sdk-1.0.0-unsigned.zip build/central/guardian-java-sdk-1.0.0.zip
 ```
 
 The result is `build/central/guardian-java-sdk-1.0.0.zip`. Each of the three modules has its jar, sources, Javadoc, POM, Gradle metadata, and a list of all libraries in it (`-cyclonedx.json`, an SBOM in the format CycloneDX). Each of these files has a signature and checksums.
