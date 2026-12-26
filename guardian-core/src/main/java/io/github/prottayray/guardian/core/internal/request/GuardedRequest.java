@@ -48,8 +48,8 @@ public final class GuardedRequest {
                         .map(result -> new RunContext(
                                 result.flow(),
                                 Objects.requireNonNull(result.execution()),
-                                result.isEnforced(),
                                 storage.contextSize(),
+                                clock,
                                 log))
                         .toList(),
                 log);

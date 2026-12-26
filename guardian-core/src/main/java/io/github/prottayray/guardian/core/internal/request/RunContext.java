@@ -1,11 +1,12 @@
 package io.github.prottayray.guardian.core.internal.request;
 
+import io.github.prottayray.guardian.core.internal.configuration.EnforcementMode;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.run.RunLock;
 import io.github.prottayray.guardian.core.internal.run.StageExecution;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -19,17 +20,17 @@ public final class RunContext {
     private static final Logger LOG = LoggerFactory.getLogger(RunContext.class);
 
     private final Flow flow;
-    private final boolean enforced;
     private final ContextSize size;
+    private final Clock clock;
     private final LimitedLog log;
     private StageExecution execution;
     private Map<String, Object> values;
 
-    RunContext(Flow flow, StageExecution execution, boolean enforced, ContextSize size, LimitedLog log) {
+    RunContext(Flow flow, StageExecution execution, ContextSize size, Clock clock, LimitedLog log) {
         this.flow = flow;
         this.execution = execution;
-        this.enforced = enforced;
         this.size = size;
+        this.clock = clock;
         this.log = log;
         this.values = execution.context();
     }
@@ -52,7 +53,7 @@ public final class RunContext {
         try {
             return value == null ? Optional.empty() : Optional.of(ContextValues.toType(key, value, type));
         } catch (IllegalArgumentException exception) {
-            if (enforced) {
+            if (isEnforced()) {
                 throw exception;
             }
             log.write(LOG, Level.ERROR, name() + ", which is not enforced: " + exception.getMessage());
@@ -73,7 +74,7 @@ public final class RunContext {
     }
 
     boolean isEnforced() {
-        return enforced;
+        return flow.enforcementMode() == EnforcementMode.ENFORCE;
     }
 
     Map<String, Object> values() {
@@ -92,7 +93,7 @@ public final class RunContext {
         Map<String, Object> changed = new LinkedHashMap<>(values);
         changed.put(key, ContextValues.toStored(key, value));
         if (execution.keepsContext()) {
-            execution.succeed(changed, Instant.now()).ifPresent(next -> size.requireFits(flow.id(), next, name()));
+            execution.succeed(changed, clock.instant()).ifPresent(next -> size.requireFits(flow.id(), next, name()));
         }
         return changed;
     }
