@@ -271,7 +271,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 
 ## Not in version 1
 
-WebFlux, stages that are not HTTP requests, parallel branches that wait for each other, Redis Cluster, several cookies, API keys, and a guarantee that business logic runs exactly once.
+WebFlux (an application that uses it does not start with Guardian, and says why), stages that are not HTTP requests, parallel branches that wait for each other, Redis Cluster, several cookies, API keys, and a guarantee that business logic runs exactly once.
 
 ## Contributing and security
 

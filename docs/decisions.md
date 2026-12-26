@@ -62,6 +62,8 @@ Java 8 was considered for wider adoption and rejected. The SDK's main libraries 
 
 Spring Boot 3.5 gets no more free updates: 3.5.16 is the last release, and some of its vulnerabilities are only fixed in Spring Boot 4 or with commercial support. The SDK keeps supporting it, because many companies still use it and the starter does not bring it along. We recommend Spring Boot 4.
 
+**WebFlux:** a reactive application does not start with Guardian, and the message says why. If Guardian only stayed out of the way, the application would answer every request as if all were well, although nobody checks its flows. With `guardian.enabled=false` it starts. Applications without a web server get a `FlowContext` that is always empty, and nothing else.
+
 These parts differ between 3.5.16 and 4.2.1:
 
 | Part | Spring Boot 3.5 | Spring Boot 4.2 |

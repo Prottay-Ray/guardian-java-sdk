@@ -36,6 +36,16 @@ class StartupFailureTest {
     }
 
     @Test
+    void whenApplicationIsReactive_thenMessageSaysThatGuardianCannotProtectIt(CapturedOutput output) {
+        startApplication("spring.main.web-application-type=reactive");
+
+        assertThat(output)
+                .contains("Guardian works only in Servlet applications (Spring MVC)")
+                .contains("remove its starter or set guardian.enabled=false")
+                .doesNotContain("guardian.server-url is missing");
+    }
+
+    @Test
     void whenValuesAreWrong_thenMessageSaysWhatIsAllowed(CapturedOutput output) {
         startApplication(
                 "guardian.server-url=https://admin:my-password@guardian.example.com",

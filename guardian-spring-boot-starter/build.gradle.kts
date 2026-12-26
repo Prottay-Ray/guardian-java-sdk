@@ -42,6 +42,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-security")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-web")
+    // Applications that Guardian cannot protect. With both, Spring Boot starts a Servlet application.
+    testImplementation("org.springframework:spring-webflux")
     testImplementation("io.lettuce:lettuce-core")
     testImplementation(libs.micrometer.prometheus)
     // Old enough to break CEL, if it were not part of guardian-core under other package names.
@@ -70,6 +72,7 @@ dependencies {
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-security")
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-test")
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-webmvc")
+    "boot4TestImplementation"("org.springframework:spring-webflux")
     "boot4TestImplementation"("io.lettuce:lettuce-core")
     "boot4TestImplementation"(libs.micrometer.prometheus)
     "boot4TestImplementation"(libs.protobuf.old)

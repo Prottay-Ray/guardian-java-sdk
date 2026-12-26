@@ -17,6 +17,7 @@ import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.context.runner.ReactiveWebApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 
 class GuardianAutoConfigurationTest {
@@ -91,6 +92,14 @@ class GuardianAutoConfigurationTest {
                         .hasNotFailed()
                         .hasSingleBean(FlowContext.class)
                         .doesNotHaveBean(ConfigurationRefresher.class));
+    }
+
+    @Test
+    void whenReactiveApplicationSwitchesGuardianOff_thenOnlyTheContextIsThere() {
+        new ReactiveWebApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(GuardianAutoConfiguration.class))
+                .withPropertyValues("guardian.enabled=false")
+                .run(context -> assertThat(context).hasNotFailed().hasSingleBean(FlowContext.class));
     }
 
     @Test
