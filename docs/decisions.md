@@ -176,7 +176,7 @@ A run can last 30 days, so a flow that changes often has many versions in use. L
 - The settings can change while the versions are loaded. The server then leaves out a version, and the SDK asks for the settings again, up to 3 times.
 - `If-None-Match` is only sent when all versions are there. guardian-server uses it to show which instances are up to date.
 
-**Memory:** expressions with the same text are compiled once and shared. 50 flows with 20 versions of 15 stages then need 13 to 22 MB. Only when each version changes every expression, it is 151 MB. **Rejected:** compiling older versions when a request needs them. It would only help in this unlikely case, and the first request would wait for the compiler.
+**Memory:** expressions with the same text are compiled once and shared. 50 flows with 20 versions of 15 stages then need 14 to 24 MB. Only when each version changes every expression, it is 158 MB. **Rejected:** compiling older versions when a request needs them. It would only help in this unlikely case, and the first request would wait for the compiler.
 
 **Redis is optional.** Without properties for `guardian.redis`, everything that only uses `CLIENT` works, and nothing is reported. A stage needs Redis when its run can be there before or after it, or when it uses a lookup. If such a stage of this service is delivered without Redis being configured:
 
