@@ -10,9 +10,11 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -34,6 +36,7 @@ final class ServletValues {
         Map<String, Object> values = new LazyValues(Map.of(
                 "method", () -> method(request),
                 "path", () -> path(request),
+                "segments", () -> segments(request),
                 "headers",
                         () -> HeaderValues.toMap(
                                 Collections.list(request.getHeaderNames()),
@@ -49,12 +52,16 @@ final class ServletValues {
         return HttpMethod.HEAD.name().equals(method) ? HttpMethod.GET.name() : method;
     }
 
+    private static String path(HttpServletRequest request) {
+        return "/" + String.join("/", segments(request));
+    }
+
     /**
      * Repeated slashes count as one, as they do for a server that looks for a servlet. A path with {@code .} or
      * {@code ..} has no value: a server follows them and Spring does not, so nobody knows here which handler comes.
      */
-    private static String path(HttpServletRequest request) {
-        StringBuilder path = new StringBuilder();
+    private static List<String> segments(HttpServletRequest request) {
+        List<String> segments = new ArrayList<>();
         for (PathContainer.Element element : RequestPath.parse(request.getRequestURI(), request.getContextPath())
                 .pathWithinApplication()
                 .elements()) {
@@ -65,11 +72,11 @@ final class ServletValues {
                 }
                 if (!name.isEmpty()) {
                     // An encoded slash belongs to the segment and does not separate two of them.
-                    path.append('/').append(name.replace("/", "%2F"));
+                    segments.add(name.replace("/", "%2F"));
                 }
             }
         }
-        return path.isEmpty() ? "/" : path.toString();
+        return List.copyOf(segments);
     }
 
     private static Map<String, String> parameters(GuardedServletRequest request) {

@@ -228,7 +228,7 @@ A flow can span services. If service A starts a run on version 2 before service 
 
 ### 6. Values in expressions
 
-The server fixes the names: `request.method`, `path`, `headers`, `query`, `body`, and `response.statusCode`, `headers`, `body`. The console already relies on the rules marked with †.
+The server fixes the names: `request.method`, `path`, `segments`, `headers`, `query`, `body`, and `response.statusCode`, `headers`, `body`. The console already relies on the rules marked with †.
 
 **Principle:** an expression sees what Spring gives to the handler. Every difference between the two is a way around the checks. The cases below were tried with Spring Boot 3.5.16 and 4.2.1.
 
@@ -236,6 +236,7 @@ The server fixes the names: `request.method`, `path`, `headers`, `query`, `body`
 |---|---|
 | `method` | Upper case. **`HEAD` appears as `GET`**, because Spring serves it with the handler for `GET` |
 | `path` | Without the context path and query. Percent-encoding is decoded and path parameters are removed, one segment at a time. Repeated slashes count as one, and a trailing slash is removed. An encoded slash stays `%2F`. **A path with `.` or `..` is an expression error** |
+| `segments` | The parts of `path` as a list of texts, so that a check can take the ID out of a path: `/trips/7/payment` gives `["trips", "7", "payment"]`, and `/` an empty list. A part that the path does not have is an expression error. `path-examples.json` says how paths are read, for both sides |
 | `headers` | Names in lower case †. Values are text †. Repeated headers are joined with `, ` |
 | `query` | Text †. **All parameters that `@RequestParam` reads:** the query string, and the fields of a form or multipart body. Repeated ones are joined with a comma, as Spring does for a `String` |
 | `body` | JSON as it is, with objects as maps. A form as a map with the same values as `query`. **No body is an empty map** |
@@ -305,7 +306,7 @@ The server warns about such a matcher.
 
 **The log names the part of a check that failed,** because a check often has several, joined with `&&`. It shows the text of this part from the console, never a value of the request. The name of the error in CEL, `OVERLOAD_NOT_FOUND`, told nobody that a text was mixed with a number, so the log says this in words. Comparing them with `==` is no error in CEL but false, and then the log says it too.
 
-- Only checks of requests and responses have this. Matchers are false for almost every request, and there are hundreds of them.
+- Only checks of requests and responses have this. Matchers are false for almost every request, and there are hundreds of them. An expression that fails is always named, also a matcher or a lookup.
 - The client does not see any of it.
 
 ### 8. Monitor and context-only modes

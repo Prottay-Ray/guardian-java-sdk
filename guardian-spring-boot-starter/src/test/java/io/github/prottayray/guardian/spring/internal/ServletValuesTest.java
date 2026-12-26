@@ -1,21 +1,30 @@
 package io.github.prottayray.guardian.spring.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.prottayray.guardian.core.internal.expression.UnreadableValueException;
+import io.github.prottayray.guardian.core.internal.json.JsonException;
+import io.github.prottayray.guardian.core.internal.json.JsonReader;
 import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.spring.Browser;
 import io.github.prottayray.guardian.spring.TestApplication;
 import jakarta.servlet.Filter;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -62,16 +71,34 @@ class ServletValuesTest {
         assertThat(send("POST", sent, JSON, "").get("path")).isEqualTo(seen);
     }
 
-    /** Tomcat refuses such a request, but an application can allow it. */
-    @Test
-    void whenSegmentContainsAnEncodedSlash_thenItStaysEncoded() {
-        GuardedServletRequest request =
-                new GuardedServletRequest(new MockHttpServletRequest("POST", "/pay/a%2Fb/c"), LIMIT);
+    /** Without a server, because Tomcat refuses some of these requests. An application can allow them. */
+    @ParameterizedTest
+    @MethodSource("examplesOfPaths")
+    void whenPathIsInTheSharedExamples_thenPathAndSegmentsAreAsThere(
+            String target, @Nullable String path, @Nullable List<String> segments) {
+        MockHttpServletRequest sent = new MockHttpServletRequest("GET", "/shop" + target.split("\\?")[0]);
+        sent.setContextPath("/shop");
+        Map<String, ?> values = ServletValues.of(new GuardedServletRequest(sent, LIMIT), "guardian-", Caller.notAsked())
+                .values();
 
-        assertThat(ServletValues.of(request, "guardian-", Caller.notAsked())
-                        .values()
-                        .get("path"))
-                .isEqualTo("/pay/a%2Fb/c");
+        if (path == null) {
+            assertThatThrownBy(() -> values.get("path")).isInstanceOf(UnreadableValueException.class);
+            assertThatThrownBy(() -> values.get("segments")).isInstanceOf(UnreadableValueException.class);
+        } else {
+            assertThat(values.get("path")).isEqualTo(path);
+            assertThat(values.get("segments")).isEqualTo(segments);
+        }
+    }
+
+    /** The file is a copy of the one in guardian-server, which tests against it too. */
+    static Stream<Arguments> examplesOfPaths() throws IOException, JsonException {
+        try (InputStream file = ServletValuesTest.class.getResourceAsStream("/path-examples.json")) {
+            Map<?, ?> content = (Map<?, ?>) JsonReader.read(file.readAllBytes());
+            return ((List<?>) content.get("paths"))
+                    .stream()
+                            .map(Map.class::cast)
+                            .map(row -> Arguments.of(row.get("target"), row.get("path"), row.get("segments")));
+        }
     }
 
     @ParameterizedTest
@@ -183,7 +210,7 @@ class ServletValuesTest {
                                 "guardian-",
                                 Caller.notAsked())
                         .values();
-                for (String name : List.of("method", "path", "headers", "query", "body")) {
+                for (String name : List.of("method", "path", "segments", "headers", "query", "body")) {
                     try {
                         SEEN.put(name, values.get(name));
                     } catch (UnreadableValueException exception) {

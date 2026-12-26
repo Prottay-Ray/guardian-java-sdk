@@ -49,7 +49,8 @@ class CheckPartsTest {
         "request.body.tripId == context.tripId",
         "context.tripId == request.body.tripId",
         "context.tripId == '4111'",
-        "5 == request.body.tripId"
+        "5 == request.body.tripId",
+        "(request.method == 'GET' || request.body.tripId == context.tripId)"
     })
     void whenTextIsComparedWithNumber_thenReasonSaysSo(String source) throws ExpressionException {
         assertThat(check("request.method == 'POST' && " + source).findFailedPart(VARIABLES))
@@ -78,6 +79,25 @@ class CheckPartsTest {
                 .withMessageContaining("a text and a number")
                 .withMessageContaining("string(context.tripId)")
                 .satisfies(exception -> assertThat(exception.getMessage()).doesNotContain("OVERLOAD"));
+    }
+
+    @Test
+    void whenAnotherComparisonIsTheReason_thenNothingIsSaidAboutTypes() throws ExpressionException {
+        assertThat(check("!(request.body.tripId == context.tripId || request.method == 'POST')")
+                        .findFailedPart(VARIABLES))
+                .hasValueSatisfying(reason -> assertThat(reason).doesNotContain("a text with a number"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"REQUEST_MATCHER, request.segments[1] == 'x'", "LOOKUP_PARAMS, {'trip': [request.segments[1]]}"})
+    void whenMatcherOrLookupHasError_thenMessageNamesTheExpression(ExpressionKind kind, String source)
+            throws ExpressionException {
+        Expression expression = compiler.compile(kind, source);
+        Map<String, Object> variables = Map.of("request", Map.of("segments", List.of("trips")));
+
+        assertThatExceptionOfType(ExpressionException.class)
+                .isThrownBy(() -> expression.evaluate(variables))
+                .withMessageEndingWith(" in " + source);
     }
 
     @Test

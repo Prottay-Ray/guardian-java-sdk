@@ -30,6 +30,7 @@ The first release will be 1.0.0.
 - [Applications of every kind](docs/applications.md) says how Guardian works with Spring Security, proxies, CORS, a servlet path, virtual threads, native images and more
 - An application with WebFlux does not start with Guardian, and says why. Without this, nobody would check its flows
 - The last stage of a flow can use server-side storage, so that a flow with a cookie ends exactly once, for example with one payment. Only a marker is stored
+- `request.segments` has the parts of the path, so that a check can compare the ID in it: `request.segments[1] == string(context.tripId)`
 - Several flows can share a request, such as one payment page for hotels and tours. A version says `sharesRequests`, and then an enforced flow of the same project can allow the request with a run from before
 
 ### Changed

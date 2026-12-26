@@ -1,21 +1,18 @@
 package io.github.prottayray.guardian.core.internal.expression;
 
-import dev.cel.common.ast.CelConstant;
 import dev.cel.common.ast.CelExpr;
 import dev.cel.common.ast.CelExpr.ExprKind.Kind;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.BiPredicate;
 import java.util.stream.Stream;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Says for most requests without CEL that a condition is false. An application can have hundreds of matchers, and
  * almost every request fails all of them because of its method or path.
  *
- * <p>It only knows comparisons of {@code request.method} and {@code request.path} with a text, joined with
- * {@code &&} and {@code ||}. In CEL, {@code false && x} is false whatever x is, also when x fails. So the answer is
+ * <p>It only knows comparisons of {@code request.method}, {@code request.path}, a part of {@code request.segments} and
+ * their number with a constant, joined with {@code &&} and {@code ||}. In CEL, {@code false && x} is false whatever x is, also when x fails. So the answer is
  * always the one of CEL.
  */
 @FunctionalInterface
@@ -37,11 +34,12 @@ interface QuickCheck {
             case "_&&_" -> anyFalse(of(operands.get(0)), of(operands.get(1)));
             case "_||_" -> bothFalse(of(operands.get(0)), of(operands.get(1)));
             case "_==_" -> {
-                boolean isFieldFirst = operands.get(0).getKind() == Kind.SELECT;
-                yield compare(operands.get(isFieldFirst ? 0 : 1), operands.get(isFieldFirst ? 1 : 0), String::equals);
+                boolean isConstantFirst = operands.get(0).getKind() == Kind.CONSTANT;
+                yield compare(
+                        operands.get(isConstantFirst ? 1 : 0), operands.get(isConstantFirst ? 0 : 1), Object::equals);
             }
-            case "startsWith" -> compare(operands.get(0), operands.get(1), String::startsWith);
-            case "endsWith" -> compare(operands.get(0), operands.get(1), String::endsWith);
+            case "startsWith" -> compare(operands.get(0), operands.get(1), textCheck(String::startsWith));
+            case "endsWith" -> compare(operands.get(0), operands.get(1), textCheck(String::endsWith));
             default -> UNKNOWN;
         };
     }
@@ -57,34 +55,25 @@ interface QuickCheck {
         return request -> left.isFalse(request) && right.isFalse(request);
     }
 
-    private static QuickCheck compare(CelExpr field, CelExpr text, BiPredicate<String, String> comparison) {
-        String name = fieldOfRequest(field);
-        if (name == null
-                || text.getKind() != Kind.CONSTANT
-                || text.constant().getKind() != CelConstant.Kind.STRING_VALUE) {
+    private static BiPredicate<Object, Object> textCheck(BiPredicate<String, String> comparison) {
+        return (value, expected) ->
+                !(value instanceof String text && expected instanceof String part) || comparison.test(text, part);
+    }
+
+    private static QuickCheck compare(CelExpr value, CelExpr constant, BiPredicate<Object, Object> comparison) {
+        RequestPart part = RequestPart.of(value);
+        Object expected = RequestPart.constantOf(constant);
+        if (part == null || expected == null) {
             return UNKNOWN;
         }
-        String expected = Objects.requireNonNull(text.constant().stringValue());
         return request -> {
             try {
-                return request.get(name) instanceof String value && !comparison.test(value, expected);
+                Object actual = part.read(request);
+                return actual != null && actual.getClass() == expected.getClass() && !comparison.test(actual, expected);
             } catch (UnreadableValueException exception) {
                 // The path of a strange request. The matcher fails then, unless something else makes it false.
                 return false;
             }
         };
-    }
-
-    /** Only fields that every request has. Reading them needs no work. */
-    private static @Nullable String fieldOfRequest(CelExpr expression) {
-        if (expression.getKind() != Kind.SELECT || expression.select().testOnly()) {
-            return null;
-        }
-        CelExpr operand = expression.select().operand();
-        String name = expression.select().field();
-        boolean isKnown = operand.getKind() == Kind.IDENT
-                && "request".equals(operand.ident().name())
-                && ("method".equals(name) || "path".equals(name));
-        return isKnown ? name : null;
     }
 }

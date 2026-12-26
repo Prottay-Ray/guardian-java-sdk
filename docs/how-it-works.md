@@ -161,6 +161,8 @@ Expressions are in [CEL](https://cel.dev). The server checks them with `dev.cel:
 | `requestValidator` | `request`, `context` | Boolean |
 | `responseValidator` | `request`, `response`, `context` | Boolean |
 
+`request` has `method`, `path`, `segments`, `headers`, `query` and `body`, and `response` has `statusCode`, `headers` and `body`. `request.segments` is the path as a list, so `request.segments[1] == string(context.tripId)` compares the ID in `/trips/7/payment`. A part of a path is always a text. [Decision 6](decisions.md#6-values-in-expressions) has the details.
+
 All three variables are maps from text to any value. An expression has at most 4,096 characters.
 
 ### What the server has already checked

@@ -128,7 +128,7 @@ class ExpressionCompilerTest {
 
         assertThatExceptionOfType(ExpressionException.class)
                 .isThrownBy(() -> expression.evaluate(Map.of("request", Map.of("body", Map.of("card", "4111")))))
-                .withMessage("The expression failed with ATTRIBUTE_NOT_FOUND")
+                .withMessage("The expression failed with ATTRIBUTE_NOT_FOUND in request.body.id == 1")
                 .withNoCause();
     }
 
