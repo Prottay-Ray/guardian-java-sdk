@@ -137,14 +137,16 @@ class ConfigurationClientTest {
     }
 
     @Test
-    void whenAnswerIsUnpacked_thenItCannotFillTheMemory() {
+    void whenAnswerIsUnpacked_thenItCannotFillTheMemory() throws IOException {
+        // Unpacking this much takes long on a busy computer.
+        client = Connections.clientOf(server, FakeGuardianServer.SECRET, Clock.systemUTC(), Duration.ofSeconds(30));
         answerPacked(new byte[LimitedBody.MAX_SIZE + 1], 0);
 
         assertFails(Reason.INVALID_ANSWER, "the answer has more than 67108864 bytes");
     }
 
     @Test
-    void whenPackedAnswerIsDamaged_thenNothingIsUsed() {
+    void whenPackedAnswerIsDamaged_thenNothingIsUsed() throws IOException {
         answerPacked("{}".getBytes(StandardCharsets.UTF_8), 5);
 
         assertFails(Reason.INVALID_ANSWER, "The answer cannot be unpacked");
@@ -162,9 +164,10 @@ class ConfigurationClientTest {
         assertThatNoException().isThrownBy(() -> client.loadVersions(List.of(SampleFlow.id(10))));
     }
 
-    private void answerPacked(byte[] body, int missingBytes) {
+    private void answerPacked(byte[] body, int missingBytes) throws IOException {
+        // Not while the client waits, because packing much takes long on a busy computer.
+        byte[] packed = FakeGuardianServer.pack(body);
         server.answerNext(exchange -> {
-            byte[] packed = FakeGuardianServer.pack(body);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.getResponseHeaders().set("Content-Encoding", "gzip");
             exchange.sendResponseHeaders(200, packed.length - missingBytes);

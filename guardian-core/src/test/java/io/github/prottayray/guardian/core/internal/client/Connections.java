@@ -17,6 +17,10 @@ public final class Connections {
     }
 
     static ConfigurationClient clientOf(FakeGuardianServer server, String secret, Clock clock) {
+        return clientOf(server, secret, clock, TIMEOUT);
+    }
+
+    static ConfigurationClient clientOf(FakeGuardianServer server, String secret, Clock clock, Duration timeout) {
         ServerConnection connection = new ServerConnection(
                 URI.create(server.url()),
                 FakeGuardianServer.SERVICE_NAME,
@@ -24,6 +28,6 @@ public final class Connections {
                 CredentialSecret.parse(secret).orElseThrow(),
                 "team-a",
                 "instance-1");
-        return new ConfigurationClient(connection, TIMEOUT, clock);
+        return new ConfigurationClient(connection, timeout, clock);
     }
 }
