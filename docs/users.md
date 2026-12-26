@@ -9,9 +9,18 @@ guardian.run.owner=authenticated-user
 **For everything else,** declare a bean instead of setting the property:
 
 ```java
-@Bean
-RunOwnerProvider runOwnerProvider() {
-    return request -> Optional.ofNullable((String) request.getAttribute("userId"));
+import io.github.prottayray.guardian.spring.RunOwnerProvider;
+import java.util.Optional;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+class GuardianUsers {
+
+    @Bean
+    RunOwnerProvider runOwnerProvider() {
+        return request -> Optional.ofNullable((String) request.getAttribute("userId"));
+    }
 }
 ```
 

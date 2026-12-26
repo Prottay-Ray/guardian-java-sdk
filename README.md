@@ -53,20 +53,39 @@ Nothing else is needed: Guardian now checks every request that is a stage of a f
 
 ### Pass values on
 
-Inject `FlowContext` to use a value from an earlier request:
+Inject `FlowContext` to use a value from an earlier request. `Bookings`, `Payments` and the types of the bodies are yours:
 
 ```java
-@PostMapping("/bookings")
-Booking book(@RequestBody NewBooking request) {
-    Booking booking = bookings.create(request);
-    flowContext.put("bookingId", booking.id());
-    return booking;
-}
+import io.github.prottayray.guardian.spring.FlowContext;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
 
-@PostMapping("/payments")
-Payment pay(@RequestBody Card card) {
-    long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
-    return payments.pay(bookingId, card);
+@RestController
+class BookingController {
+
+    private final FlowContext flowContext;
+    private final Bookings bookings;
+    private final Payments payments;
+
+    BookingController(FlowContext flowContext, Bookings bookings, Payments payments) {
+        this.flowContext = flowContext;
+        this.bookings = bookings;
+        this.payments = payments;
+    }
+
+    @PostMapping("/bookings")
+    Booking book(@RequestBody NewBooking request) {
+        Booking booking = bookings.create(request);
+        flowContext.put("bookingId", booking.id());
+        return booking;
+    }
+
+    @PostMapping("/payments")
+    Payment pay(@RequestBody Card card) {
+        long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
+        return payments.pay(bookingId, card);
+    }
 }
 ```
 
@@ -93,9 +112,17 @@ A blocked request never reaches your code. The client receives a problem documen
 Declare a bean to answer in another way. The status is already set:
 
 ```java
-@Bean
-BlockedRequestHandler blockedRequestHandler() {
-    return (request, response, reason) -> response.sendRedirect("/start-again?reason=" + reason);
+import io.github.prottayray.guardian.spring.BlockedRequestHandler;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+class GuardianAnswers {
+
+    @Bean
+    BlockedRequestHandler blockedRequestHandler() {
+        return (request, response, reason) -> response.sendRedirect("/start-again?reason=" + reason);
+    }
 }
 ```
 
@@ -114,6 +141,21 @@ testImplementation("io.github.prottay-ray:guardian-spring-boot-test:1.0.0-SNAPSH
 **Tests of a flow** use a file with its published version, such as `src/test/resources/flows/booking.json`. In the console, "Download for tests" in the menu of the version gives you this file. [The flow file](docs/flow-file.md) has an example and all rules. The user of a test can begin in the middle of a flow:
 
 ```java
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import io.github.prottayray.guardian.spring.test.GuardianFlows;
+import io.github.prottayray.guardian.spring.test.GuardianTester;
+import io.github.prottayray.guardian.spring.test.TestUser;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+// With Spring Boot 4: org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @GuardianFlows("flows/booking.json")

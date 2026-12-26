@@ -88,13 +88,22 @@ This is the text of the expression from the console, at most 200 characters of i
 To react in your application, for example to alert somebody, declare a bean:
 
 ```java
-@Bean
-FlowRefusalListener alertOnRefusals() {
-    return refusal -> {
-        if (refusal.blocked()) {
-            alerts.send(refusal.flowName() + ": " + refusal.reason());
-        }
-    };
+import io.github.prottayray.guardian.spring.FlowRefusalListener;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+class GuardianAlerts {
+
+    // Alerts is a class of your application.
+    @Bean
+    FlowRefusalListener alertOnRefusals(Alerts alerts) {
+        return refusal -> {
+            if (refusal.blocked()) {
+                alerts.send(refusal.flowName() + ": " + refusal.reason());
+            }
+        };
+    }
 }
 ```
 
