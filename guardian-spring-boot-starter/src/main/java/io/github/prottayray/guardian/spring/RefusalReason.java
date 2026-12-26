@@ -13,6 +13,11 @@ public enum RefusalReason {
      * {@link #NO_RUN}, so it does not learn that the run exists.
      */
     OWNER,
+    /**
+     * The flow is enforced now, but its run broke a rule in {@code MONITOR}, or moved on in {@code DISABLED}, where
+     * nothing is checked. The user has to start the flow again.
+     */
+    BEFORE_ENFORCE,
     /** The stage cannot follow the one before it. */
     ORDER,
     /** The stage was done too often, or the one before it not often enough. */

@@ -104,6 +104,11 @@ public final class TestApplication implements AutoCloseable {
         return context.getBean(name, type);
     }
 
+    /** Replaces the flows on guardian-server. The application uses them after its next refresh. */
+    public void publish(List<SampleFlow> flows) {
+        server.publish(flows.toArray(SampleFlow[]::new));
+    }
+
     /** Stops guardian-server, but not the application. */
     public void stopServer() {
         server.close();

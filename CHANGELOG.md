@@ -35,6 +35,7 @@ The first release will be 1.0.0.
 
 ### Fixed
 
+- A run that broke a rule in `MONITOR`, or moved on in `DISABLED`, could go on after a change to `ENFORCE`. Now it is blocked with the reason `before_enforce`, and the user has to start the flow again. Runs that kept the rules in `MONITOR` go on
 - A request that finds its run with a lookup is blocked when the request matcher of another stage fails, for example because the body cannot be read. This was already so with a cookie, and when a run starts
 - Guardian made up to 170 KB of garbage for each request in an application with many flows, also for requests of no flow. Now it is about 4 KB for those
 - After a failover of Redis without Sentinel, Guardian stayed connected to the old master when that became a replica. No stage with `SERVER` storage worked until a restart. Now Guardian connects again

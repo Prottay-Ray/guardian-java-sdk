@@ -10,12 +10,14 @@ import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
+import io.github.prottayray.guardian.core.internal.request.DecisionListener;
 import io.github.prottayray.guardian.core.internal.request.DecisionLog;
 import io.github.prottayray.guardian.core.internal.request.FlowGuard;
 import io.github.prottayray.guardian.core.internal.request.GuardedRequest;
 import io.github.prottayray.guardian.core.internal.request.IncomingRequest;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
 import io.github.prottayray.guardian.core.internal.run.Caller;
+import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.RunStore;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.InMemoryRedis;
@@ -25,6 +27,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -39,6 +42,9 @@ final class World {
 
     final InMemoryRedis redis = new InMemoryRedis(this::milliseconds);
     final TestConfiguration configuration;
+    /** What flows refused, or would refuse. */
+    final List<FlowResult> refused = new ArrayList<>();
+
     private final LimitedLog log = new LimitedLog();
     private final LockRenewal renewal = new LockRenewal(log);
     private long passed;
@@ -108,7 +114,7 @@ final class World {
                 configuration,
                 new StorageSettings(KEYS, new CookieSettings(null, true, 4_096, 7_168), stores, 16_384),
                 new InstanceClock(clock),
-                new DecisionLog(log),
+                DecisionListener.all(List.of(new DecisionLog(log), new Recorder())),
                 log);
     }
 
@@ -132,6 +138,14 @@ final class World {
             }
         }
         return changed;
+    }
+
+    private final class Recorder implements DecisionListener {
+
+        @Override
+        public void refused(FlowResult result) {
+            refused.add(result);
+        }
     }
 
     private static final class InstanceClock extends Clock {

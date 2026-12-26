@@ -27,6 +27,7 @@ abstract public io.github.prottayray.guardian.spring.FlowRun
     abstract public <io.github.prottayray.guardian.spring.FlowRun.flowName()> : java.lang.String
     abstract public <io.github.prottayray.guardian.spring.FlowRun.get(java.lang.String, java.lang.Class)> : java.util.Optional<T>
 final public io.github.prottayray.guardian.spring.RefusalReason : java.lang.Enum
+    enum final public static <io.github.prottayray.guardian.spring.RefusalReason.BEFORE_ENFORCE> : io.github.prottayray.guardian.spring.RefusalReason
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.BODY_TOO_LARGE> : io.github.prottayray.guardian.spring.RefusalReason
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.BUSY> : io.github.prottayray.guardian.spring.RefusalReason
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.MATCHER> : io.github.prottayray.guardian.spring.RefusalReason

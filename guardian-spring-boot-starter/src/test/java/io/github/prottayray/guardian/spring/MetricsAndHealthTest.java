@@ -4,15 +4,20 @@ import static io.github.prottayray.guardian.fixture.FlowBuilder.flow;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.prottayray.guardian.fixture.BrokenNetwork;
+import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.RedisServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** What an operator sees of Guardian in the monitoring of the application. */
+@ExtendWith(OutputCaptureExtension.class)
 class MetricsAndHealthTest {
 
     private static final String REQUESTS = "guardian_requests_total";
@@ -57,6 +62,34 @@ class MetricsAndHealthTest {
             assertRequests(monitoring, "disabled-bookings", "not_checked", "none");
             assertThat(monitoring.metric(REQUESTS, "flow=\"Flow 2\"", "flow_id=\"2\""))
                     .isEqualTo(1);
+        }
+    }
+
+    @Test
+    void whenRunBrokeRuleBeforeEnforce_thenThisHasReasonOfItsOwn(CapturedOutput output) {
+        FlowBuilder flow = flow(4).mode("MONITOR")
+                .stage("bookings")
+                .stage("payments", "requestValidator", "request.body.id == 1")
+                .stage("status");
+        try (TestApplication application = TestApplication.start(
+                List.of(flow.build()), Monitoring.with("guardian.configuration.refresh-interval=1s"))) {
+            Browser honest = application.newBrowser();
+            honest.post("/bookings");
+            honest.post("/payments", "{\"id\": 1}");
+            Browser cheating = application.newBrowser();
+            cheating.post("/bookings");
+            cheating.post("/payments", "{\"id\": 2}");
+
+            application.publish(List.of(flow.mode("ENFORCE").build()));
+
+            Monitoring.waitUntil(
+                    () -> application.newBrowser().post("/payments").statusCode() == 409);
+            assertThat(cheating.post("/status?status=200&state=a").statusCode()).isEqualTo(409);
+            assertThat(honest.post("/status?status=200&state=a").statusCode()).isEqualTo(200);
+            assertRequests(new Monitoring(application), "status", "blocked", "before_enforce");
+            assertThat(output)
+                    .contains("Flow \"Flow 4\" (4) blocked a request for stage \"status\" (3): before the flow was"
+                            + " enforced, its run broke a rule in MONITOR");
         }
     }
 

@@ -14,7 +14,8 @@ import org.jspecify.annotations.Nullable;
  * @param stageId the last successful stage
  * @param stageCount how often this stage succeeded in this visit
  * @param visit how often the run moved from the cookie to Redis
- * @param deviated whether the run broke a rule that was not enforced at that time
+ * @param deviated whether the run came here in a way that {@code ENFORCE} would not have allowed, or that nobody
+ *     checked. It stays so until the run ends
  * @param startedAt when the first stage succeeded
  * @param lastTransitionAt when the last stage succeeded
  * @param expiresAt until when the next stage has to succeed

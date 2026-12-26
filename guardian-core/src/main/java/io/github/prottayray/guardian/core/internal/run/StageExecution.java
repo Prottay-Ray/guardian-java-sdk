@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
  * @param before the run so far, null when this stage starts one
  * @param lock the lock of the run, null when it is not in Redis before or after the stage
  * @param owner to whom the run belongs after the stage, null for nobody
- * @param deviates whether the request breaks a rule that is not enforced
+ * @param deviates whether the request breaks a rule that is not enforced, or is not checked at all
  * @param isLookedUp whether a lookup found the run. Then nobody knows who sent the request, so it gets no cookie
  */
 public record StageExecution(
@@ -38,7 +38,8 @@ public record StageExecution(
         return new StageExecution(version, stage, before, newLock, owner, deviates, isLookedUp);
     }
 
-    StageExecution deviating() {
+    /** The same stage, after which {@code ENFORCE} does not accept the run any more. */
+    public StageExecution deviating() {
         return new StageExecution(version, stage, before, lock, owner, true, isLookedUp);
     }
 

@@ -51,6 +51,7 @@ For everybody who has to decide whether Guardian is safe enough. Tests send all 
 | Change a cookie, or use one of another flow, environment or audience | It counts as no cookie |
 | Send several cookies with the same name | The first one counts |
 | Send an old cookie again | With `CLIENT`, a stage can be repeated until the run expires, but never skipped. With `SERVER`, it counts once ([decision 27](decisions.md#27-old-cookies)) |
+| Break a rule while the flow is in `MONITOR` or `DISABLED`, and go on in `ENFORCE` | The run is blocked, and has to start again ([decision 8](decisions.md#8-monitor-and-context-only-modes)) |
 | Use the cookie of somebody else | Works, unless [runs belong to their users](users.md) |
 | Send many requests at the same time | With `SERVER`, one of them gets the run. With `CLIENT`, all of them can pass |
 

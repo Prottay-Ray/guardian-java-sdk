@@ -24,6 +24,7 @@ The label `reason` of `guardian_requests_total`:
 |---|---|
 | `no_run` | The user has not started the flow, or the run has expired |
 | `owner` | The run belongs to another user, or to a user while nobody is signed in |
+| `before_enforce` | The flow is enforced now, but its run broke a rule in `MONITOR`, or moved on in `DISABLED`. The user has to start again |
 | `order`, `repetition` | The stage cannot come now, or not this often |
 | `too_early`, `too_late` | The time since the stage before |
 | `request_check` | The request check failed |
@@ -32,7 +33,7 @@ The label `reason` of `guardian_requests_total`:
 | `busy` | Another request of the same run is being handled |
 | `unavailable` | Guardian cannot check the request, for example because Redis does not answer |
 
-**Before you change a flow from `MONITOR` to `ENFORCE`,** look at `would_block`. These requests would fail. Alerts that are worth having:
+Alerts that are worth having:
 
 ```text
 guardian_configuration_age_seconds > 600
@@ -42,6 +43,24 @@ increase(guardian_stages_total{result="not_saved"}[10m]) > 0
 ```
 
 For percentiles, set `management.metrics.distribution.percentiles-histogram.guardian.overhead=true`.
+
+## Change the mode of a flow
+
+The new mode applies with the next refresh, after 30 seconds at most, also to users who are in the middle of the flow.
+
+| Change | Who has to start the flow again |
+|---|---|
+| `MONITOR` to `ENFORCE` | Only users whose run broke a rule. Nobody else notices anything |
+| `DISABLED` to `ENFORCE` | Everybody who did a stage in `DISABLED`, because Guardian checked nothing there |
+| To `MONITOR` or `DISABLED` | Nobody |
+
+Without this, somebody could pay too little before the change, and confirm after it. Blocked requests of these runs have the reason `before_enforce`. They end when the users start again, or when their runs expire.
+
+1. **From `DISABLED`, change to `MONITOR` first.** Wait until the runs from before have ended. This takes as long as your flow usually does.
+2. **In `MONITOR`, look at `would_block`.** These requests would fail. Correct the flow or the application until only those are left that should fail.
+3. **Change to `ENFORCE`,** and look at `blocked`.
+
+When users go back and forth through a loop to the first stage, they keep their run, and what it did before.
 
 ## Health
 

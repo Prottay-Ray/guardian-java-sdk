@@ -202,7 +202,7 @@ guardian.run.owner=authenticated-user
 
 ### See what Guardian does
 
-With the actuator of Spring Boot, Guardian adds its metrics and health to those of your application. **Before you change a flow from `MONITOR` to `ENFORCE`,** look at `guardian_requests_total` with the result `would_block`. These requests would fail.
+With the actuator of Spring Boot, Guardian adds its metrics and health to those of your application. **Before you change a flow from `MONITOR` to `ENFORCE`,** look at `guardian_requests_total` with the result `would_block`. These requests would fail. After the change, users whose run broke a rule before have to start the flow again. All others go on without noticing. [What happens when the mode changes](docs/operation.md#change-the-mode-of-a-flow) says more.
 
 [Run Guardian in production](docs/operation.md) lists all metrics and useful alerts, and says how your application can react to a refused request.
 

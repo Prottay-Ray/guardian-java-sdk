@@ -10,17 +10,18 @@ import java.util.Map;
 /** Says in the words of the public API why a flow refused a request. */
 public final class RefusalReasons {
 
-    private static final Map<Rule, RefusalReason> BY_RULE = Map.of(
-            Rule.RUN, RefusalReason.NO_RUN,
-            Rule.OWNER, RefusalReason.OWNER,
-            Rule.ORDER, RefusalReason.ORDER,
-            Rule.REPETITION, RefusalReason.REPETITION,
-            Rule.TOO_EARLY, RefusalReason.TOO_EARLY,
-            Rule.TOO_LATE, RefusalReason.TOO_LATE,
-            Rule.REQUEST_CHECK, RefusalReason.REQUEST_CHECK,
-            Rule.MATCHER, RefusalReason.MATCHER,
-            Rule.BUSY, RefusalReason.BUSY,
-            Rule.UNAVAILABLE, RefusalReason.UNAVAILABLE);
+    private static final Map<Rule, RefusalReason> BY_RULE = Map.ofEntries(
+            Map.entry(Rule.RUN, RefusalReason.NO_RUN),
+            Map.entry(Rule.OWNER, RefusalReason.OWNER),
+            Map.entry(Rule.BEFORE_ENFORCE, RefusalReason.BEFORE_ENFORCE),
+            Map.entry(Rule.ORDER, RefusalReason.ORDER),
+            Map.entry(Rule.REPETITION, RefusalReason.REPETITION),
+            Map.entry(Rule.TOO_EARLY, RefusalReason.TOO_EARLY),
+            Map.entry(Rule.TOO_LATE, RefusalReason.TOO_LATE),
+            Map.entry(Rule.REQUEST_CHECK, RefusalReason.REQUEST_CHECK),
+            Map.entry(Rule.MATCHER, RefusalReason.MATCHER),
+            Map.entry(Rule.BUSY, RefusalReason.BUSY),
+            Map.entry(Rule.UNAVAILABLE, RefusalReason.UNAVAILABLE));
 
     private RefusalReasons() {}
 

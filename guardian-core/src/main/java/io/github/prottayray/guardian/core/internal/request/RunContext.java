@@ -19,10 +19,10 @@ public final class RunContext {
     private static final Logger LOG = LoggerFactory.getLogger(RunContext.class);
 
     private final Flow flow;
-    private final StageExecution execution;
     private final boolean enforced;
     private final ContextSize size;
     private final LimitedLog log;
+    private StageExecution execution;
     private Map<String, Object> values;
 
     RunContext(Flow flow, StageExecution execution, boolean enforced, ContextSize size, LimitedLog log) {
@@ -95,6 +95,14 @@ public final class RunContext {
             execution.succeed(changed, Instant.now()).ifPresent(next -> size.requireFits(flow.id(), next, name()));
         }
         return changed;
+    }
+
+    /**
+     * Remembers that a value is missing. In {@code ENFORCE} the handler would have failed, so the run must not go on
+     * there with an older value, such as an earlier price.
+     */
+    void leaveOut() {
+        execution = execution.deviating();
     }
 
     void replace(Map<String, Object> newValues) {

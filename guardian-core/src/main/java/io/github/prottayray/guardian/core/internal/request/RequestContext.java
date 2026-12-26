@@ -42,6 +42,7 @@ public final class RequestContext {
                 if (run.isEnforced()) {
                     throw exception;
                 }
+                run.leaveOut();
                 String text = "A value was left out of a flow that is not enforced. " + exception.getMessage();
                 log.write(LOG, Level.ERROR, withoutNumbers(text), text);
             }

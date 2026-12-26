@@ -19,7 +19,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [5](#5-new-versions-across-services) | When may new runs use a newly published version? | 60 seconds after it was published, at the same time in every service | Changed |
 | [6](#6-values-in-expressions) | What exactly do expressions see? | What Spring gives to the handler | Changed |
 | [7](#7-expression-errors) | What if an expression fails? | Never counts as a match or a pass | Accepted |
-| [8](#8-monitor-and-context-only-modes) | How do runs move when nothing is enforced? | They follow what really happened, and nothing is ever blocked | Changed |
+| [8](#8-monitor-and-context-only-modes) | How do runs move when nothing is enforced? | They follow what really happened, and nothing is ever blocked. `ENFORCE` does not accept runs that broke a rule before | Changed |
 | [9](#9-when-a-stage-counts-as-done) | When does a stage count as done? | Response check, or a status below 400 | Accepted |
 | [10](#10-one-request-several-flows) | One request matches several flows. Which must allow it? | Every flow that has a run | Changed |
 | [11](#11-flows-that-are-switched-off) | What happens to running requests when a flow is switched off? | Guardian ignores the flow at once | Accepted |
@@ -298,7 +298,16 @@ The enforcement mode belongs to the environment, and context propagation to the 
 
 An old cookie never brings a run back into Redis, also not in these modes. It is reported as a missing run. Otherwise it would count after a change to `ENFORCE`.
 
-A mode can change while runs are in progress, and it applies to them at once. A run that deviated in `MONITOR` can therefore be blocked after a change to `ENFORCE`.
+A mode can change while runs are in progress, and it applies to them at once.
+
+**Changed: `ENFORCE` blocks a run that broke a rule in `MONITOR`, or moved on in `DISABLED`.** Before, only its next step was checked. A review paid 1 instead of 40 in `MONITOR`, and confirmed the booking after the change to `ENFORCE`.
+
+- **The run has a mark,** in the cookie and in Redis. It gets one when a stage counts that `ENFORCE` would have blocked, and with every stage that counts in `DISABLED`, because nobody checked it. No later stage, storage or mode removes it.
+- **It is a violation with its own reason, `before_enforce`,** in the log, the metrics and for a `FlowRefusalListener`. So an operator can tell these users from those who break a rule now. The client gets `FLOW_VIOLATION`, or `FLOW_RUN_NOT_FOUND` when a lookup found the run.
+- **A new start gives a run without a mark.** In `MONITOR` and `DISABLED`, a first stage that has a connector from the stage before goes on with the old run, and with its mark.
+- **A run that kept all rules in `MONITOR` goes on.** So `MONITOR` before `ENFORCE` is the way that disturbs the fewest users. After `DISABLED`, everybody in the middle of the flow has to start again.
+- **A value that does not fit also gives a mark.** In `MONITOR`, `put` leaves it out instead of failing, and the run keeps the older value, such as an earlier price. In `ENFORCE` the handler would have failed.
+- **In `MONITOR`, the mark is not reported again.** Each violation is reported once, as above. So `would_block` does not count the later requests of these runs.
 
 With **context propagation off**, `context` is always empty and `put` has no effect. Lookups cannot work either, because index values come from the context.
 

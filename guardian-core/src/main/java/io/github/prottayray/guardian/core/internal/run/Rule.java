@@ -8,6 +8,11 @@ public enum Rule {
     RUN,
     /** The run belongs to another user. The client must not learn that it exists. */
     OWNER,
+    /**
+     * The flow is enforced now, but was not when the run broke a rule, or moved on without a check. Nobody knows whether
+     * the run is worth anything.
+     */
+    BEFORE_ENFORCE,
     /** The run may not come here from the stage where it is. */
     ORDER,
     /** The stage was done too often, or the one before it not often enough. */

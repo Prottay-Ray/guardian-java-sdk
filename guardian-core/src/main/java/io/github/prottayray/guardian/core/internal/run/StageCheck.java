@@ -12,6 +12,10 @@ import java.util.Optional;
 final class StageCheck {
 
     private static final String CHECK_FAILED = "its request check failed";
+    private static final Problem BEFORE_ENFORCE = new Problem(
+            Rule.BEFORE_ENFORCE,
+            "before the flow was enforced, its run broke a rule in MONITOR or moved on in DISABLED, where nothing is"
+                    + " checked. The user has to start the flow again");
 
     private final Map<String, ?> request;
     private final Instant now;
@@ -23,9 +27,13 @@ final class StageCheck {
 
     FlowResult check(Flow flow, StageExecution execution) {
         if (flow.enforcementMode() == EnforcementMode.DISABLED) {
-            return FlowResult.allowed(flow, execution);
+            // Nobody knows whether this request keeps the rules, so the run must not count when they are enforced.
+            return FlowResult.allowed(flow, execution.deviating());
         }
         Run run = execution.before();
+        if (run != null && run.deviated() && flow.enforcementMode() == EnforcementMode.ENFORCE) {
+            return FlowResult.broken(flow, Verdict.VIOLATION, BEFORE_ENFORCE, execution);
+        }
         Optional<Problem> problem = run == null
                 ? Optional.empty()
                 : StageOrder.findProblem(execution.version(), run, execution.stage(), now);
