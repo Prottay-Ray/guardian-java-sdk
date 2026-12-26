@@ -1075,7 +1075,15 @@ A matcher with a wrong path never fails. The flow only never starts, or stops be
 | Stages without a handler | Stages of this service that certainly fit no handler. The log has a warning too |
 | Stages with requests | Those whose matcher was true since the last report, also for blocked requests and in every mode |
 
-**When:** after a refresh that changed something of the first three, and otherwise every 5 minutes. Stages with requests alone are no reason for a report.
+**When:** after a refresh that changed something of the first three, also after the first request of a stage, and otherwise every 5 minutes.
+
+**The first request of a stage shows within about 30 seconds.** Before, it waited for the usual report. Somebody who had just tried a new flow then read "No request yet" for up to 5 minutes, and thought that something was broken. Now it goes out after the next refresh, which is at most one `guardian.configuration.refresh-interval` away. These rules keep the number of reports small:
+
+- There is never more than one report for each refresh.
+- Only the first request since the instance started counts. Later ones of the same stage wait for the usual report. So an instance sends at most one report more for each of its stages.
+- The instance remembers stages by flow and not by version, as guardian-server does. After a new version, stages that it has already reported are no reason for a report. Otherwise all instances of a big installation would send another one.
+- A stage in a report that the server did not understand counts as reported.
+- When 3 reports in a row do not arrive, the next one waits for 5 minutes, whatever its reason is.
 
 **Nothing waits for it.** The thread that refreshes the flows sends it after the refresh, so a slow answer can at most delay the next refresh by `guardian.configuration.request-timeout`. A request only leaves a mark on the matcher. When a report does not arrive, the stages with requests stay for the next one, and the log says so once, but not when guardian-server was only too busy for the first report ([decision 3](#3-startup-without-a-configuration)). A report that the server does not understand is not sent again. It contains IDs only, and nothing of a request or a user.
 

@@ -44,6 +44,7 @@ class InstanceReporterTest {
     private final Logger log = (Logger) LoggerFactory.getLogger("io.github.prottayray.guardian");
     private final ListAppender<ILoggingEvent> lines = new ListAppender<>();
     private final List<String> received = new ArrayList<>();
+    private int attempts;
     private final MovingClock clock = new MovingClock();
     private Optional<List<HandledRequests>> handlers = Optional.empty();
     private boolean isUnderstood = true;
@@ -114,19 +115,101 @@ class InstanceReporterTest {
     }
 
     @Test
-    void whenStageHadRequests_thenTheyAreInTheNextReportOnly() {
+    void whenStageHasItsFirstRequest_thenTheNextRefreshReportsItAndLaterRequestsWait() {
         report();
-        stage("pay").requestMatcher().matchMemory().remember();
+        request("pay");
         report();
-        assertThat(received).as("requests alone are no reason for a report").hasSize(1);
+        assertThat(received).hasSize(2);
+        assertThat(matched()).containsExactly("2");
+
+        request("pay");
+        report();
+        assertThat(received).as("a later request is no reason for a report").hasSize(2);
 
         clock.pass(Duration.ofMinutes(5));
         report();
+        assertThat(matched()).containsExactly("2");
+
         clock.pass(Duration.ofMinutes(5));
         report();
+        assertThat(matched()).isEmpty();
+    }
 
-        assertThat(versions(received.get(1)).get(0).get("matchedStageKeys")).isEqualTo(List.of("2"));
-        assertThat(versions(received.get(2)).get(0).get("matchedStageKeys")).isEqualTo(List.of());
+    @Test
+    void whenNewVersionHasTheSameStages_thenTheirRequestsAreNoReasonForAnotherReport() {
+        request("book");
+        request("pay");
+        report();
+        configuration.publish(flow(1).version(2, 2)
+                .stage("book")
+                .stage("pay")
+                .stage("confirm")
+                .build());
+        report();
+        assertThat(received).as("the version itself is new").hasSize(2);
+
+        request("book");
+        request("pay");
+        report();
+        assertThat(received).hasSize(2);
+
+        request("confirm");
+        report();
+        assertThat(received).hasSize(3);
+        assertThat(matched()).containsExactly("1", "2", "3");
+    }
+
+    @Test
+    void whenReportsWithFirstRequestAreRefused_thenEachStageCausesOnlyOne() {
+        isUnderstood = false;
+        report();
+        request("book");
+        for (int refresh = 0; refresh < 5; refresh++) {
+            report();
+            request("book");
+        }
+
+        assertThat(attempts).isEqualTo(2);
+    }
+
+    @Test
+    void whenReportsKeepFailing_thenTheyAreOnlySentEveryFiveMinutesAfterTheThird() {
+        report();
+        failure = Optional.of(Reason.UNAVAILABLE);
+        request("book");
+        for (int refresh = 0; refresh < 10; refresh++) {
+            report();
+        }
+        assertThat(attempts).isEqualTo(1 + 3);
+
+        clock.pass(Duration.ofMinutes(5));
+        report();
+        report();
+        assertThat(attempts).isEqualTo(1 + 3 + 1);
+
+        failure = Optional.empty();
+        clock.pass(Duration.ofMinutes(5));
+        report();
+        assertThat(matched()).containsExactly("1");
+        request("pay");
+        report();
+        assertThat(matched()).as("the next first request is quick again").containsExactly("2");
+    }
+
+    /** One report has room for 600 stages with requests. */
+    @Test
+    void whenMoreStagesHaveTheirFirstRequestThanFitInOneReport_thenTheNextOnesHaveTheOthers() {
+        FlowBuilder many = flow(1);
+        IntStream.range(0, 700).forEach(number -> many.stage("stage-" + number));
+        configuration = new TestConfiguration(many.build());
+        IntStream.range(0, 700).forEach(number -> request("stage-" + number));
+
+        for (int refresh = 0; refresh < 5; refresh++) {
+            report();
+        }
+
+        assertThat(received).hasSize(2);
+        assertThat(matched()).hasSize(100);
     }
 
     @Test
@@ -270,6 +353,14 @@ class InstanceReporterTest {
         assertThat(state.toJson().getBytes(StandardCharsets.UTF_8)).hasSizeLessThan(LARGEST_BODY);
     }
 
+    private void request(String stage) {
+        stage(stage).requestMatcher().matchMemory().remember();
+    }
+
+    private List<String> matched() {
+        return texts(versions(received.get(received.size() - 1)).get(0).get("matchedStageKeys"));
+    }
+
     private void report() {
         reporter.report(current());
     }
@@ -291,6 +382,7 @@ class InstanceReporterTest {
     }
 
     private boolean receive(String json) throws ConfigurationLoadException {
+        attempts++;
         if (failure.isPresent()) {
             throw new ConfigurationLoadException(failure.get(), "Nobody is there");
         }

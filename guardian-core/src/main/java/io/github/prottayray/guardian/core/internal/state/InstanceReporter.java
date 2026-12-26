@@ -32,6 +32,8 @@ public final class InstanceReporter {
     private static final Logger LOG = LoggerFactory.getLogger(InstanceReporter.class);
     // guardian-server forgets the state after 15 minutes.
     private static final Duration LONGEST_SILENCE = Duration.ofMinutes(5);
+    // After this many failures in a row, a report no longer goes out at every refresh.
+    private static final int MOST_QUICK_ATTEMPTS = 3;
 
     private final StateReceiver receiver;
     private final @Nullable String serverSideStorage;
@@ -41,6 +43,8 @@ public final class InstanceReporter {
 
     private @Nullable InstanceState lastState;
     private Instant lastSent = Instant.EPOCH;
+    private Instant lastAttempt = Instant.EPOCH;
+    private int failedAttempts;
     private String refused = "";
     private boolean isFirstAttempt = true;
     private boolean hasFailed;
@@ -63,7 +67,10 @@ public final class InstanceReporter {
         unhandledStages.stageDone(stage);
     }
 
-    /** Sends a report when something changed or the last one is old. Only one thread may call it. */
+    /**
+     * Sends a report when something changed, when a stage had its first request, or when the last report is old. Only one
+     * thread may call it.
+     */
     // A defect here must not end the refreshes of the flows.
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     public void report(Configuration configuration) {
@@ -72,8 +79,8 @@ public final class InstanceReporter {
             matches.collect(configuration);
             unhandledStages.search(configuration, now);
             InstanceState state = InstanceState.of(serverSideStorage, versionsOf(configuration, now));
-            boolean isOld = !now.isBefore(lastSent.plus(LONGEST_SILENCE)) || now.isBefore(lastSent);
-            if (isOld || !state.withoutMatches().equals(lastState)) {
+            boolean mayTry = failedAttempts < MOST_QUICK_ATTEMPTS || isOld(lastAttempt, now);
+            if (mayTry && isNeeded(state, now)) {
                 send(state, now);
             }
         } catch (ConfigurationLoadException exception) {
@@ -85,6 +92,18 @@ public final class InstanceReporter {
             }
             hasFailed = true;
         }
+    }
+
+    private boolean isNeeded(InstanceState state, Instant now) {
+        return isOld(lastSent, now)
+                || !state.withoutMatches().equals(lastState)
+                // Somebody who tries a new flow is waiting for it.
+                || matches.hasFirstRequest(state);
+    }
+
+    private static boolean isOld(Instant time, Instant now) {
+        // Also when the clock was put back.
+        return !now.isBefore(time.plus(LONGEST_SILENCE)) || now.isBefore(time);
     }
 
     private void failed(ConfigurationLoadException exception) {
@@ -108,7 +127,10 @@ public final class InstanceReporter {
         if (json.equals(refused)) {
             return;
         }
+        lastAttempt = now;
+        failedAttempts++;
         boolean isAccepted = receiver.receive(json);
+        failedAttempts = 0;
         isFirstAttempt = false;
         // Also when it was refused, because the matches could be the reason.
         matches.sent(state);
