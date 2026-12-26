@@ -16,6 +16,7 @@ final class ConfigurationReport {
     private final boolean hasServerSideStorage;
     private final MonitoredFlowsReport monitoredFlows;
     private @Nullable String lastSnapshotId;
+    private @Nullable Environment environment;
     private List<UnusableVersion> unusableVersions = List.of();
     private List<UnreadableSetting> unreadableSettings = List.of();
     private List<String> withoutStorage = List.of();
@@ -35,6 +36,7 @@ final class ConfigurationReport {
                     configuration.flows().size());
         }
         lastSnapshotId = configuration.snapshotId();
+        reportEnvironment(configuration.environment());
         for (UnusableVersion unusable : configuration.unusableVersions()) {
             if (!unusableVersions.contains(unusable)) {
                 LOG.error(
@@ -51,6 +53,21 @@ final class ConfigurationReport {
         reportUnreadable(configuration.unreadableSettings());
         monitoredFlows.report(configuration);
         reportMissingStorage(configuration);
+    }
+
+    // Only possible after a start with saved flows, because the credential belongs to one environment.
+    private void reportEnvironment(Environment current) {
+        if (environment != null && environment.id() != current.id()) {
+            LOG.error(
+                    "This application started with the saved flows of the environment \"{}\" ({}), but it belongs to \"{}\""
+                            + " ({}). It uses the right ones from now on. Users who started a flow in the meantime have to"
+                            + " start again. Use different keys in each environment, so that this cannot happen",
+                    environment.name(),
+                    environment.id(),
+                    current.name(),
+                    current.id());
+        }
+        environment = current;
     }
 
     private void reportUnreadable(List<UnreadableSetting> unreadable) {

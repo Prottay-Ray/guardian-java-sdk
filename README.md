@@ -306,7 +306,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 | `guardian.redis.connect-timeout` | `1s` | How long to wait for a connection. No request waits for it |
 | `guardian.redis.timeout` | `200ms` | How long a request waits for one answer |
 | `guardian.redis.max-context-size` | `16KB` | How large the values of a run can be in Redis |
-| `guardian.configuration.file` | none | Where to save the last flows, so that the application can start while guardian-server is down or refuses the credential. Without it, they are saved in the Redis of Guardian, if there is one |
+| `guardian.configuration.file` | none | Where to save the last flows, so that the application can start while guardian-server is down or refuses the credential. They are also saved in the Redis of Guardian, if there is one, and the newest copy counts |
 | `guardian.configuration.required` | `true` | `false` lets the application start without flows. Its requests are **not checked** until they can be loaded, so use it only for development |
 | `guardian.configuration.refresh-interval` | `30s` | How often to ask for changes, from `1s` to `30s` |
 | `guardian.configuration.request-timeout` | `5s` | How long to wait for a complete answer |
@@ -316,7 +316,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 
 | Situation | What happens |
 |---|---|
-| guardian-server cannot be reached at startup | The application tries again for about 10 seconds. Then it uses the flows that it saved last, and an error in the log says how old they are and what to do. They are in `guardian.configuration.file`, or in the Redis of Guardian without this property. With neither, it tries until `startup-timeout`, and does not start |
+| guardian-server cannot be reached at startup | The application tries again for about 10 seconds. Then it uses the flows that it saved last, and an error in the log says how old they are and what to do. They are in `guardian.configuration.file` and in the Redis of Guardian, and the newest ones count. The log names their environment. With neither, it tries until `startup-timeout`, and does not start |
 | A new version adds a stage while users are in the middle of the flow | Their runs keep the old version, and its stages still work. The new stage is blocked for them with `FLOW_RUN_NOT_FOUND`, because their run cannot contain it |
 | guardian-server refuses the credential at startup, or its answer cannot be used | The application uses the saved flows at once, with the same error in the log. Changes in the console do not reach it until this is solved. Without saved flows, it does not start |
 | A new instance gets a request of a run with an older version | It loads older versions in the background, up to 10 seconds after the start. Until then, an enforced flow answers such a request with 503, and Guardian loads the version at once |

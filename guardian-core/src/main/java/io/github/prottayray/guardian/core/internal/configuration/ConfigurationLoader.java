@@ -34,14 +34,14 @@ final class ConfigurationLoader {
 
     ConfigurationLoader(
             ConfigurationDelivery delivery,
-            @Nullable ConfigurationStore store,
+            List<ConfigurationStore> stores,
             boolean hasServerSideStorage,
             Set<Long> monitoredFlows,
             Clock clock) {
         this.delivery = delivery;
         this.versions = new LoadedVersions(delivery.serviceName());
         this.compiler = new ConfigurationCompiler(clock, monitoredFlows);
-        this.backup = new ConfigurationBackup(store, clock);
+        this.backup = new ConfigurationBackup(stores, clock);
         this.saved = new SavedFlows(backup, versions);
         this.report = new ConfigurationReport(hasServerSideStorage, monitoredFlows);
     }

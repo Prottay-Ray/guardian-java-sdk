@@ -270,6 +270,37 @@ class ConfigurationRefresherTest {
         waitUntil(() -> !isEnabled());
     }
 
+    /** Only possible when two environments use the same key. The log has to say it, and the right flows have to come. */
+    @Test
+    void whenSavedFlowsAreFromAnotherEnvironment_thenLogNamesItAndServerCorrectsIt() throws Exception {
+        ConfigurationStore file = file(directory.resolve("guardian.json"));
+        store = file;
+        start(Duration.ZERO, true);
+        refresher.close();
+        SavedConfiguration saved = file.load().orElseThrow();
+        DeliveredSettings settings = saved.settings();
+        String production = "{\"id\": 7, \"name\": \"Production\", \"type\": \"PRODUCTION\"}";
+        file.save(new SavedConfiguration(
+                new DeliveredSettings(
+                        settings.snapshotId(),
+                        JsonObject.read(production.getBytes(StandardCharsets.UTF_8)),
+                        settings.audienceId(),
+                        settings.flows(),
+                        settings.clockDifference()),
+                saved.versions(),
+                saved.savedAt(),
+                true));
+        server.answerNext(503, "text/plain", "");
+
+        start(Duration.ZERO, true);
+
+        assertThat(messages(Level.ERROR)).singleElement().asString().contains("the environment \"Production\" (7)");
+        waitUntil(() -> refresher.current().orElseThrow().environment().id() == 1);
+        waitUntil(() -> messages(Level.ERROR).size() == 2);
+        assertThat(messages(Level.ERROR).get(1))
+                .contains("saved flows of the environment \"Production\" (7), but it belongs to \"Development\" (1)");
+    }
+
     static Stream<Arguments> answersWithoutFlows() {
         String unknownContract = "{\"contractVersion\": \"2\"}";
         return Stream.of(
@@ -311,7 +342,7 @@ class ConfigurationRefresherTest {
 
         refresher = new ConfigurationRefresher(
                 new BrokenDelivery(),
-                store,
+                Stream.ofNullable(store).toList(),
                 new RefreshSettings(INTERVAL, Duration.ZERO, true, false, Set.of()),
                 Clock.systemUTC());
         refresher.start();
@@ -355,7 +386,7 @@ class ConfigurationRefresherTest {
 
         refresher = new ConfigurationRefresher(
                 Connections.clientOf(server),
-                store,
+                Stream.ofNullable(store).toList(),
                 new RefreshSettings(INTERVAL, Duration.ofMinutes(5), true, false, Set.of()),
                 clock);
         refresher.start();
@@ -602,7 +633,7 @@ class ConfigurationRefresherTest {
         store = new ConfigurationStore() {
             @Override
             public void save(SavedConfiguration configuration) {
-                saved.set(new SavedConfiguration(configuration.settings(), configuration.versions(), savedAt));
+                saved.set(new SavedConfiguration(configuration.settings(), configuration.versions(), savedAt, true));
             }
 
             @Override
@@ -709,7 +740,7 @@ class ConfigurationRefresherTest {
     private void start(Duration interval, Duration startupTimeout, boolean required) throws ConfigurationLoadException {
         refresher = new ConfigurationRefresher(
                 Connections.clientOf(server),
-                store,
+                Stream.ofNullable(store).toList(),
                 new RefreshSettings(interval, startupTimeout, required, false, Set.of()),
                 Clock.systemUTC());
         refresher.start();
@@ -717,7 +748,9 @@ class ConfigurationRefresherTest {
 
     private static ConfigurationStore file(Path path) {
         return new ConfigurationFile(
-                path, new ConfigurationFormat(TestKeys.ring("k1"), FakeGuardianServer.SERVICE_NAME, null));
+                path,
+                new ConfigurationFormat(
+                        TestKeys.ring("k1"), FakeGuardianServer.SERVICE_NAME, null, FakeGuardianServer.CREDENTIAL_ID));
     }
 
     private static boolean isRefreshThreadAlive() {

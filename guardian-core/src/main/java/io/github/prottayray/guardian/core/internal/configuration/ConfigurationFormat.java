@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.jspecify.annotations.Nullable;
@@ -34,16 +35,28 @@ public final class ConfigurationFormat {
     private final KeyRing keyRing;
     private final String serviceName;
     private final @Nullable String audienceId;
+    private final String credentialId;
 
     /**
      * Creates the format.
      *
      * @param audienceId the audience in the properties of this application, or null
+     * @param credentialId the credential of this application, which belongs to one environment
      */
-    public ConfigurationFormat(KeyRing keyRing, String serviceName, @Nullable String audienceId) {
+    public ConfigurationFormat(KeyRing keyRing, String serviceName, @Nullable String audienceId, String credentialId) {
         this.keyRing = keyRing;
         this.serviceName = serviceName;
         this.audienceId = audienceId;
+        this.credentialId = credentialId;
+    }
+
+    /** Differs for applications that get different flows in the same environment. Neither name can have a slash. */
+    public String owner() {
+        return serviceName + "/" + Objects.requireNonNullElse(audienceId, "");
+    }
+
+    public String credentialId() {
+        return credentialId;
     }
 
     /** Names the format and the key that signs. */
@@ -92,6 +105,7 @@ public final class ConfigurationFormat {
         DeliveredSettings settings = configuration.settings();
         Map<String, Object> json = new LinkedHashMap<>();
         json.put(Field.SERVICE, serviceName);
+        json.put(Field.CREDENTIAL, credentialId);
         json.put(Field.SAVED_AT, configuration.savedAt().toString());
         json.put(Field.CLOCK_DIFFERENCE, settings.clockDifference().toMillis());
         json.put(Field.SNAPSHOT, settings.snapshotId());
@@ -115,7 +129,9 @@ public final class ConfigurationFormat {
         return new SavedConfiguration(
                 settings,
                 json.required(Field.VERSIONS, JsonType.listOf(JsonType.TEXT)),
-                json.required(Field.SAVED_AT, JsonType.TIME));
+                json.required(Field.SAVED_AT, JsonType.TIME),
+                credentialId.equals(
+                        json.optional(Field.CREDENTIAL, JsonType.TEXT).orElse("")));
     }
 
     private String sign(String content, String environmentId, String keyId) throws IOException {
@@ -142,6 +158,7 @@ public final class ConfigurationFormat {
     private static final class Field {
 
         private static final String SERVICE = "service";
+        private static final String CREDENTIAL = "credentialId";
         private static final String SAVED_AT = "savedAt";
         private static final String CLOCK_DIFFERENCE = "clockDifferenceMs";
         private static final String SNAPSHOT = "snapshotId";

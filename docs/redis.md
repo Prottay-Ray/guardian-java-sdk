@@ -29,7 +29,7 @@ The password belongs in the environment variable `GUARDIAN_REDIS_PASSWORD`. Guar
 Guardian encrypts what it stores. Its user needs only these rights:
 
 ```text
-ACL SETUSER guardian on >password resetkeys ~guardian:* -@all +evalsha +eval +get +set +del +hset +hget +hmget +pttl +pexpire +pexpireat +zadd +zrem +zremrangebyscore +zrangebyscore +time +ping
+ACL SETUSER guardian on >password resetkeys ~guardian:* -@all +evalsha +eval +get +set +del +hset +hget +hmget +hgetall +pttl +pexpire +pexpireat +zadd +zrem +zremrangebyscore +zrangebyscore +time +ping
 ```
 
 Add `+select` for another database than 0. Lettuce also tells Redis its name and version. When this is not allowed, everything still works, and `+client|setinfo` avoids the entries in the `ACL LOG` of Redis 7.2 and later.

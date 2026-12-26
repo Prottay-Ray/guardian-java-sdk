@@ -46,6 +46,7 @@ class RedisConnectionTest {
         "+hset",
         "+hget",
         "+hmget",
+        "+hgetall",
         "+pttl",
         "+pexpire",
         "+pexpireat",
@@ -95,6 +96,32 @@ class RedisConnectionTest {
             assertRunsWork(withoutServer);
 
             assertThat(output).contains("uses those that were saved in the Redis of Guardian");
+        }
+    }
+
+    /** A new container has no file yet, and somebody has just replaced the credential. */
+    @Test
+    void whenDiskIsEmptyAndCredentialIsNew_thenConfigurationComesFromRedis(
+            CapturedOutput output, @TempDir Path directory) {
+        try (RedisServer redis = RedisServer.start()) {
+            String[] properties = {
+                "guardian.redis.host=" + redis.host(),
+                "guardian.redis.port=" + redis.port(),
+                "guardian.keys.k1=" + TestApplication.randomKey(),
+                "guardian.configuration.file=" + directory.resolve("first.json")
+            };
+            assertRunsWork(properties);
+            assertThat(directory.resolve("first.json")).exists();
+
+            String[] withoutServer = Arrays.copyOf(properties, properties.length + 3);
+            withoutServer[properties.length - 1] = "guardian.configuration.file=" + directory.resolve("second.json");
+            withoutServer[properties.length] = "guardian.server-url=http://127.0.0.1:1";
+            withoutServer[properties.length + 1] = "guardian.configuration.startup-timeout=0s";
+            withoutServer[properties.length + 2] = "guardian.credential-id=4711";
+            assertRunsWork(withoutServer);
+
+            assertThat(output)
+                    .contains("saved in the Redis of Guardian", "the environment \"Development\" (1)", "CHECK THAT");
         }
     }
 

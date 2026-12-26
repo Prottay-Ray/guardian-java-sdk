@@ -88,8 +88,21 @@ class ConfigurationFileTest {
         }
     }
 
+    @Test
+    void whenCredentialIsNew_thenFlowsAreUsedButEnvironmentIsNotCertain() throws IOException, JsonException {
+        file.save(configuration(NOW));
+
+        SavedConfiguration saved = new ConfigurationFile(
+                        path, new ConfigurationFormat(keyRing, SERVICE, "team-a", "43"))
+                .load()
+                .orElseThrow();
+
+        assertThat(saved.isOfThisCredential()).isFalse();
+        assertThat(saved.ofThisCredential()).isEqualTo(configuration(NOW));
+    }
+
     private ConfigurationFile file(KeyRing keys, String service, String audienceId) {
-        return new ConfigurationFile(path, new ConfigurationFormat(keys, service, audienceId));
+        return new ConfigurationFile(path, new ConfigurationFormat(keys, service, audienceId, "42"));
     }
 
     private static SavedConfiguration configuration(Instant savedAt) throws JsonException {
@@ -97,6 +110,7 @@ class ConfigurationFileTest {
         return new SavedConfiguration(
                 TestConfiguration.settings("team-a", Duration.ofMillis(-1_500), flow),
                 List.of(PackedJson.pack(TestConfiguration.json(flow.version()))),
-                savedAt);
+                savedAt,
+                true);
     }
 }

@@ -100,7 +100,7 @@ record GuardianProperties(
      * @param startupTimeout How long to try again at startup when guardian-server cannot be reached. With
      *     saved flows, 10 seconds at most.
      * @param file Where to save the last configuration, so that the application can start while guardian-server is
-     *     down. In a container, it has to be on a volume that survives a restart.
+     *     down. The Redis of Guardian gets a copy too. In a container, the file only survives a restart on a volume.
      */
     record Configuration(
             @DefaultValue("true") boolean required,

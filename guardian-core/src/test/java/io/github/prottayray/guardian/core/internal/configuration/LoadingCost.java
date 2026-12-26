@@ -93,12 +93,7 @@ public final class LoadingCost {
         Files.delete(file);
         try (Server server = new Server(flows)) {
             ConfigurationLoader loader = new ConfigurationLoader(
-                    server.client(),
-                    new ConfigurationFile(
-                            file, new ConfigurationFormat(TestKeys.ring("k1"), FakeGuardianServer.SERVICE_NAME, null)),
-                    false,
-                    Set.of(),
-                    Clock.systemUTC());
+                    server.client(), List.of(storeIn(file)), false, Set.of(), Clock.systemUTC());
             print(
                     "the first expression, ms",
                     milliseconds(() -> new ExpressionCompiler()
@@ -116,6 +111,13 @@ public final class LoadingCost {
         } finally {
             Files.deleteIfExists(file);
         }
+    }
+
+    private static ConfigurationStore storeIn(Path file) {
+        return new ConfigurationFile(
+                file,
+                new ConfigurationFormat(
+                        TestKeys.ring("k1"), FakeGuardianServer.SERVICE_NAME, null, FakeGuardianServer.CREDENTIAL_ID));
     }
 
     private static void measureUnchanged(ConfigurationLoader loader) throws Exception {

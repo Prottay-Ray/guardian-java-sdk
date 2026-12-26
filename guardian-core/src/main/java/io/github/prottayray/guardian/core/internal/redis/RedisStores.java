@@ -22,12 +22,8 @@ import java.util.UUID;
 /** What Guardian keeps in Redis: the runs, and the last configuration. */
 public interface RedisStores extends RunStores, AutoCloseable {
 
-    /**
-     * Keeps the last configuration in the same Redis. Empty when there is none.
-     *
-     * @param name has to differ for applications that get different flows
-     */
-    Optional<ConfigurationStore> configurationStore(ConfigurationFormat format, String name);
+    /** Keeps the last configuration in the same Redis. Empty when there is none. */
+    Optional<ConfigurationStore> configurationStore(ConfigurationFormat format);
 
     /** Whether Redis can be used now. Never waits. */
     RedisState state();
@@ -47,8 +43,8 @@ public interface RedisStores extends RunStores, AutoCloseable {
             }
 
             @Override
-            public Optional<ConfigurationStore> configurationStore(ConfigurationFormat format, String name) {
-                return Optional.of(new RedisConfigurationStore(runner, format, name));
+            public Optional<ConfigurationStore> configurationStore(ConfigurationFormat format) {
+                return Optional.of(new RedisConfigurationStore(runner, format));
             }
 
             @Override
@@ -80,7 +76,7 @@ public interface RedisStores extends RunStores, AutoCloseable {
         }
 
         @Override
-        public Optional<ConfigurationStore> configurationStore(ConfigurationFormat format, String name) {
+        public Optional<ConfigurationStore> configurationStore(ConfigurationFormat format) {
             return Optional.empty();
         }
 

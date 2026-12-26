@@ -16,7 +16,7 @@ The first release will be 1.0.0.
 - A run ends at the latest 30 days after it started
 - `guardian.cookie.domain` lets services under different host names share a flow
 - `BlockedRequestHandler` replaces the response to a blocked request
-- An application starts with the last flows when guardian-server is down, refuses its credential, or gives an answer that cannot be used. It waits about 10 seconds at most, and an error in the log says what to do. The flows are saved in the Redis of Guardian, or in the file in `guardian.configuration.file`
+- An application starts with the last flows when guardian-server is down, refuses its credential, or gives an answer that cannot be used. It waits about 10 seconds at most, and an error in the log says what to do. The flows are saved in the Redis of Guardian and in the file in `guardian.configuration.file`
 - Metrics through Micrometer, when the application has it: what flows say about requests and why, the time that Guardian adds, Redis, and the age of the configuration
 - A part `guardian` in the health of the application. It never says `DOWN`, so Guardian cannot take an application out of service
 - `FlowRefusalListener` tells the application about refused requests
@@ -37,6 +37,7 @@ The first release will be 1.0.0.
 
 ### Changed
 
+- **With a file and a Redis, the last flows are saved in both,** and the newest copy counts. So an application with an empty disk also starts while guardian-server is down. The copy in Redis is found after the credential was replaced too. The log names the environment of the saved flows, and flows of several environments are never mixed up. The user of Guardian in Redis needs the new right `+hgetall`
 - A flow whose setting cannot be read, for example because it has a new mode, no longer keeps all flows from getting their changes. It goes on with its last setting, and `guardian_unreadable_settings` shows it
 - **An enforced flow whose versions cannot be used answers 503.** Before, all of its requests passed unchecked. An older version that can be used goes on first, also after a restart. `guardian_unusable_versions` has the new labels `mode` and `effect`, which say what happens to requests
 - The group is `io.github.prottay-ray` instead of `io.github.prottayray`, because Maven Central gives this name to the owner. Change it in your dependencies. The names of the modules and of the Java packages stay the same

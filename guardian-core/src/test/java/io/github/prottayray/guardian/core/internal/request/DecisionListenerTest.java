@@ -101,7 +101,7 @@ class DecisionListenerTest {
         }
 
         @Override
-        public Optional<ConfigurationStore> configurationStore(ConfigurationFormat format, String name) {
+        public Optional<ConfigurationStore> configurationStore(ConfigurationFormat format) {
             return Optional.empty();
         }
 

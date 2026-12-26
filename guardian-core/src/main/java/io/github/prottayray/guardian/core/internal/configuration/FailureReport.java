@@ -43,11 +43,16 @@ final class FailureReport {
         UsedBackup backup = usedBackup.get();
         LOG.error(
                 "guardian-server gave this application no flows, so it uses those that were saved in {} at {}, {} hours"
-                        + " ago. Until this is solved, no change in the console has an effect here, also not switching a"
+                        + " ago. They are from the environment {}{}. Until this is solved, no change in the console has an effect here, also not switching a"
                         + " flow off. {}. {} Guardian tries again every {} seconds",
                 backup.place(),
                 backup.savedAt(),
                 Duration.between(backup.savedAt(), now).toHours(),
+                backup.environment(),
+                backup.isOfThisCredential()
+                        ? ""
+                        : ". Guardian does not know whether the credential of this application got them. CHECK THAT THIS IS THE ENVIRONMENT OF THIS"
+                                + " APPLICATION. To be sure, use different keys in each environment",
                 exception.getMessage(),
                 exception.getReason().advice(),
                 interval.toSeconds());

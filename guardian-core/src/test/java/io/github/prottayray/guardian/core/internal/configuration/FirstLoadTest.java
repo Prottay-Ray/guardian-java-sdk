@@ -64,7 +64,7 @@ class FirstLoadTest {
         SleepingClock clock = new SleepingClock();
         List<Long> attempts = new ArrayList<>();
         ConfigurationLoader loader = new ConfigurationLoader(
-                new BusyServer(() -> attempts.add(clock.millis())), null, false, Set.of(), clock);
+                new BusyServer(() -> attempts.add(clock.millis())), List.of(), false, Set.of(), clock);
         FirstLoad firstLoad =
                 new FirstLoad(loader, new RefreshHistory(), new FailureReport(TIMEOUT), clock, random, clock::sleep);
 

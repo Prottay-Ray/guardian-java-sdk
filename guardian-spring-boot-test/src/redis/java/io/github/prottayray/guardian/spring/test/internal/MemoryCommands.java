@@ -1,6 +1,7 @@
 package io.github.prottayray.guardian.spring.test.internal;
 
 import java.time.InstantSource;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +63,13 @@ final class MemoryCommands {
                 "HMGET",
                 (key, entry, arguments) -> LuaValue.listOf(
                         new LuaValue[] {field(entry, arguments.arg(THIRD)), field(entry, arguments.arg(FOURTH))}));
+        commands.put("HGETALL", (key, entry, arguments) -> {
+            List<String> all = new ArrayList<>();
+            if (entry != null) {
+                entry.fields().forEach((name, value) -> all.addAll(List.of(name, value)));
+            }
+            return toTable(all);
+        });
         commands.put("PTTL", (key, entry, arguments) -> LuaValue.valueOf(timeLeft(entry)));
     }
 
@@ -90,7 +98,9 @@ final class MemoryCommands {
                         arguments.arg(index).tojstring(),
                         arguments.arg(index + 1).tojstring());
             }
-            entries.put(key, new MemoryEntry(fields, MemoryEntry.NEVER));
+            entries.computeIfAbsent(key, name -> new MemoryEntry(Map.of(), MemoryEntry.NEVER))
+                    .fields()
+                    .putAll(fields);
             return LuaValue.ONE;
         });
     }

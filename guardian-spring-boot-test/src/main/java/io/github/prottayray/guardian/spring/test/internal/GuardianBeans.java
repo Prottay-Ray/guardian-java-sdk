@@ -102,7 +102,7 @@ final class GuardianBeans implements BeanFactoryPostProcessor {
     private static ConfigurationRefresher refresher(FlowFiles flowFiles) {
         return new ConfigurationRefresher(
                 flowFiles,
-                null,
+                List.of(),
                 // A test checks what the flow says, also when the application only monitors it at the moment.
                 new RefreshSettings(REFRESH_INTERVAL, Duration.ZERO, true, true, Set.of()),
                 Clock.systemUTC());

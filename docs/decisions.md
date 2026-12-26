@@ -14,7 +14,7 @@ These are the choices that the specification leaves open, and those that the ser
 |---|---|---|---|
 | [1](#1-supported-platforms) | Which Java and Spring Boot versions? | Java 17, Spring Boot 3 and 4 | Accepted |
 | [2](#2-libraries-in-the-core) | Which libraries may the core bring along? | Jackson 2 streaming, SLF4J and Nimbus JOSE JWT. CEL is inside the jar, under our own package names | Changed |
-| [3](#3-startup-without-a-configuration) | What if no configuration can be loaded at startup? | Start from the saved one in Redis or a file, whatever the reason is. Without one, do not start | Changed |
+| [3](#3-startup-without-a-configuration) | What if no configuration can be loaded at startup? | Start from the newest one that is saved in a file or in Redis, whatever the reason is. Without one, do not start | Changed |
 | [4](#4-outdated-or-broken-configuration) | What if a later refresh fails, or a version is broken? | Keep the last valid one. A broken version affects only its flow | Changed |
 | [5](#5-new-versions-across-services) | When may new runs use a newly published version? | 60 seconds after it was published, at the same time in every service | Changed |
 | [6](#6-values-in-expressions) | What exactly do expressions see? | What Spring gives to the handler | Changed |
@@ -143,10 +143,27 @@ Without a configuration the SDK does not know which requests are protected.
 | Configured | Saved in |
 |---|---|
 | `guardian.configuration.file` | This file. It is replaced as a whole, so a crash never leaves half of it |
-| Only the runtime Redis | Redis, once for all instances with the same credential and audience. The first instance with a new configuration writes it |
+| The runtime Redis | Redis, once for all instances of a service with the same audience and environment. The first instance with a new configuration writes it |
+| Both | Both. When one of them cannot be written, a warning says so, and the other one is still written |
 | Neither | Nowhere. One line in the log at startup says so |
 
-In a container, the file has to be on a volume that survives a restart.
+A container only keeps the file on a volume that survives a restart.
+
+**Which copy is used.** Guardian reads the file and then Redis, and takes the newest copy that it can use. When that one is damaged, or was written with a key that this application does not have, it takes the other one. So an empty disk is no problem when Redis has a copy, and neither is a Redis that is down when there is a file.
+
+**Changed: a new credential finds the copy too.** Before, the name of the copy in Redis contained the ID of the credential. Whoever replaced a credential while guardian-server was down, or made a mistake with the new one, had no copy any more. Now the name has the service and the audience.
+
+**The flows of another environment never come unnoticed.** Production and staging can share a Redis, and by mistake even a key. Only a credential says for certain which environment an application belongs to, because it exists in only one. So each copy has the ID of the credential that got it, and Redis also knows the environment of each credential that has saved there:
+
+| The credential of this application | What is used |
+|---|---|
+| Is known | Only copies of its environment |
+| Is new, and all copies that its keys can read are from one environment | This environment. The error in the log names it, and asks to check it |
+| Is new, and there are copies of several environments that its keys can read | None, because each choice could be wrong. The log names the environments. The application only starts when guardian-server answers |
+
+- **With different keys in each environment**, as [decision 21](#21-shared-keys) asks for, the last case cannot happen, because the copy of another environment cannot be read.
+- **The log always names the environment** of the saved flows that an application starts with.
+- When guardian-server answers later and names another environment, a second error says so. The right flows are used from then on. Runs of the time before belong to the other environment and are not found any more, so these users start again.
 
 Only a complete configuration is saved, with all versions that runs can still have. When saving fails, every refresh tries it again.
 

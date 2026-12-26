@@ -6,6 +6,7 @@ import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadExcep
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.SplittableRandom;
 import java.util.concurrent.atomic.AtomicLong;
@@ -13,7 +14,6 @@ import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.random.RandomGenerator;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,12 +45,12 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     /**
      * Creates the refresher. Nothing is loaded before {@link #start()}.
      *
-     * @param store where to save the configuration, or null
+     * @param stores where to save the configuration, in the order in which they are read
      */
     public ConfigurationRefresher(
-            ConfigurationDelivery delivery, @Nullable ConfigurationStore store, RefreshSettings settings, Clock clock) {
+            ConfigurationDelivery delivery, List<ConfigurationStore> stores, RefreshSettings settings, Clock clock) {
         this.loader = new ConfigurationLoader(
-                delivery, store, settings.hasServerSideStorage(), settings.monitoredFlows(), clock);
+                delivery, stores, settings.hasServerSideStorage(), settings.monitoredFlows(), clock);
         this.settings = settings;
         this.clock = clock;
         this.report = new FailureReport(settings.interval());

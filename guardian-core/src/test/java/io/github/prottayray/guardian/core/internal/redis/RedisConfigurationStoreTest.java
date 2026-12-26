@@ -24,7 +24,7 @@ class RedisConfigurationStoreTest {
 
     private final KeyRing keyRing = TestKeys.ring("k1");
     private final InMemoryRedis redis = new InMemoryRedis(System::currentTimeMillis);
-    private final RedisConfigurationStore store = store(keyRing, "42:");
+    private final RedisConfigurationStore store = store(keyRing, "42");
 
     @Test
     void whenConfigurationIsSaved_thenItIsLoadedCompletely() throws IOException, JsonException {
@@ -33,14 +33,13 @@ class RedisConfigurationStoreTest {
         store.save(configuration("a", NOW));
 
         assertThat(store.load()).contains(configuration("a", NOW));
-        assertThat(store(keyRing, "43:").load()).isEmpty();
     }
 
     @Test
     void whenAnotherInstanceSavedItAlready_thenItIsNotSentAgain() throws IOException, JsonException {
         store.save(configuration("a", NOW));
 
-        store(keyRing, "42:").save(configuration("a", NOW.plusSeconds(1)));
+        store(keyRing, "42").save(configuration("a", NOW.plusSeconds(1)));
         assertThat(store.load()).contains(configuration("a", NOW));
 
         store.save(configuration("b", NOW.plusSeconds(2)));
@@ -49,12 +48,60 @@ class RedisConfigurationStoreTest {
 
     @Test
     void whenCopyHasAnotherKey_thenItIsRefusedAndReplaced() throws IOException, JsonException {
-        store(TestKeys.ring("k0"), "42:").save(configuration("a", NOW));
+        store(TestKeys.ring("k0"), "42").save(configuration("a", NOW));
         assertThatIOException().isThrownBy(store::load).withMessageContaining("the key \"k0\"");
 
         store.save(configuration("a", NOW));
 
         assertThat(store.load()).contains(configuration("a", NOW));
+    }
+
+    @Test
+    void whenCredentialWasReplaced_thenCopyIsStillFoundUntilItsOwnIsKnown() throws IOException, JsonException {
+        store.save(configuration("a", NOW));
+        RedisConfigurationStore replaced = store(keyRing, "43");
+
+        assertThat(replaced.load())
+                .contains(new SavedConfiguration(configuration("a", NOW).settings(), List.of("version"), NOW, false));
+
+        replaced.save(configuration("a", NOW.plusSeconds(1)));
+        assertThat(replaced.load()).as("its environment is certain").contains(configuration("a", NOW.plusSeconds(1)));
+    }
+
+    @Test
+    void whenEnvironmentsShareRedisAndKey_thenEachCredentialGetsItsOwnAndNewOneGetsNone()
+            throws IOException, JsonException {
+        store.save(configuration(1, "a", NOW));
+        store(keyRing, "50").save(configuration(2, "b", NOW));
+
+        assertThat(store.load()).contains(configuration(1, "a", NOW));
+        assertThat(store(keyRing, "50").load()).contains(configuration(2, "b", NOW));
+        assertThatIOException()
+                .isThrownBy(store(keyRing, "43")::load)
+                .withMessageContainingAll("several environments", "\"Shop 1\" (1)", "\"Shop 2\" (2)");
+    }
+
+    @Test
+    void whenEnvironmentsShareOnlyRedis_thenNewCredentialGetsFlowsWithItsKey() throws IOException, JsonException {
+        store.save(configuration(1, "a", NOW));
+        store(TestKeys.ring("production"), "50").save(configuration(2, "b", NOW));
+
+        assertThat(store(keyRing, "43").load())
+                .map(SavedConfiguration::environmentName)
+                .contains("\"Shop 1\" (1)");
+    }
+
+    @Test
+    void whenServiceOrAudienceIsAnother_thenNothingIsFound() throws IOException, JsonException {
+        store.save(configuration("a", NOW));
+
+        assertThat(new RedisConfigurationStore(redis, new ConfigurationFormat(keyRing, "payment-service", null, "42"))
+                        .load())
+                .isEmpty();
+        assertThat(new RedisConfigurationStore(
+                                redis, new ConfigurationFormat(keyRing, "booking-service", "team-a", "42"))
+                        .load())
+                .isEmpty();
     }
 
     @Test
@@ -64,15 +111,22 @@ class RedisConfigurationStoreTest {
         assertThatIOException().isThrownBy(store::load).withMessageStartingWith("Redis ");
     }
 
-    private RedisConfigurationStore store(KeyRing keys, String name) {
-        return new RedisConfigurationStore(redis, new ConfigurationFormat(keys, "booking-service", null), name);
+    private RedisConfigurationStore store(KeyRing keys, String credentialId) {
+        return new RedisConfigurationStore(redis, new ConfigurationFormat(keys, "booking-service", null, credentialId));
     }
 
     private static SavedConfiguration configuration(String snapshotId, Instant savedAt) throws JsonException {
-        JsonObject environment = JsonObject.read("{\"id\": 1}".getBytes(StandardCharsets.UTF_8));
+        return configuration(1, snapshotId, savedAt);
+    }
+
+    private static SavedConfiguration configuration(int environmentId, String snapshotId, Instant savedAt)
+            throws JsonException {
+        String json = "{\"id\": %d, \"name\": \"Shop %d\"}".formatted(environmentId, environmentId);
+        JsonObject environment = JsonObject.read(json.getBytes(StandardCharsets.UTF_8));
         return new SavedConfiguration(
                 new DeliveredSettings(snapshotId, environment, null, List.of(), Duration.ZERO),
                 List.of("version"),
-                savedAt);
+                savedAt,
+                true);
     }
 }

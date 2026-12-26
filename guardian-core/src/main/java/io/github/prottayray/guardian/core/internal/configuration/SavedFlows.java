@@ -8,21 +8,19 @@ import java.util.function.Consumer;
 /** Gets the saved flows back, together with their versions. */
 record SavedFlows(ConfigurationBackup backup, LoadedVersions versions) {
 
-    /** Uses the saved flows, and says which ones they were. Empty when there are none that can be used. */
+    /** Uses the newest saved flows that can be used, and says which ones they were. Empty when there are none. */
     // Whatever is wrong with them, guardian-server can still answer the next attempt.
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     Optional<UsedBackup> use(Consumer<FlowSettings> user) {
-        Optional<SavedConfiguration> saved = backup.load();
-        if (saved.isEmpty()) {
-            return Optional.empty();
+        for (ConfigurationBackup.Copy copy : backup.load()) {
+            try {
+                user.accept(unpack(copy.saved()));
+                return Optional.of(UsedBackup.of(copy));
+            } catch (IOException | JsonException | RuntimeException exception) {
+                copy.problems().report(exception);
+            }
         }
-        try {
-            user.accept(unpack(saved.get()));
-            return Optional.of(new UsedBackup(backup.place(), saved.get().savedAt()));
-        } catch (IOException | JsonException | RuntimeException exception) {
-            backup.reportUnusable(exception);
-            return Optional.empty();
-        }
+        return Optional.empty();
     }
 
     private FlowSettings unpack(SavedConfiguration saved) throws IOException, JsonException {

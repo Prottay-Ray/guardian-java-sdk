@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
@@ -125,9 +126,10 @@ class UnreadableSettingTest {
     private void startApplication() {
         loader = new ConfigurationLoader(
                 Connections.clientOf(server),
-                new ConfigurationFile(
+                List.of(new ConfigurationFile(
                         directory.resolve("guardian.json"),
-                        new ConfigurationFormat(KEYS, FakeGuardianServer.SERVICE_NAME, null)),
+                        new ConfigurationFormat(
+                                KEYS, FakeGuardianServer.SERVICE_NAME, null, FakeGuardianServer.CREDENTIAL_ID))),
                 false,
                 Set.of(),
                 Clock.systemUTC());
