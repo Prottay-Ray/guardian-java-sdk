@@ -110,8 +110,8 @@ public final class LettuceScripts implements ScriptRunner {
         return CompletableFuture.failedFuture(problem);
     }
 
-    // After a failover, the address can lead to another server, while this one still answers. In Redis 6, the code comes
-    // later in the message.
+    // After a failover, the address can lead to another server, while this one still answers.
+    // The message of Redis 6 does not begin with the code.
     private static boolean isReplica(Throwable problem) {
         return problem instanceof RedisCommandExecutionException
                 && problem.getMessage() != null
