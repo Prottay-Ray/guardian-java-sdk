@@ -43,6 +43,8 @@ guardian_unusable_versions > 0
 increase(guardian_stages_total{result="not_saved"}[10m]) > 0
 ```
 
+**`guardian_unusable_versions` is the most important one for a flow in `ENFORCE`.** When this application can use no version of a flow at all, the requests of this flow pass unchecked.
+
 For percentiles, set `management.metrics.distribution.percentiles-histogram.guardian.overhead=true`.
 
 ## Change the mode of a flow
