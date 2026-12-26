@@ -73,7 +73,7 @@ public final class RequestCost {
         }
     }
 
-    private static List<SampleFlow> flows() {
+    static List<SampleFlow> flows() {
         List<SampleFlow> flows = new ArrayList<>();
         for (int flow = 1; flow <= FLOWS; flow++) {
             for (int version = 1; version <= VERSIONS; version++) {

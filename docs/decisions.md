@@ -741,7 +741,7 @@ So the caller, who chooses the body, could keep a CPU busy when a flow has such 
 - Each different matcher runs once for a request, however many versions have it.
 - Before CEL, a simple test looks at the method and the path. In CEL, `false && x` is false whatever `x` is. So when a comparison of the method or the path fails, the whole matcher is false. The test only knows comparisons with a fixed text, and leaves everything else to CEL.
 
-These tests use plain loops and no streams. With 50 flows and 200 connections, the streams made 146 KB of garbage for every request, six times as much as the application itself.
+These tests use plain loops and no streams. With 50 flows and 200 connections, the streams made 146 KB of garbage for every request, six times as much as the application itself. Without them, a request that belongs to no flow takes 0.03 ms.
 
 **Rejected:** an index of all paths, which would find the right matcher without looking at the others. It would save a part of the 0.07 ms and make the code harder to understand.
 

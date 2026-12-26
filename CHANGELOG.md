@@ -36,7 +36,7 @@ The first release will be 1.0.0.
 ### Fixed
 
 - A request that finds its run with a lookup is blocked when the request matcher of another stage fails, for example because the body cannot be read. This was already so with a cookie, and when a run starts
-- Guardian made up to 170 KB of garbage for each request in an application with many flows, also for requests of no flow. Now it is about 3 KB for those
+- Guardian made up to 170 KB of garbage for each request in an application with many flows, also for requests of no flow. Now it is about 4 KB for those
 - After a failover of Redis without Sentinel, Guardian stayed connected to the old master when that became a replica. No stage with `SERVER` storage worked until a restart. Now Guardian connects again
 - An application that stops and starts again within the same process, for example a test context that Spring Framework 7 pauses, failed to start with a `RejectedExecutionException`. Now its flows are refreshed again, and it keeps the last ones while guardian-server is down
 - After a restart by `spring-boot-devtools`, threads of the connection to guardian-server stayed

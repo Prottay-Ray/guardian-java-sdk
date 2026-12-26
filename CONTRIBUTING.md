@@ -122,6 +122,8 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 
 `./gradlew measureRequests` measures how long Guardian takes for a request. Run it before and after a change to the filter, matchers, cookies or Redis, on a computer that is not busy, and update the table in [docs/operation.md](docs/operation.md#what-it-costs). It is not part of the build, because the result depends on the computer.
 
+`./gradlew measureLoad` compares an application with and without Guardian over many real connections, and `./gradlew measureEndurance` looks for leaks while flows change and everything that Guardian needs breaks. Run the first before and after the same changes, and the second after a change to threads, connections, asynchronous requests or kept bodies. Both need Docker, print what they measured, and have their results in [docs/operation.md](docs/operation.md#under-load).
+
 `./gradlew measureMemory` measures how much memory many flows need. Run it after a change to what a compiled version contains.
 
 ## Changes

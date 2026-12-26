@@ -95,6 +95,20 @@ tasks.register<JavaExec>("measureRequests") {
     mainClass = "io.github.prottayray.guardian.spring.measurement.RequestCost"
 }
 
+// Compares an application with and without Guardian over real connections. docs/operation.md has the results.
+tasks.register<JavaExec>("measureLoad") {
+    description = "Measures what Guardian costs an application under load. Needs Docker."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "io.github.prottayray.guardian.spring.measurement.LoadCost"
+}
+
+// Hours in minutes: changes flows all the time and breaks everything that Guardian needs, and looks for leaks.
+tasks.register<JavaExec>("measureEndurance") {
+    description = "Shows whether memory, threads, connections and files stay level. Needs Docker."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "io.github.prottayray.guardian.spring.measurement.Endurance"
+}
+
 tasks.check {
     dependsOn(boot4TestTask)
 }
