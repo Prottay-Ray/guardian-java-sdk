@@ -4,6 +4,7 @@ import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadExcep
 import io.github.prottayray.guardian.core.internal.configuration.Configuration;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
 import io.github.prottayray.guardian.core.internal.configuration.RefreshHistory;
+import io.github.prottayray.guardian.core.internal.configuration.UnusableVersion;
 import io.github.prottayray.guardian.core.internal.redis.RedisState;
 import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.spring.internal.RefusalDispatcher;
@@ -64,10 +65,20 @@ public final class StateMetrics {
                 configuration.unusableVersions().stream()
                         .map(version -> MultiGauge.Row.of(
                                 FlowTags.of(version.flowId(), version.flowName())
-                                        .and("version", Long.toString(version.versionNumber())),
+                                        .and("version", Long.toString(version.versionNumber()))
+                                        .and("mode", modeOf(version), "effect", nameOf(version.effect())),
                                 1))
                         .toList(),
                 true);
+    }
+
+    // The mode says what an effect means: only ENFORCE blocks requests.
+    private static String modeOf(UnusableVersion version) {
+        return version.enabled() ? nameOf(version.enforcementMode()) : "off";
+    }
+
+    private static String nameOf(Enum<?> value) {
+        return value.name().toLowerCase(Locale.ROOT);
     }
 
     /** Shows whether Redis can be used. */

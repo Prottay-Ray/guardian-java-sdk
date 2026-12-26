@@ -3,6 +3,7 @@ package io.github.prottayray.guardian.core.internal.run;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import io.github.prottayray.guardian.core.internal.configuration.UncheckableStage;
 import io.github.prottayray.guardian.core.internal.expression.Expression;
 import io.github.prottayray.guardian.core.internal.expression.ExpressionException;
 import java.util.ArrayList;
@@ -50,6 +51,17 @@ final class StageMatcher {
         return new Matches(stages, error);
     }
 
+    Uncheckable findUncheckable(List<UncheckableStage> stages) {
+        UncheckableStage found = null;
+        ExpressionException error = null;
+        for (UncheckableStage stage : stages) {
+            Result result = match(stage.requestMatcher());
+            found = found == null && result.matches() ? stage : found;
+            error = error == null ? result.error() : error;
+        }
+        return new Uncheckable(found, error);
+    }
+
     private Result match(Expression matcher) {
         return matcher.isRuledOut(request) ? NO_MATCH : results.computeIfAbsent(matcher, this::evaluate);
     }
@@ -67,6 +79,15 @@ final class StageMatcher {
     }
 
     private record Result(boolean matches, @Nullable ExpressionException error) {}
+
+    /**
+     * What a request is in a version that cannot be used.
+     *
+     * @param stage the first one that fits, or null
+     * @param error the first matcher that failed, or null
+     */
+    record Uncheckable(
+            @Nullable UncheckableStage stage, @Nullable ExpressionException error) {}
 
     /**
      * The stages of one version that a request can be.

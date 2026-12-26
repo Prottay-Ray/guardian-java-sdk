@@ -25,6 +25,8 @@ public enum Rule {
     RESPONSE_STATUS,
     /** Another request of the same run is being handled. */
     BUSY,
+    /** No version of the flow can be used here, so nobody knows the rules. Decision 4 has the reasons. */
+    VERSION,
     /** Guardian could not check the request or save its run. */
     UNAVAILABLE
 }

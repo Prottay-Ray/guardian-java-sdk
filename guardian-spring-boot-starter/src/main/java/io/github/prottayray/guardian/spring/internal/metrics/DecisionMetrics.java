@@ -2,6 +2,7 @@ package io.github.prottayray.guardian.spring.internal.metrics;
 
 import io.github.prottayray.guardian.core.internal.configuration.EnforcementMode;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
+import io.github.prottayray.guardian.core.internal.configuration.NamedStage;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.request.DecisionListener;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
@@ -62,7 +63,7 @@ public final class DecisionMetrics implements DecisionListener {
         stages.withTags(tags(flow, stage).and(RESULT, result)).increment();
     }
 
-    private static Tags tags(Flow flow, @Nullable Stage stage) {
+    private static Tags tags(Flow flow, @Nullable NamedStage stage) {
         return FlowTags.of(flow.id(), flow.name()).and("stage", stage == null ? "unknown" : stage.name());
     }
 }

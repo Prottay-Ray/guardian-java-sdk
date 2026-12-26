@@ -14,7 +14,7 @@ import java.util.UUID;
  * @param projectId changes when somebody moves the flow to another project
  * @param deliveredVersionIds every version that a run can have, whether this instance can use it or not
  * @param versions all versions that can be used, by their ID
- * @param matchers the request matchers of this service in all of these versions, each of them once
+ * @param matchers the request matchers of this service in all delivered versions, each of them once
  */
 public record Flow(
         long id,
@@ -52,7 +52,15 @@ public record Flow(
      * involves this service, or when no version of it can be used.
      */
     public Optional<FlowVersion> versionForNewRuns(Instant now) {
-        return versionsForNewRuns.at(now);
+        return Optional.ofNullable(versionsForNewRuns.at(now).version());
+    }
+
+    /**
+     * The stages of the version that a run should have when it starts now, but that this instance cannot check, not even
+     * with an older version. {@code ENFORCE} must not let their requests pass.
+     */
+    public List<UncheckableStage> uncheckableStages(Instant now) {
+        return versionsForNewRuns.at(now).uncheckable();
     }
 
     /**
@@ -60,6 +68,6 @@ public record Flow(
      * until then. Only those that have a stage in this service, whether this instance can use them or not.
      */
     public List<UUID> versionIdsForNewRuns(Instant now) {
-        return versionsForNewRuns.idsAt(now);
+        return versionsForNewRuns.at(now).ids();
     }
 }

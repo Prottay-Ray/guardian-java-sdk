@@ -21,6 +21,7 @@ public final class RefusalReasons {
             Map.entry(Rule.REQUEST_CHECK, RefusalReason.REQUEST_CHECK),
             Map.entry(Rule.MATCHER, RefusalReason.MATCHER),
             Map.entry(Rule.BUSY, RefusalReason.BUSY),
+            Map.entry(Rule.VERSION, RefusalReason.UNAVAILABLE),
             Map.entry(Rule.UNAVAILABLE, RefusalReason.UNAVAILABLE));
 
     private RefusalReasons() {}

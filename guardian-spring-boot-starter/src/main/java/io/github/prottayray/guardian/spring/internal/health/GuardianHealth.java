@@ -39,8 +39,9 @@ public final class GuardianHealth {
             return new Report(false, details);
         }
         List<String> unusable = configuration.unusableVersions().stream()
-                .map(version ->
-                        "version " + version.versionNumber() + " of " + name(version.flowName(), version.flowId()))
+                .map(version -> "version " + version.versionNumber() + " of "
+                        + name(version.flowName(), version.flowId()) + ": "
+                        + version.effect())
                 .toList();
         List<String> withoutStorage = redis == RedisState.NOT_CONFIGURED ? flowsWithRedis(configuration) : List.of();
         details.put("environment", configuration.environment().name());

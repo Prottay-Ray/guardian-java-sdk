@@ -34,16 +34,37 @@ final class ConfigurationReport {
         for (UnusableVersion unusable : configuration.unusableVersions()) {
             if (!unusableVersions.contains(unusable)) {
                 LOG.error(
-                        "Version {} ({}) of flow \"{}\" (flow {}) cannot be used. {}",
+                        "Version {} ({}) of flow \"{}\" (flow {}) cannot be used. {}. {}",
                         unusable.versionNumber(),
                         unusable.versionId(),
                         unusable.flowName(),
                         unusable.flowId(),
-                        unusable.problem().text());
+                        unusable.problem().text(),
+                        consequenceOf(unusable));
             }
         }
         unusableVersions = configuration.unusableVersions();
         reportMissingStorage(configuration);
+    }
+
+    private static String consequenceOf(UnusableVersion unusable) {
+        if (!unusable.enabled() || unusable.enforcementMode() == EnforcementMode.DISABLED) {
+            return "The flow checks nothing at the moment, so this changes nothing yet";
+        }
+        boolean isEnforced = unusable.enforcementMode() == EnforcementMode.ENFORCE;
+        return switch (unusable.effect()) {
+            case OLDER_VERSION -> "New runs go on with an older version, so the flow still protects its requests";
+            case UNAVAILABLE ->
+                "There is no older one that can be used. "
+                        + (isEnforced
+                                ? "Requests for the stages of the flow in this application get 503 FLOW_UNAVAILABLE"
+                                : "Requests for the stages of the flow pass unchecked, because it is not enforced");
+            case UNPROTECTED ->
+                "There is no older one that can be used, and not even which requests are its stages can be read."
+                        + " NOTHING PROTECTS THEM: they pass unchecked"
+                        + (isEnforced ? ", although the flow is enforced" : "");
+            case RUNS_IN_PROGRESS -> "Only runs that already have it cannot be checked. New runs use another one";
+        };
     }
 
     // The runs that clients keep use the clock of this computer, and those of other instances have to agree.

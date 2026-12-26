@@ -1,6 +1,6 @@
 package io.github.prottayray.guardian.spring.internal;
 
-import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import io.github.prottayray.guardian.core.internal.configuration.NamedStage;
 import io.github.prottayray.guardian.core.internal.request.DecisionListener;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.spring.FlowRefusal;
@@ -58,7 +58,7 @@ public final class RefusalDispatcher implements DecisionListener, AutoCloseable 
         if (listeners.isEmpty()) {
             return;
         }
-        Stage stage = result.stage();
+        NamedStage stage = result.stage();
         FlowRefusal refusal = new Refusal(
                 result.flow().id(),
                 result.flow().name(),

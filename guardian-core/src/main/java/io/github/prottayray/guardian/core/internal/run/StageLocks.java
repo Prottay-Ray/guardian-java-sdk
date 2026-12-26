@@ -1,7 +1,7 @@
 package io.github.prottayray.guardian.core.internal.run;
 
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
-import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import io.github.prottayray.guardian.core.internal.configuration.NamedStage;
 import org.jspecify.annotations.Nullable;
 
 /** Locks the runs that a request brings to the store. */
@@ -18,7 +18,7 @@ record StageLocks(RunStore store) {
         return result.with(run == null ? store.start(flowId) : store.enter(flowId, run));
     }
 
-    static FlowResult cannotLock(Flow flow, RunLockException exception, @Nullable Stage stage) {
+    static FlowResult cannotLock(Flow flow, RunLockException exception, @Nullable NamedStage stage) {
         return FlowResult.withoutRun(flow, exception.verdict(), exception.problem(), stage);
     }
 }

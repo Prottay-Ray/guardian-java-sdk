@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param version null when it cannot be used
  * @param problem null when it can be used
+ * @param recognized which requests are its stages, null when it can be used
  * @param packed the JSON as {@link PackedJson}, to save it
  */
 record CompiledVersion(
@@ -18,6 +19,7 @@ record CompiledVersion(
         long number,
         @Nullable FlowVersion version,
         @Nullable VersionProblem problem,
+        StageRecognizer.@Nullable Result recognized,
         String packed) {
 
     static CompiledVersion compile(JsonObject json, FlowVersionReader reader) throws JsonException {
@@ -25,9 +27,9 @@ record CompiledVersion(
         long number = json.required("version", JsonType.NUMBER);
         String packed = PackedJson.pack(json);
         try {
-            return new CompiledVersion(id, number, reader.read(json), null, packed);
+            return new CompiledVersion(id, number, reader.read(json), null, null, packed);
         } catch (UnusableVersionException exception) {
-            return new CompiledVersion(id, number, null, exception.problem(), packed);
+            return new CompiledVersion(id, number, null, exception.problem(), reader.recognize(json), packed);
         }
     }
 }

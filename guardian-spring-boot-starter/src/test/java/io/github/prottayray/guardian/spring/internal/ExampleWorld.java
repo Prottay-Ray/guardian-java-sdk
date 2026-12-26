@@ -4,6 +4,7 @@ import io.github.prottayray.guardian.core.internal.configuration.Configuration;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationSource;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
+import io.github.prottayray.guardian.core.internal.configuration.NamedStage;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.cookie.CookieChange;
 import io.github.prottayray.guardian.core.internal.cookie.CookieSettings;
@@ -109,7 +110,7 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
         hear(failed == null ? "DONE" : "NOT_DONE", stage, failed);
     }
 
-    private void hear(String what, Stage stage, Rule rule) {
+    private void hear(String what, NamedStage stage, Rule rule) {
         outcome.put("outcome", what);
         outcome.put("stageKey", stage == null ? null : stage.name());
         outcome.put("rule", rule == null ? null : rule.name());

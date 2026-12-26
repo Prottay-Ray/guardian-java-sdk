@@ -2,7 +2,9 @@ package io.github.prottayray.guardian.core.internal.configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.tuple;
 
+import io.github.prottayray.guardian.core.internal.configuration.UnusableVersion.Effect;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.SampleFlow;
@@ -10,9 +12,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class ConfigurationCompilerTest {
 
@@ -100,6 +105,68 @@ class ConfigurationCompilerTest {
             assertThat(unusable.problem().kind()).isEqualTo(VersionProblem.Kind.RULE_UNKNOWN);
             assertThat(unusable.problem().text()).contains("[SOMETHING_NEW]").contains("Update the SDK");
         });
+    }
+
+    @Test
+    void whenNoOlderVersionWasUsedYet_thenNewRunsStartWithTheNewestOlderOne() throws JsonException {
+        use(newer(12), newer(11), published(10, 12), published(9, 12), published(13, 12));
+
+        assertThat(versionForNewRuns(NOW)).contains(10L);
+        assertThat(effects()).containsExactly(Effect.OLDER_VERSION, Effect.RUNS_IN_PROGRESS);
+        assertThat(current.flow(1).orElseThrow().uncheckableStages(NOW)).isEmpty();
+    }
+
+    @Test
+    void whenPreviousVersionCannotBeUsedAndNewOneIsNotInEffect_thenAnOlderOneGoesOnUntilThen() throws JsonException {
+        use(
+                published(12, 12).with("previousVersionId", 11).with("effectiveAt", "\"2026-12-25T12:01:00Z\""),
+                newer(11),
+                published(10, 12));
+
+        assertThat(versionForNewRuns(NOW)).contains(10L);
+        assertThat(versionForNewRuns(NOW.plusSeconds(60))).contains(12L);
+        assertThat(effects()).containsExactly(Effect.RUNS_IN_PROGRESS);
+    }
+
+    @Test
+    void whenNoVersionCanBeUsed_thenItsStagesAreKnown() throws JsonException {
+        use(newer(12).with("toStageKey", "5"));
+
+        assertThat(versionForNewRuns(NOW)).isEmpty();
+        assertThat(effects()).containsExactly(Effect.UNAVAILABLE);
+        assertThat(current.flow(1).orElseThrow().uncheckableStages(NOW))
+                .extracting(UncheckableStage::key, UncheckableStage::name)
+                .containsExactly(tuple(CREATE_BOOKING, "Create booking"));
+    }
+
+    @Test
+    void whenFlowIsNotEnforcedOrSwitchedOff_thenProblemSaysSo() throws JsonException {
+        use(newer(12).with("enforcementMode", "\"MONITOR\"").with("enabled", "false"));
+
+        assertThat(current.unusableVersions()).singleElement().satisfies(unusable -> {
+            assertThat(unusable.enabled()).isFalse();
+            assertThat(unusable.enforcementMode()).isEqualTo(EnforcementMode.MONITOR);
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"stages, 5", "serviceName, 5", "stageKey, 5", "requestMatcher, null", "requestMatcher, 5"})
+    void whenStageCannotBeRecognized_thenNothingProtectsIt(String field, String value) throws JsonException {
+        SampleFlow flow = newer(12);
+        use(
+                "stages".equals(field)
+                        ? new SampleFlow(flow.json().replace("\"stages\"", "\"phases\""))
+                        : flow.with("contextPropagationEnabled", "5").with(field, value));
+
+        assertThat(effects()).containsExactly(Effect.UNPROTECTED);
+    }
+
+    private static SampleFlow newer(long versionId) {
+        return published(versionId, 12).with("requires", "[\"SOMETHING_NEW\"]");
+    }
+
+    private List<Effect> effects() {
+        return current.unusableVersions().stream().map(UnusableVersion::effect).toList();
     }
 
     @Test

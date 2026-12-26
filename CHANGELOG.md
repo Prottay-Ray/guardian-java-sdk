@@ -36,6 +36,7 @@ The first release will be 1.0.0.
 
 ### Changed
 
+- **An enforced flow whose versions cannot be used answers 503.** Before, all of its requests passed unchecked. An older version that can be used goes on first, also after a restart. `guardian_unusable_versions` has the new labels `mode` and `effect`, which say what happens to requests
 - The group is `io.github.prottay-ray` instead of `io.github.prottayray`, because Maven Central gives this name to the owner. Change it in your dependencies. The names of the modules and of the Java packages stay the same
 - **The SDK needs guardian-server 1.0.0.** Versions of flows have random IDs. Cookies, runs in Redis and saved flows of earlier builds are not read, so users who are in the middle of a flow start again
 - **A flow without a run for a request blocks it, also when another flow allows it.** Before, any enforced flow with a run let the request pass. Turn on `sharesRequests` in flows that have the same request

@@ -1,6 +1,6 @@
 package io.github.prottayray.guardian.core.internal.request;
 
-import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import io.github.prottayray.guardian.core.internal.configuration.NamedStage;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.Problem;
@@ -33,7 +33,7 @@ public final class DecisionLog implements DecisionListener {
 
     // Names and IDs only, because the path and all values can be private.
     private static String describe(FlowResult result) {
-        Stage stage = result.stage();
+        NamedStage stage = result.stage();
         return "Flow \"" + result.flow().name() + "\" (" + result.flow().id() + ") "
                 + (result.isEnforced() ? "blocked" : "would block") + " a request for "
                 + (stage == null ? "one of its stages" : "stage \"" + stage.name() + "\"");

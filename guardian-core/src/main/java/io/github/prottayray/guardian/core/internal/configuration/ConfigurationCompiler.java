@@ -24,14 +24,14 @@ final class ConfigurationCompiler {
     Configuration compile(FlowSettings settings, LoadedVersions versions, @Nullable Configuration current) {
         Instant now = clock.instant();
         List<DeliveredFlow> flows = settings.flows().stream()
-                .map(setting -> new DeliveredFlow(setting, versions))
+                .map(setting -> new DeliveredFlow(setting, versions, lastUsed(current, setting.flowId(), now)))
                 .toList();
         return new Configuration(
                 settings.delivered().snapshotId(),
                 settings.environment(),
                 settings.delivered().audienceId(),
                 flows.stream()
-                        .map(flow -> flow.toFlow(lastUsed(current, flow.id(), now)))
+                        .map(DeliveredFlow::toFlow)
                         .sorted(Comparator.comparingLong(Flow::id))
                         .toList(),
                 flows.stream().flatMap(flow -> flow.unusableVersions().stream()).toList());

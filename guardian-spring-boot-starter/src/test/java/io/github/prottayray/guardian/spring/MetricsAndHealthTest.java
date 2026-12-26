@@ -8,6 +8,7 @@ import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.RedisServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
+import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -201,18 +202,63 @@ class MetricsAndHealthTest {
     }
 
     @Test
-    void whenVersionCannotBeUsed_thenMetricAndHealthNameIt() {
-        List<SampleFlow> flows = List.of(flow(1).version(12, 12)
-                .stage("bookings", "requestValidator", "'a'.matches(request.path)")
-                .stage("payments")
-                .build());
+    void whenVersionCannotBeUsed_thenMetricAndHealthSayWhatItMeans() {
+        List<SampleFlow> flows = List.of(
+                unusable(flow(1).version(12, 12).stage("bookings").stage("payments")),
+                flow(1).version(11, 12).stage("bookings").stage("payments").build(),
+                unusable(flow(2).version(20, 20).stage("status")),
+                flow(3).version(30, 30)
+                        .mode("MONITOR")
+                        .stage("monitored-bookings", "requestMatcher", "nonsense(")
+                        .build());
         try (TestApplication application = TestApplication.start(flows, Monitoring.PROPERTIES)) {
             Monitoring monitoring = new Monitoring(application);
 
-            assertThat(monitoring.metric("guardian_unusable_versions", "flow=\"Flow 1\"", "version=\"12\""))
-                    .isEqualTo(1);
-            assertThat(monitoring.get("health/guardian").body()).contains(UNKNOWN, "version 12 of flow");
+            requireEffect(monitoring, 1, "enforce", "older_version");
+            requireEffect(monitoring, 2, "enforce", "unavailable");
+            requireEffect(monitoring, 3, "monitor", "unprotected");
+            assertThat(monitoring.get("health/guardian").body())
+                    .contains(
+                            UNKNOWN,
+                            "version 12 of flow \\\"Flow 1\\\" (1): OLDER_VERSION",
+                            "version 20 of flow \\\"Flow 2\\\" (2): UNAVAILABLE",
+                            "version 30 of flow \\\"Flow 3\\\" (3): UNPROTECTED");
         }
+    }
+
+    @Test
+    void whenNoVersionCanBeUsed_thenOnlyEnforcedFlowRefusesRequests() {
+        List<SampleFlow> flows = List.of(
+                unusable(flow(2).stage("status")),
+                unusable(flow(3).mode("MONITOR").stage("monitored-bookings")));
+        try (TestApplication application = TestApplication.start(flows, Monitoring.PROPERTIES)) {
+            Monitoring monitoring = new Monitoring(application);
+            Browser user = application.newBrowser();
+            HttpResponse<String> refused = user.post("/status");
+            assertThat(refused.statusCode()).isEqualTo(503);
+            assertThat(refused.body()).contains("FLOW_UNAVAILABLE");
+            assertThat(user.post("/monitored-bookings").statusCode()).isEqualTo(200);
+            assertThat(monitoring.metric(
+                            REQUESTS,
+                            "flow=\"Flow 2\"",
+                            "stage=\"status\"",
+                            "reason=\"unavailable\"",
+                            "result=\"blocked\""))
+                    .isEqualTo(1);
+        }
+    }
+
+    private static SampleFlow unusable(FlowBuilder flow) {
+        return flow.build().with("requires", "[\"SOMETHING_NEW\"]");
+    }
+
+    private static void requireEffect(Monitoring monitoring, long flow, String mode, String effect) {
+        assertThat(monitoring.metric(
+                        "guardian_unusable_versions",
+                        "flow=\"Flow " + flow + "\"",
+                        "mode=\"" + mode + "\"",
+                        "effect=\"" + effect + "\""))
+                .isEqualTo(1);
     }
 
     @Test

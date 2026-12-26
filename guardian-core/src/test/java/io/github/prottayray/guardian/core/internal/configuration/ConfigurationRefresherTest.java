@@ -197,10 +197,58 @@ class ConfigurationRefresherTest {
         start(Duration.ofSeconds(5), true);
 
         assertThat(messages(Level.ERROR))
-                .containsExactly(
-                        "Version 10 (" + SampleFlow.id(10)
-                                + ") of flow \"Flow 1\" (flow 1) cannot be used. An expression of stage"
-                                + " \"Create booking\" does not compile: The expression must return true or false but returns dyn");
+                .containsExactly("Version 10 (" + SampleFlow.id(10)
+                        + ") of flow \"Flow 1\" (flow 1) cannot be used. An expression of stage"
+                        + " \"Create booking\" does not compile: The expression must return true or false but returns"
+                        + " dyn. There is no older one that can be used, and not even which requests are its"
+                        + " stages can be read. NOTHING PROTECTS THEM: they pass unchecked, although the flow is"
+                        + " enforced");
+    }
+
+    @Test
+    void whenNewVersionsCannotBeUsedAtStartup_thenAnOlderOneIsLoadedBeforeTheStartEnds()
+            throws ConfigurationLoadException {
+        SampleFlow[] flows = versions(10, 11, 12);
+        for (int i = 0; i < 2; i++) {
+            flows[i] = flows[i].with("requires", "[\"SOMETHING_NEW\"]");
+        }
+        server.publish(flows);
+
+        start(Duration.ofHours(1), Duration.ofSeconds(5), true);
+
+        assertThat(versionForNewRuns()).contains(10L);
+        assertThat(messages(Level.ERROR))
+                .hasSize(2)
+                .anySatisfy(message -> assertThat(message)
+                        .startsWith("Version 12 ")
+                        .endsWith("New runs go on with an older version, so the flow still protects its requests"));
+    }
+
+    @Test
+    void whenApplicationStartsWithSavedFlows_thenAnOlderVersionStillGoesOn() throws ConfigurationLoadException {
+        Path path = directory.resolve("guardian.json");
+        store = file(path);
+        SampleFlow[] flows = versions(10, 11, 12);
+        for (int i = 0; i < 2; i++) {
+            flows[i] = flows[i].with("requires", "[\"SOMETHING_NEW\"]");
+        }
+        server.publish(flows);
+        start(Duration.ofSeconds(5), true);
+        waitUntil(() -> Files.exists(path));
+        refresher.close();
+        server.close();
+
+        start(Duration.ZERO, true);
+
+        assertThat(versionForNewRuns()).contains(10L);
+    }
+
+    private Optional<Long> versionForNewRuns() {
+        return refresher
+                .current()
+                .flatMap(configuration -> configuration.flow(1))
+                .flatMap(flow -> flow.versionForNewRuns(Instant.now()))
+                .map(FlowVersion::number);
     }
 
     @Test

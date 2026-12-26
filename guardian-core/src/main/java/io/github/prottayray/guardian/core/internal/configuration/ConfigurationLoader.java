@@ -120,6 +120,8 @@ final class ConfigurationLoader {
             if (!versions.hasAll(needed)) {
                 return false;
             }
+            // When new runs would have none, an older one can go on. One that is missing comes with the next refresh.
+            versions.load(delivery, versions.insteadOfUnusable(loaded.flows()));
             activate(loaded);
             versions.keepOnly(loaded.allVersions());
             report.warnAboutClock(delivered.clockDifference());

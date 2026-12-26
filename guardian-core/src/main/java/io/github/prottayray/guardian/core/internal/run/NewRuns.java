@@ -69,10 +69,21 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
     }
 
     private Optional<FlowResult> withoutFittingRun(Flow flow, Problem problem, boolean isShared) {
-        return flow.versionForNewRuns(now).map(matcher::find).stream()
-                .flatMap(matches -> matches.stages().stream())
-                .findFirst()
-                .map(stage -> FlowResult.missingRun(flow, problem, stage, isShared));
+        FlowVersion version = flow.versionForNewRuns(now).orElse(null);
+        return version == null
+                ? uncheckable(flow)
+                : matcher.find(version).stages().stream()
+                        .findFirst()
+                        .map(stage -> FlowResult.missingRun(flow, problem, stage, isShared));
+    }
+
+    /** Empty when the request is no stage, as far as this instance knows. */
+    private Optional<FlowResult> uncheckable(Flow flow) {
+        StageMatcher.Uncheckable found = matcher.findUncheckable(flow.uncheckableStages(now));
+        if (found.error() != null) {
+            return matcherFailed(flow, found.error());
+        }
+        return Optional.ofNullable(found.stage()).map(stage -> FlowResult.uncheckable(flow, stage));
     }
 
     static Optional<FlowResult> matcherFailed(Flow flow, ExpressionException error) {

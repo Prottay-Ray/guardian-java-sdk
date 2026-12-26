@@ -2,7 +2,8 @@ package io.github.prottayray.guardian.core.internal.run;
 
 import io.github.prottayray.guardian.core.internal.configuration.EnforcementMode;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
-import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import io.github.prottayray.guardian.core.internal.configuration.NamedStage;
+import io.github.prottayray.guardian.core.internal.configuration.UncheckableStage;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -18,7 +19,7 @@ public record FlowResult(
         Flow flow,
         Verdict verdict,
         @Nullable Problem problem,
-        @Nullable Stage stage,
+        @Nullable NamedStage stage,
         @Nullable StageExecution execution,
         boolean isShared) {
 
@@ -31,16 +32,32 @@ public record FlowResult(
     }
 
     /** Without an execution, because no run can follow what happens. */
-    static FlowResult withoutRun(Flow flow, Verdict verdict, Problem problem, @Nullable Stage stage) {
+    static FlowResult withoutRun(Flow flow, Verdict verdict, Problem problem, @Nullable NamedStage stage) {
         return new FlowResult(flow, verdict, problem, stage, null, false);
     }
 
-    static FlowResult missingRun(Flow flow, Problem problem, Stage stage, boolean isShared) {
+    static FlowResult missingRun(Flow flow, Problem problem, NamedStage stage, boolean isShared) {
         return new FlowResult(flow, Verdict.RUN_NOT_FOUND, problem, stage, null, isShared);
     }
 
     public static FlowResult unavailable(Flow flow, String problem) {
         return withoutRun(flow, Verdict.UNAVAILABLE, new Problem(Rule.UNAVAILABLE, problem), null);
+    }
+
+    /** The request is this stage, but this instance cannot use a version that has its rules. */
+    static FlowResult uncheckable(Flow flow, UncheckableStage stage) {
+        return withoutRun(
+                flow,
+                Verdict.UNAVAILABLE,
+                new Problem(
+                        Rule.VERSION,
+                        "this application can use no version of the flow. The log has an error with the reason"),
+                stage);
+    }
+
+    /** Whether loading the flows again at once can help. */
+    public boolean canPassWithRefresh() {
+        return verdict == Verdict.UNAVAILABLE && (problem == null || problem.rule() != Rule.VERSION);
     }
 
     /** Hides from the caller what is wrong with a run that a lookup found. The log still says it. */

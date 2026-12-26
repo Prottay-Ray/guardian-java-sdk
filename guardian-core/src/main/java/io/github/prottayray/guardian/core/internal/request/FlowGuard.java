@@ -11,7 +11,6 @@ import io.github.prottayray.guardian.core.internal.run.Moment;
 import io.github.prottayray.guardian.core.internal.run.RequestCheck;
 import io.github.prottayray.guardian.core.internal.run.RequestDecision;
 import io.github.prottayray.guardian.core.internal.run.RunOwners;
-import io.github.prottayray.guardian.core.internal.run.Verdict;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -64,7 +63,7 @@ public final class FlowGuard {
         for (Flow flow : configuration.flows()) {
             check(check, flow).ifPresent(results::add);
         }
-        if (results.stream().anyMatch(result -> result.verdict() == Verdict.UNAVAILABLE)) {
+        if (results.stream().anyMatch(FlowResult::canPassWithRefresh)) {
             source.refreshSoon();
         }
         return results.isEmpty()

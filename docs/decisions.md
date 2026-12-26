@@ -172,7 +172,28 @@ The saved copy is not secret, but nobody may change what is enforced. It has an 
 - An answer is used as a whole or not at all. An unknown `contractVersion`, a missing field or an unreadable setting rejects all of it, and so does a load that stops before the versions for new runs are there.
 - **A version that cannot be used affects only its flow.** This is the case when an expression does not compile, or when a stage is incomplete. The settings of all flows still apply, so another flow can be switched off in an emergency.
 
-**What new runs of the affected flow use:** the version before it, as delivered by the server ([decision 5](#5-new-versions-across-services)). If that one is broken too, the version that this instance used last. If there is none, no new runs start, and the flow cannot protect its first request. When this instance can use no version at all, not even one of a run in progress, every request of the flow passes, also in `ENFORCE`: nobody knows then which requests are its stages, and blocking all requests of the application would be worse. The README says so, with the metric and the alert. A broken version is reported once, with an error in the log that names the flow, the version, the stage and the problem.
+**What new runs of the affected flow use,** the first of these that this instance can use:
+
+1. The version before it, as delivered by the server ([decision 5](#5-new-versions-across-services)).
+2. The version that new runs of this instance used last.
+3. The newest version with a smaller number that a run in progress can still have. So a restart changes nothing: the start loads the older versions at once when a flow would otherwise have none, and saved flows contain them anyway.
+
+A broken version is reported once, with an error in the log that names the flow, the version, the stage, the problem, and what it means for requests.
+
+**Changed: what `ENFORCE` cannot check does not pass.** Before, every request of a flow without any usable version passed, also in `ENFORCE`, because nobody knew which requests are its stages. But mostly this is known. guardian-server promises that `stageKey`, `name`, `serviceName` and `requestMatcher` keep their meaning in all of 1.x, whatever else a version needs. So Guardian reads them also from a version that it cannot use:
+
+| What can be read | New runs | Requests for a stage of this service, in `ENFORCE` | `effect` in the metric |
+|---|---|---|---|
+| An older version can be used | Use the older one | Are checked with its rules | `older_version` |
+| Only which requests are its stages | Do not start | 503 `FLOW_UNAVAILABLE` | `unavailable` |
+| Not even that, for at least one stage | Do not start | Pass for this stage, because blocking all requests of the application would be worse. For all other stages 503 | `unprotected` |
+| New runs do not need the version | Use the right one | Only a run that already has it gets 503 | `runs_in_progress` |
+
+- In `MONITOR` these requests pass and are reported, as everything else. In `DISABLED` and for a flow that is switched off, nothing happens.
+- Such a flow never leaves a request to another one, because nobody knows whether the version shares its requests.
+- When a stage is new in the version that cannot be used, and an older version goes on, its requests pass, because the older version does not know this stage. Only a run that another service started with the new version gets 503.
+- These answers do not make Guardian ask guardian-server at once, because only a newer SDK or another version helps.
+- The effect is the one from the moment at which the published version is in effect. The minute before is too short for an alert, and `guardian_requests_total` shows what happens to requests at any time.
 
 **Changed: every service compiles only what it needs.** Before, it compiled the expressions of all services, so that services with the same SDK agree on which versions they can use. guardian-server now delivers an expression only to the service that evaluates it, so that a service does not learn how another one checks its requests. The exception is `indexParams`: every service gets those of all stages, because the next stage has to remove the entries of the stage before it.
 

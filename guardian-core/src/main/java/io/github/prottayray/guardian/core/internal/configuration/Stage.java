@@ -22,7 +22,8 @@ public record Stage(
         StageIdentifier identifier,
         StageValidator validator,
         @Nullable StoredState state,
-        boolean storesEnd) {
+        boolean storesEnd)
+        implements NamedStage {
 
     /** Which requests are this stage. Only a stage of this service has it. */
     public Expression requestMatcher() {

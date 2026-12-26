@@ -13,7 +13,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 | Can Guardian use Redis? | `guardian_redis_available` is 1. `guardian_redis_paused` is 1 from the fifth failure in a row until Redis answers a request again |
 | How old are the flows? | `guardian_configuration_age_seconds`. It is infinite when there are none. After a start from saved flows, it counts from when they were saved |
 | Does refreshing work? | `guardian_configuration_refreshes_total`, with the result `succeeded` or `failed` and a reason such as `unreachable`, or `rejected` when guardian-server refuses the credential |
-| Which versions cannot be used? | `guardian_unusable_versions` has the value 1 for each |
+| Which versions cannot be used? | `guardian_unusable_versions` has the value 1 for each, and [its label `effect`](#when-a-version-cannot-be-used) says what this means for requests |
 | Did a `FlowRefusalListener` miss something? | `guardian_refusals_dropped_total` |
 
 These are the names in Prometheus. In Micrometer, they have dots, such as `guardian.requests`. Flows are in the labels `flow` and `flow_id`, and stages in `stage`. No label contains a value of a request, a user or a run.
@@ -43,7 +43,25 @@ guardian_unusable_versions > 0
 increase(guardian_stages_total{result="not_saved"}[10m]) > 0
 ```
 
-**`guardian_unusable_versions` is the most important one for a flow in `ENFORCE`.** When this application can use no version of a flow at all, the requests of this flow pass unchecked.
+### When a version cannot be used
+
+This mostly means that the version needs a newer SDK. `guardian_unusable_versions` has two labels that say how urgent it is. `mode` is `enforce`, `monitor`, `disabled`, or `off` for a flow that is switched off, and `effect` is one of these:
+
+| `effect` | What happens to requests |
+|---|---|
+| `older_version` | New runs go on with an older version. The flow protects its requests, but with the older rules |
+| `unavailable` | There is no older one. In `ENFORCE`, all requests for its stages in this application get 503 |
+| `unprotected` | **Nothing protects at least one stage.** Not even its request matcher can be read, so its requests pass, also in `ENFORCE` |
+| `runs_in_progress` | New runs do not need it. Only the requests of runs that already have it get 503 |
+
+Two alerts that should wake somebody up:
+
+```text
+guardian_unusable_versions{mode="enforce",effect="unprotected"} > 0
+guardian_unusable_versions{mode="enforce",effect="unavailable"} > 0
+```
+
+The way out is the same for all of them: update the SDK of this application, or publish an older version again. The log and the health have the same details.
 
 For percentiles, set `management.metrics.distribution.percentiles-histogram.guardian.overhead=true`.
 

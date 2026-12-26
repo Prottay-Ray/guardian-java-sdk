@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 final class FlowVersionReader {
 
     private final StageReader reader;
+    private final StageRecognizer recognizer;
 
     /**
      * Creates a reader.
@@ -21,6 +22,7 @@ final class FlowVersionReader {
      */
     FlowVersionReader(String serviceName, SharedExpressions expressions) {
         this.reader = new StageReader(serviceName, expressions);
+        this.recognizer = new StageRecognizer(serviceName, expressions);
     }
 
     FlowVersion read(JsonObject version) throws UnusableVersionException {
@@ -45,6 +47,11 @@ final class FlowVersionReader {
         } catch (JsonException exception) {
             throw new UnusableVersionException(Kind.VERSION_INVALID, exception.getMessage(), exception);
         }
+    }
+
+    /** What can be known about a version that cannot be used. */
+    StageRecognizer.Result recognize(JsonObject version) {
+        return recognizer.recognize(version);
     }
 
     // Comes first, because a rule that nobody here knows can change what everything else means.

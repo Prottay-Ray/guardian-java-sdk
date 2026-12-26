@@ -50,6 +50,19 @@ final class LoadedVersions {
         return versions.keySet().containsAll(ids);
     }
 
+    /** The older versions of all flows that otherwise have no version for new runs. */
+    List<UUID> insteadOfUnusable(List<FlowSetting> flows) {
+        return flows.stream()
+                .filter(flow -> flow.firstVersionForNewRuns().stream().anyMatch(id -> !isUsable(id)))
+                .flatMap(flow -> flow.versionIds().stream())
+                .toList();
+    }
+
+    private boolean isUsable(UUID id) {
+        CompiledVersion version = versions.get(id);
+        return version != null && version.version() != null;
+    }
+
     @Nullable CompiledVersion get(UUID id) {
         return versions.get(id);
     }

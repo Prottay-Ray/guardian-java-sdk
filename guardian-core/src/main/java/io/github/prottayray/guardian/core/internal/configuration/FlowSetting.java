@@ -6,6 +6,7 @@ import io.github.prottayray.guardian.core.internal.json.JsonType;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -39,6 +40,14 @@ record FlowSetting(
                 flow.required("effectiveAt", JsonType.TIME).plus(clockDifference),
                 flow.optional("previousVersionId", JsonType.ID).orElse(null),
                 flow.required("versionIds", JsonType.listOf(JsonType.ID)));
+    }
+
+    /** The previous version, which also goes on when the published one cannot be used. Without one, the published one. */
+    Optional<UUID> firstVersionForNewRuns() {
+        return versionIds.stream()
+                .filter(id -> id.equals(previousVersionId))
+                .findFirst()
+                .or(() -> versionsForNewRuns().stream().findFirst());
     }
 
     List<UUID> versionsForNewRuns() {

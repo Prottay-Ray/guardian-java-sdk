@@ -4,6 +4,7 @@ import io.github.prottayray.guardian.core.internal.configuration.Configuration;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationSource;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
+import io.github.prottayray.guardian.core.internal.configuration.NamedStage;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.redis.RedisStores;
@@ -100,7 +101,7 @@ final class ExampleApplication implements AutoCloseable, DecisionListener {
         hear(failed == null ? "DONE" : "NOT_DONE", stage, failed);
     }
 
-    private void hear(String what, @Nullable Stage stage, @Nullable Rule rule) {
+    private void hear(String what, @Nullable NamedStage stage, @Nullable Rule rule) {
         outcome.put("outcome", what);
         outcome.put("stageKey", stage == null ? null : stage.name());
         outcome.put("rule", rule == null ? null : rule.name());
