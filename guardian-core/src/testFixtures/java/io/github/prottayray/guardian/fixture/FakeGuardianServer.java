@@ -59,7 +59,8 @@ public final class FakeGuardianServer implements AutoCloseable {
     private volatile String contractVersion = "1";
     private volatile boolean failsForVersions;
 
-    private FakeGuardianServer(int port) throws IOException {
+    private FakeGuardianServer(int port, SampleFlow... flows) throws IOException {
+        flowVersions = List.of(flows);
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
         server.setExecutor(executor);
         server.createContext("/", this::handle);
@@ -70,9 +71,9 @@ public final class FakeGuardianServer implements AutoCloseable {
         return new FakeGuardianServer(0);
     }
 
-    /** Starts a server at the address of one that was closed. */
-    public static FakeGuardianServer startAt(int port) throws IOException {
-        return new FakeGuardianServer(port);
+    /** Starts a server at the address of one that was closed. It never answers without these flows. */
+    public static FakeGuardianServer startAt(int port, SampleFlow... flows) throws IOException {
+        return new FakeGuardianServer(port, flows);
     }
 
     public int port() {

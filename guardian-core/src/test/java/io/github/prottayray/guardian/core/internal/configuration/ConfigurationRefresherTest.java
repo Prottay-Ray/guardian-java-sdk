@@ -101,8 +101,7 @@ class ConfigurationRefresherTest {
         waitUntil(() -> messages(Level.WARN).size() == 1);
         assertThat(isEnabled()).isTrue();
 
-        server = FakeGuardianServer.startAt(port);
-        server.publish(SampleFlow.of(1, 10).with("enabled", "false"));
+        server = FakeGuardianServer.startAt(port, SampleFlow.of(1, 10).with("enabled", "false"));
 
         waitUntil(() -> !isEnabled());
         waitUntil(() -> messages(Level.INFO).contains("The Guardian configuration can be loaded again"));
@@ -221,8 +220,7 @@ class ConfigurationRefresherTest {
                 .asString()
                 .contains("no flows, so it uses those that were saved in " + directory, ", 0 hours ago")
                 .contains("The connection to ", "Check that guardian-server is running");
-        server = FakeGuardianServer.startAt(port);
-        server.publish(SampleFlow.of(1, 10).with("enabled", "false"));
+        server = FakeGuardianServer.startAt(port, SampleFlow.of(1, 10).with("enabled", "false"));
         waitUntil(() -> !isEnabled());
     }
 
