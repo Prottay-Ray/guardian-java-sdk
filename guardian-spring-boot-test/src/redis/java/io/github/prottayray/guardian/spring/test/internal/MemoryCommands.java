@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.luaj.vm2.LuaTable;
@@ -92,15 +91,14 @@ final class MemoryCommands {
             return LuaValue.valueOf("OK");
         });
         commands.put("HSET", (key, entry, arguments) -> {
-            Map<String, String> fields = new TreeMap<>();
+            Map<String, String> fields = entries.computeIfAbsent(
+                            key, name -> new MemoryEntry(Map.of(), MemoryEntry.NEVER))
+                    .fields();
             for (int index = THIRD; index < arguments.narg(); index += 2) {
                 fields.put(
                         arguments.arg(index).tojstring(),
                         arguments.arg(index + 1).tojstring());
             }
-            entries.computeIfAbsent(key, name -> new MemoryEntry(Map.of(), MemoryEntry.NEVER))
-                    .fields()
-                    .putAll(fields);
             return LuaValue.ONE;
         });
     }
