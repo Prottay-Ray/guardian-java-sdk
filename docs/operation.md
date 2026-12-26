@@ -126,10 +126,10 @@ The time that Guardian adds to a request, with 50 flows of 15 stages in one serv
 
 | Request | Median | 99% are faster than |
 |---|---|---|
-| Belongs to no flow | 0.03 ms | 0.04 ms |
-| A stage with client-side storage | 0.09 ms | 0.2 ms |
-| A stage with server-side storage, Redis on the same computer | 0.57 ms | 1.4 ms |
-| A stage that finds its run with a lookup, Redis on the same computer | 0.87 ms | 1.7 ms |
+| Belongs to no flow | 0.02 ms | 0.02 ms |
+| A stage with client-side storage | 0.09 ms | 0.1 ms |
+| A stage with server-side storage, Redis on the same computer | 0.56 ms | 1.1 ms |
+| A stage that finds its run with a lookup, Redis on the same computer | 0.86 ms | 1.6 ms |
 
 Measured with `./gradlew measureRequests` on an Apple M1 Pro with Java 17, while other programs were running. Counting the metrics is included, and makes no difference that can be measured.
 
@@ -189,11 +189,11 @@ What loading the flows costs, with 5 versions of each flow, 5 stages in each ver
 
 | | 1 flow | 20 flows | 200 flows |
 |---|---|---|---|
-| Until the application can protect its flows | 0.3 s | 0.5 s | 1.2 s |
-| Loaded for this | 8 KB | 0.2 MB | 1.6 MB |
-| Older versions, loaded afterwards in the background | 0.02 s, 11 KB | 0.08 s, 0.2 MB | 0.3 s, 2.3 MB |
-| A refresh without a change | 2 ms, no content | 2 ms, no content | 2 ms, no content |
-| A refresh after one flow has a new version | 12 ms, 4 KB | 11 ms, 8 KB | 37 ms, 48 KB |
-| The saved copy | 5 KB | 83 KB | 0.8 MB |
+| Until the application can protect its flows | 0.2 s | 0.3 s | 0.6 s |
+| Loaded for this, packed | 1 KB | 4 KB | 29 KB |
+| Older versions, loaded afterwards in the background | 0.02 s, 1 KB | 0.07 s, 4 KB | 0.2 s, 33 KB |
+| A refresh without a change | 1 ms, no content | 1 ms, no content | 1 ms, no content |
+| A refresh after one flow has a new version | 11 ms, 1 KB | 12 ms, 1 KB | 21 ms, 6 KB |
+| The saved copy | 6 KB | 89 KB | 0.9 MB |
 
-Measured with `./gradlew measureLoading` on an Apple M1 Pro with Java 17, while other programs kept it busy. The first row includes about 0.1 s for the first expression. It is mostly Java loading classes, and does not depend on the flows. A refresh happens on the background thread, so no request waits for it.
+Measured with `./gradlew measureLoading` on an Apple M1 Pro with Java 17, while other programs were running. The flows of this measurement are very alike, so they pack better than real ones. The first row includes about 0.1 s for the first expression. It is mostly Java loading classes, and does not depend on the flows. A refresh happens on the background thread, so no request waits for it.
