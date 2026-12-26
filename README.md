@@ -230,6 +230,15 @@ implementation("io.lettuce:lettuce-core")
 guardian.redis.host=redis.example.com
 ```
 
+What your application gets:
+
+| | Libraries that the starter brings | Added to an application with Spring Boot |
+|---|---|---|
+| Only client-side storage | `guardian-core`, Nimbus JOSE JWT, and `jackson-core` and SLF4J, which it usually has already | About 9 MB |
+| Also server-side storage | The same, and Lettuce with Netty and Reactor, which you add yourself | About 7 to 8 MB more, unless it has them already |
+
+Most of the first 9 MB is `guardian-core` with 7.9 MB. It contains the language of the expressions under package names of its own, so that it [never clashes with your libraries](docs/decisions.md#2-libraries-in-the-core).
+
 **Read [Server-side storage](docs/redis.md) before you use it in production.** It says how to set up this Redis so that it does not forget, which rights it needs, and how a webhook finds its run.
 
 ### Let a run belong to its user

@@ -84,7 +84,7 @@ An SDK shares the classpath of the application. Every library that it brings alo
 - SLF4J
 - Nimbus JOSE JWT for the [encrypted cookie](#26-encryption-of-the-cookie), instead of our own cryptography. The version is 9.37.4, the oldest one without a known vulnerability and the one of Spring Security 6.5. An application can use a newer one
 
-It uses the JDK for HTTP and HMAC. Redis access is an interface in the core. The starter implements it with [Lettuce](https://github.com/redis/lettuce), as an optional dependency: an application whose flows only use `CLIENT` needs neither Redis nor its libraries.
+It uses the JDK for HTTP and HMAC. Redis access is an interface in the core. The starter implements it with [Lettuce](https://github.com/redis/lettuce), as an optional dependency: an application whose flows only use client-side storage needs neither Redis nor its libraries.
 
 **Lettuce, and not Spring Data Redis** as planned at first. Spring Data Redis uses Lettuce too, but its starter gives the application a Redis connection of its own to `localhost`. An application that needs no Redis itself would then report that it is down. Lettuce alone configures nothing, Spring Boot knows its version, and the same code works with Spring Boot 3.5 and 4.
 
@@ -100,7 +100,8 @@ It uses the JDK for HTTP and HMAC. Redis access is an interface in the core. The
 
 Generated Protobuf code does not run on an older library. So CEL would break every application that uses gRPC with any release before 4.36, or force a new version of Protobuf on it.
 
-- **Cost:** the jar has about 8 MB.
+- **Cost:** the jar has 7.9 MB, and all but 0.3 MB of it is CEL with its libraries: Guava 2.7 MB, Protobuf 1.6 MB, CEL itself 1.6 MB, ANTLR 0.3 MB and RE2J 0.1 MB.
+- **Nothing is cut out of these libraries.** Classes that no code of Guardian refers to, directly or through others, make up 1.7 MB. Only 0.7 MB of that are whole packages, such as `graph`, `cache`, `io` and `hash` of Guava, and the rest is spread over packages that are needed. Protobuf and Guava also load some classes by name, which such a search does not see. A smaller jar would hardly make a start faster, because Java never loads a class that nobody uses, and a missing class would only show in a running application. Whoever wants to remove the whole packages has to try a native image too, which our build does not do.
 - The moved classes are not part of the public API, and a test keeps them out of it.
 - `META-INF/THIRD-PARTY-NOTICES.txt` lists the bundled libraries. Scanners that only read package names do not see them, so our own scan covers them through the lock files.
 
