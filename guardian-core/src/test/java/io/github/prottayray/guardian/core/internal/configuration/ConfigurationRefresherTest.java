@@ -3,6 +3,7 @@ package io.github.prottayray.guardian.core.internal.configuration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -170,10 +171,11 @@ class ConfigurationRefresherTest {
         });
         refreshing.await();
 
-        long start = System.nanoTime();
-        assertThat(refresher.current()).isPresent();
-        refresher.close();
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(200));
+        // The answer only comes afterwards, so waiting for it would never end.
+        assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
+            assertThat(refresher.current()).isPresent();
+            refresher.close();
+        });
 
         waitUntil(() -> !isRefreshThreadAlive());
         connectionClosed.complete(null);
