@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
 
 /** Sends signed requests to guardian-server and waits for the complete answer. */
@@ -28,11 +29,7 @@ final class SignedHttpClient {
     private final RequestSigner signer;
     private final Duration timeout;
     private final Clock clock;
-    // A redirect is not followed, because the signature is only for the configured address.
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_1_1)
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
+    private final AtomicReference<@Nullable HttpClient> httpClient = new AtomicReference<>();
 
     SignedHttpClient(ServerConnection connection, Duration timeout, Clock clock) {
         this.connection = connection;
@@ -54,10 +51,33 @@ final class SignedHttpClient {
         return send(request.build());
     }
 
+    /**
+     * Java 17 cannot close the client. Its threads end when nothing refers to it anymore, even if something still holds
+     * the application that stopped.
+     */
+    void disconnect() {
+        httpClient.set(null);
+    }
+
+    // Only one thread loads.
+    private HttpClient client() {
+        HttpClient known = httpClient.get();
+        if (known != null) {
+            return known;
+        }
+        // A redirect is not followed, because the signature is only for the configured address.
+        HttpClient client = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+        httpClient.set(client);
+        return client;
+    }
+
     private HttpResponse<byte[]> send(HttpRequest request) throws ConfigurationLoadException {
         // The timeout of HttpRequest ends with the headers. This one also covers a body that stops halfway.
         CompletableFuture<HttpResponse<byte[]>> response =
-                httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
+                client().sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
         try {
             return response.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException exception) {

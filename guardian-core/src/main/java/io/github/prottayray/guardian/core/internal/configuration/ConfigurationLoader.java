@@ -45,6 +45,11 @@ final class ConfigurationLoader {
         listener = newListener;
     }
 
+    /** Lets go of the connections to guardian-server until the next load. */
+    void disconnect() {
+        delivery.disconnect();
+    }
+
     /**
      * Asks guardian-server for new settings, and loads the versions that new runs need. Older ones can be missing
      * afterwards.

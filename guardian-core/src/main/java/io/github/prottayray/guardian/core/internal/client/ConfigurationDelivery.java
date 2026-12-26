@@ -27,4 +27,7 @@ public interface ConfigurationDelivery {
      * @param ids at most {@link ConfigurationClient#MAX_VERSIONS}
      */
     List<JsonObject> loadVersions(List<Long> ids) throws ConfigurationLoadException;
+
+    /** Lets go of connections and threads. The next load gets new ones. */
+    default void disconnect() {}
 }

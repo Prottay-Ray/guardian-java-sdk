@@ -32,6 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -413,6 +414,50 @@ class ConfigurationRefresherTest {
         start(Duration.ZERO, true);
 
         assertThat(refresher.history().upToDateAt()).contains(savedAt);
+    }
+
+    @Test
+    void whenApplicationStartsAgain_thenChangesArriveAgain() throws ConfigurationLoadException {
+        start(Duration.ofSeconds(5), true);
+        refresher.close();
+        refresher.refreshSoon();
+        refresher.start();
+
+        server.publish(SampleFlow.of(1, 10).with("enabled", "false"));
+
+        waitUntil(() -> !isEnabled());
+    }
+
+    @Test
+    void whenServerIsDownAndApplicationStartsAgain_thenLastConfigurationStays() throws ConfigurationLoadException {
+        start(Duration.ZERO, true);
+        refresher.close();
+        server.close();
+
+        refresher.start();
+
+        assertThat(isEnabled()).isTrue();
+    }
+
+    @Test
+    void whenRefresherIsClosed_thenNoThreadOfItsConnectionsStays() throws ConfigurationLoadException {
+        Set<Thread> before = connectionThreads();
+        start(Duration.ofSeconds(5), true);
+        assertThat(connectionThreads()).isNotEqualTo(before);
+
+        refresher.close();
+
+        // Something that still holds the refresher, as devtools does, must not keep them.
+        waitUntil(() -> {
+            System.gc();
+            return before.containsAll(connectionThreads());
+        });
+    }
+
+    private static Set<Thread> connectionThreads() {
+        return Thread.getAllStackTraces().keySet().stream()
+                .filter(thread -> thread.getName().endsWith("SelectorManager"))
+                .collect(Collectors.toSet());
     }
 
     private static SampleFlow[] versions(long... ids) {

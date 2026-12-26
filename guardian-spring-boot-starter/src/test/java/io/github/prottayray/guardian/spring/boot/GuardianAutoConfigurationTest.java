@@ -65,6 +65,18 @@ class GuardianAutoConfigurationTest {
     }
 
     @Test
+    void whenContextStopsAndStartsAgain_thenConfigurationIsRefreshedAgain() {
+        guardianApplication().run(context -> {
+            context.getSourceApplicationContext().stop();
+            assertThat(waitForEndOfRefreshThread()).isTrue();
+            context.getSourceApplicationContext().start();
+
+            assertThat(context.isRunning()).isTrue();
+            assertThat(isRefreshThreadAlive()).isTrue();
+        });
+    }
+
+    @Test
     void whenGuardianIsSwitchedOff_thenNoOtherPropertyIsNeeded() {
         application()
                 .withPropertyValues("guardian.enabled=false")

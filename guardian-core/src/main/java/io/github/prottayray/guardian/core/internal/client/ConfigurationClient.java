@@ -59,6 +59,11 @@ public final class ConfigurationClient implements ConfigurationDelivery {
                 answer -> answer.required("items", JsonType.listOf(JsonType.OBJECT)));
     }
 
+    @Override
+    public void disconnect() {
+        httpClient.disconnect();
+    }
+
     private static DeliveredSettings toSettings(JsonObject answer, Instant receivedAt)
             throws JsonException, ConfigurationLoadException {
         requireKnownContract(answer);

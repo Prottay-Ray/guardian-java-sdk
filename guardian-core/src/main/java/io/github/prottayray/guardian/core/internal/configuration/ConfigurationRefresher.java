@@ -7,11 +7,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -25,16 +23,15 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private static final Logger LOG = LoggerFactory.getLogger(ConfigurationRefresher.class);
     private static final long FIRST_RETRY_DELAY_MS = 500;
     private static final long LONGEST_RETRY_DELAY_MS = 5_000;
-    // Spreads the requests of instances that were started together.
-    private static final double RANDOM_PART = 0.2;
-    private static final long LONGEST_WAIT_FOR_OLDER_VERSIONS_MS = 10_000;
     private static final Duration EARLY_REFRESH_PAUSE = Duration.ofSeconds(5);
 
     private final ConfigurationLoader loader;
     private final RefreshSettings settings;
     private final Clock clock;
-    private final ScheduledExecutorService executor;
+    private final RefreshThread thread = new RefreshThread();
 
+    // After a restart, the last load of the time before may still be ending.
+    private final Lock loading = new ReentrantLock();
     private final AtomicLong nextEarlyRefresh = new AtomicLong(System.nanoTime());
     private final RefreshHistory history = new RefreshHistory();
     // Only used by the thread that loads.
@@ -50,11 +47,6 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         this.loader = new ConfigurationLoader(delivery, store, settings.hasRedis(), clock);
         this.settings = settings;
         this.clock = clock;
-        this.executor = Executors.newSingleThreadScheduledExecutor(task -> {
-            Thread thread = new Thread(task, "guardian-configuration");
-            thread.setDaemon(true);
-            return thread;
-        });
     }
 
     @Override
@@ -78,40 +70,41 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         long next = nextEarlyRefresh.get();
         // Many requests can ask at the same time, and what is missing can stay missing.
         if (now - next >= 0 && nextEarlyRefresh.compareAndSet(next, now + EARLY_REFRESH_PAUSE.toNanos())) {
-            executor.execute(this::refresh);
+            thread.execute(this::refresh);
         }
     }
 
     /**
      * Loads the first configuration, and refreshes it from then on. Versions that only older runs need are loaded in
-     * the background, or as soon as a request needs one.
+     * the background, or as soon as a request needs one. Can be called again after {@link #close()}.
      *
      * @throws ConfigurationLoadException when there is none and the settings require it
      */
     public void start() throws ConfigurationLoadException {
+        loading.lock();
         try {
             loadFirst();
         } catch (ConfigurationLoadException exception) {
+            // When the application only starts again, there is still the last one. It stays, as after any failed
+            // refresh.
             // A rejected credential never leads to the saved one, because revoking it has to have an effect.
-            Optional<Instant> savedAt = exception.getReason().isTemporary() ? loader.loadSaved() : Optional.empty();
-            savedAt.ifPresent(history::startedFromSaved);
-            if (savedAt.isEmpty() && settings.requiredAtStartup()) {
+            if (loader.current().isEmpty() && exception.getReason().isTemporary()) {
+                loader.loadSaved().ifPresent(history::startedFromSaved);
+            }
+            if (loader.current().isEmpty() && settings.requiredAtStartup()) {
                 throw exception;
             }
             reportFailedRefresh(exception);
+        } finally {
+            loading.unlock();
         }
-        long intervalMs = settings.interval().toMillis();
-        long delayMs = intervalMs
-                - (long) (intervalMs * RANDOM_PART * ThreadLocalRandom.current().nextDouble());
-        // The first refresh loads the older versions. Not all instances do this at the same moment.
-        long firstDelayMs = (long) (Math.min(delayMs, LONGEST_WAIT_FOR_OLDER_VERSIONS_MS)
-                * ThreadLocalRandom.current().nextDouble());
-        executor.scheduleWithFixedDelay(this::refresh, firstDelayMs, delayMs, TimeUnit.MILLISECONDS);
+        thread.start(this::refresh, settings.interval());
     }
 
     @Override
     public void close() {
-        executor.shutdownNow();
+        thread.stop();
+        loader.disconnect();
     }
 
     private void loadFirst() throws ConfigurationLoadException {
@@ -147,6 +140,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     // An unexpected error must not end the refreshes, because nothing would start them again.
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     private void refresh() {
+        loading.lock();
         try {
             loader.load();
             loader.loadOlderVersions();
@@ -156,13 +150,15 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
                 reportedFailure = Optional.empty();
             }
         } catch (ConfigurationLoadException exception) {
-            if (!executor.isShutdown()) {
+            if (thread.isRunning()) {
                 history.failed(exception.getReason());
                 reportFailedRefresh(exception);
             }
         } catch (RuntimeException exception) {
             history.failed(Reason.DEFECT);
             LOG.error("Refreshing the Guardian configuration failed unexpectedly", exception);
+        } finally {
+            loading.unlock();
         }
     }
 
