@@ -34,14 +34,8 @@ interface QuickCheck {
         List<CelExpr> operands =
                 Stream.concat(call.target().stream(), call.args().stream()).toList();
         return switch (call.function()) {
-            case "_&&_" -> {
-                List<QuickCheck> parts = operands.stream().map(QuickCheck::of).toList();
-                yield request -> parts.stream().anyMatch(part -> part.isFalse(request));
-            }
-            case "_||_" -> {
-                List<QuickCheck> parts = operands.stream().map(QuickCheck::of).toList();
-                yield request -> parts.stream().allMatch(part -> part.isFalse(request));
-            }
+            case "_&&_" -> anyFalse(of(operands.get(0)), of(operands.get(1)));
+            case "_||_" -> bothFalse(of(operands.get(0)), of(operands.get(1)));
             case "_==_" -> {
                 boolean isFieldFirst = operands.get(0).getKind() == Kind.SELECT;
                 yield compare(operands.get(isFieldFirst ? 0 : 1), operands.get(isFieldFirst ? 1 : 0), String::equals);
@@ -50,6 +44,17 @@ interface QuickCheck {
             case "endsWith" -> compare(operands.get(0), operands.get(1), String::endsWith);
             default -> UNKNOWN;
         };
+    }
+
+    // CEL always gives two sides. Without streams, because every request runs hundreds of these checks, and their
+    // garbage
+    // was most of what a request cost.
+    private static QuickCheck anyFalse(QuickCheck left, QuickCheck right) {
+        return request -> left.isFalse(request) || right.isFalse(request);
+    }
+
+    private static QuickCheck bothFalse(QuickCheck left, QuickCheck right) {
+        return request -> left.isFalse(request) && right.isFalse(request);
     }
 
     private static QuickCheck compare(CelExpr field, CelExpr text, BiPredicate<String, String> comparison) {

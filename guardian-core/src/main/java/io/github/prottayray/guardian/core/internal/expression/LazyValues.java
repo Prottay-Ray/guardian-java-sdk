@@ -30,13 +30,16 @@ public final class LazyValues extends AbstractMap<String, Object> implements Bod
 
     @Override
     public @Nullable Object get(Object key) {
+        Object value = values.get(key);
+        if (value != null) {
+            return value;
+        }
         UnreadableValueException problem = problems.get(key);
         if (problem != null) {
             throw problem;
         }
-        Object value = values.get(key);
         Supplier<?> source = sources.get(key);
-        if (value == null && source != null) {
+        if (source != null) {
             try {
                 value = source.get();
             } catch (UnreadableValueException exception) {

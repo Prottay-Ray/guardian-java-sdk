@@ -25,7 +25,14 @@ final class StageMatcher {
 
     /** Whether a request can be a stage in any version of a flow. False for almost every request, so it is fast. */
     boolean belongsTo(Flow flow) {
-        return flow.matchers().stream().map(this::match).anyMatch(result -> result.matches() || result.error() != null);
+        // Without a stream, because every request comes here once for each flow.
+        for (Expression matcher : flow.matchers()) {
+            Result result = match(matcher);
+            if (result.matches() || result.error() != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     Matches find(FlowVersion version) {
