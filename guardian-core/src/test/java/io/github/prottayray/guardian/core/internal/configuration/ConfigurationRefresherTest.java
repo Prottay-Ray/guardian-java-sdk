@@ -251,7 +251,7 @@ class ConfigurationRefresherTest {
     @Test
     void whenVersionWaits_thenItIsConfirmedAtOnceAndOnlyOnce() throws ConfigurationLoadException {
         List<Optional<Long>> reported = new CopyOnWriteArrayList<>();
-        create(Duration.ofHours(1), Duration.ofSeconds(5), true);
+        createWithoutOwnRefreshes();
         refresher.afterRefresh(configuration -> reported.add(versionForNewRuns()));
         refresher.start();
         server.publish(waiting(11, 10));
@@ -274,7 +274,8 @@ class ConfigurationRefresherTest {
     @Test
     void whenServerNeverHearsThatVersionIsThere_thenInstanceDoesNotKeepAsking() throws Exception {
         server.publish(waiting(11, 10));
-        start(Duration.ofHours(1), Duration.ofSeconds(5), true);
+        createWithoutOwnRefreshes();
+        refresher.start();
         for (int i = 0; i < 3; i++) {
             server.answerNext(exchange -> respondWithSettings(exchange, waiting(11, 10)));
         }
@@ -311,7 +312,8 @@ class ConfigurationRefresherTest {
     @Test
     void whenVersionStartedElsewhere_thenThisInstanceAsksOnceForTheseSettings() throws ConfigurationLoadException {
         server.publish(waiting(11, 10));
-        start(Duration.ofHours(1), Duration.ofSeconds(5), true);
+        createWithoutOwnRefreshes();
+        refresher.start();
         String snapshotId = refresher.current().orElseThrow().snapshotId();
         server.publish(started(11, 10));
 
@@ -319,8 +321,8 @@ class ConfigurationRefresherTest {
             refresher.versionStartedElsewhere(snapshotId);
         }
 
-        waitUntil(() -> versionForNewRuns().equals(Optional.of(11L)));
-        assertThat(refresher.history().successes()).isEqualTo(2);
+        waitUntil(() -> refresher.history().successes() == 2);
+        assertThat(versionForNewRuns()).contains(11L);
     }
 
     @Test
@@ -945,6 +947,16 @@ class ConfigurationRefresherTest {
                 Stream.ofNullable(store).toList(),
                 new RefreshSettings(interval, startupTimeout, required, false, Set.of()),
                 Clock.systemUTC());
+    }
+
+    /** Its first refresh would come at any moment. Here it comes after 10 seconds, so only other reasons count. */
+    private void createWithoutOwnRefreshes() {
+        refresher = new ConfigurationRefresher(
+                Connections.clientOf(server),
+                List.of(),
+                new RefreshSettings(Duration.ofHours(1), Duration.ofSeconds(5), true, false, Set.of()),
+                Clock.systemUTC(),
+                () -> -1L);
     }
 
     private static ConfigurationStore file(Path path) {

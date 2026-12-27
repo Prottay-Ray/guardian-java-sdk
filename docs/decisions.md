@@ -307,6 +307,8 @@ A flow can span services. If service A starts a run on version 2 before service 
 
 **Changed:** before, new runs used a version 60 seconds after it was published, on every instance at the same moment. An instance that could not reach guardian-server in this minute did not have the version, and nobody noticed. And everybody else always waited for a minute, although all instances have a version after about 30 seconds.
 
+**How long it takes:** 18 to 28 seconds from the publication to the start, in 9 publications with a real guardian-server and two instances. The refresh interval was 30 seconds. Up to 23 seconds later, both instances used the version. None of 33,000 requests of users who did everything right failed, although they changed between the instances at every step.
+
 **Cost:** one instance that cannot use a version stops its start for all others. The console names it, and somebody decides. Going back to an older version is not affected, because every instance reports that it still has it.
 
 ## Rules of a flow

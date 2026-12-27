@@ -40,8 +40,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private final RefreshHistory history = new RefreshHistory();
     private final FailureReport report;
     private final FirstLoad firstLoad;
-    // Not Random, whose first numbers are alike when the seeds are, as with instances that start at the same moment.
-    private final RandomGenerator random = new SplittableRandom();
+    private final RandomGenerator random;
     private final AtomicReference<String> startedElsewhere = new AtomicReference<>("");
     private volatile Consumer<Configuration> reporter = configuration -> {};
 
@@ -52,10 +51,22 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
      */
     public ConfigurationRefresher(
             ConfigurationDelivery delivery, List<ConfigurationStore> stores, RefreshSettings settings, Clock clock) {
+        // Not Random, whose first numbers are alike when the seeds are, as with instances that start at the same
+        // moment.
+        this(delivery, stores, settings, clock, new SplittableRandom());
+    }
+
+    ConfigurationRefresher(
+            ConfigurationDelivery delivery,
+            List<ConfigurationStore> stores,
+            RefreshSettings settings,
+            Clock clock,
+            RandomGenerator random) {
         this.loader = new ConfigurationLoader(
                 delivery, stores, settings.hasServerSideStorage(), settings.monitoredFlows(), clock);
         this.settings = settings;
         this.clock = clock;
+        this.random = random;
         this.report = new FailureReport(settings.interval());
         this.firstLoad = new FirstLoad(loader, history, report, clock, random, Thread::sleep);
     }
