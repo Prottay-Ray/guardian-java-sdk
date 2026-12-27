@@ -115,7 +115,7 @@ class RepeatedLastStepTest {
     }
 
     private static TestApplication start(Class<?> configuration) {
-        return TestApplication.start(
+        return TestApplication.startWithRedis(
                 FLOWS,
                 configuration,
                 Monitoring.with(

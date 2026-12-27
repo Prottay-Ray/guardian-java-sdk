@@ -83,7 +83,7 @@ class RedisTest {
     static void startInstances() {
         redis = RedisServer.start();
         instances = IntStream.range(0, INSTANCES)
-                .mapToObj(number -> TestApplication.start(
+                .mapToObj(number -> TestApplication.startWithRedis(
                         FLOWS,
                         SlowHandlers.class,
                         "guardian.keys.k1=" + KEY,

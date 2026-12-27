@@ -1,6 +1,8 @@
 package io.github.prottayray.guardian.spring;
 
+import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
+import io.github.prottayray.guardian.fixture.RedisServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
 import java.security.SecureRandom;
@@ -10,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -58,6 +61,20 @@ public final class TestApplication implements AutoCloseable {
 
     /** Starts an application with these flows and more beans. */
     public static TestApplication start(List<SampleFlow> flows, Class<?> configuration, String... properties) {
+        return run(flows, List.of(Application.class, configuration), properties);
+    }
+
+    /** Starts an application that has its connection to Redis before it loads the flows. */
+    public static TestApplication startWithRedis(List<SampleFlow> flows, String... properties) {
+        return startWithRedis(flows, Application.class, properties);
+    }
+
+    /** Starts an application with more beans that has its connection to Redis before it loads the flows. */
+    public static TestApplication startWithRedis(List<SampleFlow> flows, Class<?> configuration, String... properties) {
+        return run(flows, List.of(Application.class, configuration, WaitingForRedis.class), properties);
+    }
+
+    private static TestApplication run(List<SampleFlow> flows, List<Class<?>> configurations, String... properties) {
         try {
             FakeGuardianServer server = FakeGuardianServer.start();
             server.publish(flows.toArray(SampleFlow[]::new));
@@ -80,7 +97,7 @@ public final class TestApplication implements AutoCloseable {
             return new TestApplication(
                     server,
                     SpringApplication.run(
-                            new Class<?>[] {Application.class, configuration},
+                            configurations.toArray(Class<?>[]::new),
                             arguments.values().toArray(String[]::new)));
         } catch (IOException exception) {
             throw new IllegalStateException(exception);
@@ -129,4 +146,13 @@ public final class TestApplication implements AutoCloseable {
     @EnableAutoConfiguration
     @Import(TestController.class)
     static class Application {}
+
+    @Configuration(proxyBeanMethods = false)
+    static class WaitingForRedis implements BeanPostProcessor {
+
+        @Override
+        public Object postProcessAfterInitialization(Object bean, String name) {
+            return bean instanceof RedisStores stores ? RedisServer.awaitConnection(stores) : bean;
+        }
+    }
 }

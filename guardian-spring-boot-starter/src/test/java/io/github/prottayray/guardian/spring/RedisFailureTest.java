@@ -243,7 +243,7 @@ class RedisFailureTest {
     @Test
     void whenRedisIsDownAtTheStart_thenApplicationStartsAndUsesItLater(CapturedOutput output) {
         network.cut();
-        try (TestApplication application = start()) {
+        try (TestApplication application = TestApplication.start(FLOWS, properties())) {
             assertThat(output)
                     .contains("The Redis of Guardian at redis://")
                     .contains("cannot be reached")
@@ -277,12 +277,13 @@ class RedisFailureTest {
     }
 
     private TestApplication start(Class<?> configuration) {
-        return TestApplication.start(
-                FLOWS,
-                configuration,
-                "guardian.redis.url=redis://127.0.0.1:" + network.port(),
-                ENOUGH_ON_A_BUSY_COMPUTER,
-                FEW_THREADS);
+        return TestApplication.startWithRedis(FLOWS, configuration, properties());
+    }
+
+    private String[] properties() {
+        return new String[] {
+            "guardian.redis.url=redis://127.0.0.1:" + network.port(), ENOUGH_ON_A_BUSY_COMPUTER, FEW_THREADS
+        };
     }
 
     private static void waitUntil(BooleanSupplier condition) {

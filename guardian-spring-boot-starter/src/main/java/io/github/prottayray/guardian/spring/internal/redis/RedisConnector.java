@@ -10,6 +10,8 @@ import io.lettuce.core.codec.StringCodec;
 import io.lettuce.core.resource.ClientResources;
 import io.lettuce.core.resource.DefaultClientResources;
 import java.time.Duration;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -34,7 +36,9 @@ final class RedisConnector implements AutoCloseable {
     private final AtomicReference<@Nullable StatefulRedisConnection<String, String>> connection =
             new AtomicReference<>();
     private final AtomicBoolean connecting = new AtomicBoolean();
+    private final Set<String> reportedProblems = ConcurrentHashMap.newKeySet();
     private volatile String problem = "is not connected yet";
+    private volatile boolean starting = true;
     private volatile boolean closed;
 
     RedisConnector(RedisSettings settings) {
@@ -63,15 +67,30 @@ final class RedisConnector implements AutoCloseable {
         try {
             if (!firstAttempt.await(settings.connectTimeout().toMillis() * 2, TimeUnit.MILLISECONDS)
                     || connection.get() == null) {
-                LOG.warn(
-                        "The Redis of Guardian at {} {}. The application starts without it, and Guardian tries again"
-                                + " every {} seconds. Until then, stages with server-side storage are not available",
-                        settings,
-                        problem,
-                        PAUSE_BETWEEN_ATTEMPTS.toSeconds());
+                // First, so that an attempt that ends right now reports its problem itself.
+                starting = false;
+                report(problem, "The application starts without it, and Guardian tries again");
             }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
+        } finally {
+            starting = false;
+        }
+    }
+
+    /**
+     * Says each problem once until there is a connection. The first one can hide the one that lasts: a network that is
+     * not ready yet, for example, hides a wrong password.
+     */
+    private void report(String current, String consequence) {
+        if (reportedProblems.add(current)) {
+            LOG.warn(
+                    "The Redis of Guardian at {} {}. {} every {} seconds. Until then, stages with server-side storage"
+                            + " are not available",
+                    settings,
+                    current,
+                    consequence,
+                    PAUSE_BETWEEN_ATTEMPTS.toSeconds());
         }
     }
 
@@ -112,13 +131,18 @@ final class RedisConnector implements AutoCloseable {
             return;
         }
         if (established == null) {
-            problem = failure == null ? "cannot be reached" : LettuceScripts.describe(failure);
+            String current = failure == null ? "cannot be reached" : LettuceScripts.describe(failure);
+            problem = current;
+            if (!starting) {
+                report(current, "Guardian tries again");
+            }
             connecting.set(false);
             resources
                     .eventExecutorGroup()
                     .schedule(this::tryToConnect, PAUSE_BETWEEN_ATTEMPTS.toMillis(), TimeUnit.MILLISECONDS);
         } else {
             LOG.info("Connected to the Redis of Guardian at {}", settings);
+            reportedProblems.clear();
             connection.set(established);
             connecting.set(false);
             // Has no effect, unless this connection was replaced a moment ago.

@@ -9,6 +9,7 @@ import io.github.prottayray.guardian.fixture.RedisServer;
 import io.github.prottayray.guardian.spring.internal.redis.LettuceScripts;
 import io.github.prottayray.guardian.spring.internal.redis.RedisSettings;
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.RedisConnectionException;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.ScriptOutputType;
 import io.lettuce.core.api.sync.RedisCommands;
@@ -34,6 +35,8 @@ final class RealRedis implements RedisAge, AutoCloseable {
             return 'OK'
             """;
 
+    private static final int ATTEMPTS = 3;
+
     private final RedisServer server = RedisServer.start();
     private final RedisClient client;
     private final RedisCommands<String, String> commands;
@@ -41,7 +44,19 @@ final class RealRedis implements RedisAge, AutoCloseable {
 
     RealRedis() {
         client = RedisClient.create(address());
-        commands = client.connect().sync();
+        commands = connect();
+    }
+
+    private RedisCommands<String, String> connect() {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return client.connect().sync();
+            } catch (RedisConnectionException exception) {
+                if (attempt == ATTEMPTS) {
+                    throw exception;
+                }
+            }
+        }
     }
 
     private RedisURI address() {
@@ -64,8 +79,8 @@ final class RealRedis implements RedisAge, AutoCloseable {
 
     RedisStores stores() {
         Duration timeout = Duration.ofSeconds(5);
-        return RedisStores.in(
-                LettuceScripts.connect(new RedisSettings(address(), null, timeout, timeout)), keys, new LimitedLog());
+        return RedisServer.awaitConnection(RedisStores.in(
+                LettuceScripts.connect(new RedisSettings(address(), null, timeout, timeout)), keys, new LimitedLog()));
     }
 
     /** How often a script ran since the last call. */

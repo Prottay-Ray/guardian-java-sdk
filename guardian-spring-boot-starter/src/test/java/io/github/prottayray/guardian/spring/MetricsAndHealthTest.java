@@ -46,6 +46,12 @@ class MetricsAndHealthTest {
                     .stage("disabled-payments")
                     .build());
 
+    private static final List<SampleFlow> FLOWS_IN_REDIS = List.of(
+            flow(1).stage("bookings", "storagePolicy", "SERVER")
+                    .stage("payments")
+                    .build(),
+            flow(2).stage("cut", "storagePolicy", "SERVER").stage("echo").build());
+
     @Test
     void whenRequestsAreAllowedAndRefused_thenEachFlowAndStageIsCountedWithTheReason() {
         try (TestApplication application = TestApplication.start(FLOWS, Monitoring.PROPERTIES)) {
@@ -317,7 +323,8 @@ class MetricsAndHealthTest {
     void whenRedisStopsAndComesBack_thenMetricsAndHealthFollow() throws IOException {
         try (RedisServer redis = RedisServer.start();
                 BrokenNetwork network = new BrokenNetwork(redis.host(), redis.port());
-                TestApplication application = startWithRedis("redis://127.0.0.1:" + network.port())) {
+                TestApplication application = TestApplication.startWithRedis(
+                        FLOWS_IN_REDIS, CutWhileHandling.class, withRedis("redis://127.0.0.1:" + network.port()))) {
             Monitoring monitoring = new Monitoring(application);
             application.newBrowser().post("/bookings");
             assertThat(monitoring.metric(CALLS, "result=\"succeeded\"")).isPositive();
@@ -347,7 +354,8 @@ class MetricsAndHealthTest {
 
     @Test
     void whenRedisWasNeverThere_thenHealthSaysSoWithoutTheAddress() {
-        try (TestApplication application = startWithRedis("redis://:secret-password@127.0.0.1:1")) {
+        try (TestApplication application = TestApplication.start(
+                FLOWS_IN_REDIS, CutWhileHandling.class, withRedis("redis://:secret-password@127.0.0.1:1"))) {
             Monitoring monitoring = new Monitoring(application);
 
             assertRedis(monitoring, "DISCONNECTED", 0, 0);
@@ -358,17 +366,8 @@ class MetricsAndHealthTest {
         }
     }
 
-    private static TestApplication startWithRedis(String url) {
-        return TestApplication.start(
-                List.of(
-                        flow(1).stage("bookings", "storagePolicy", "SERVER")
-                                .stage("payments")
-                                .build(),
-                        flow(2).stage("cut", "storagePolicy", "SERVER")
-                                .stage("echo")
-                                .build()),
-                CutWhileHandling.class,
-                Monitoring.with("guardian.redis.url=" + url, "guardian.redis.timeout=2s"));
+    private static String[] withRedis(String url) {
+        return Monitoring.with("guardian.redis.url=" + url, "guardian.redis.timeout=2s");
     }
 
     private static void assertRedis(Monitoring monitoring, String state, double available, double paused) {

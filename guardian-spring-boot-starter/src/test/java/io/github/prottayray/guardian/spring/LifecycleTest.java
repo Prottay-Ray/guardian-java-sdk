@@ -160,7 +160,7 @@ class LifecycleTest {
     }
 
     private static TestApplication start(String... properties) {
-        return TestApplication.start(
+        return TestApplication.startWithRedis(
                 FLOWS,
                 LongHandler.class,
                 Stream.concat(

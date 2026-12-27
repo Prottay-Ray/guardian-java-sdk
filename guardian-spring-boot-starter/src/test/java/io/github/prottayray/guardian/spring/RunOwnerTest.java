@@ -62,7 +62,7 @@ class RunOwnerTest {
     @BeforeAll
     static void startApplication() {
         redis = RedisServer.start();
-        application = TestApplication.start(
+        application = TestApplication.startWithRedis(
                 FLOWS,
                 Security.class,
                 Monitoring.with(

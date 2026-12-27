@@ -49,7 +49,7 @@ public final class RequestCost {
     /** Starts the measurement. The arguments are more properties for the application. */
     public static void main(String... arguments) throws IOException, ServletException {
         try (RedisServer redis = RedisServer.start();
-                TestApplication application = TestApplication.start(
+                TestApplication application = TestApplication.startWithRedis(
                         flows(),
                         Stream.concat(
                                         Stream.of(

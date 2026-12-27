@@ -3,10 +3,10 @@ package io.github.prottayray.guardian.spring;
 import static io.github.prottayray.guardian.fixture.FlowBuilder.flow;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.prottayray.guardian.fixture.BrokenNetwork;
 import io.github.prottayray.guardian.fixture.RedisServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
-import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
@@ -33,6 +33,7 @@ class RedisConnectionTest {
                     "lookupParams",
                     "{'booking': [int(request.query.id)]}")
             .build());
+    private static final String WRONG_PASSWORD = "answered with the error WRONGPASS";
     /** {@code docs/redis.md} has the same list. */
     private static final String[] RIGHTS = {
         "resetkeys",
@@ -130,10 +131,40 @@ class RedisConnectionTest {
         try (RedisServer redis = RedisServer.start("--requirepass", "right-password");
                 TestApplication application = TestApplication.start(
                         FLOWS, "guardian.redis.url=redis://:wrong-password@" + redis.host() + ":" + redis.port())) {
-            assertThat(output).contains("answered with the error WRONGPASS").doesNotContain("wrong-password");
+            // Not at once, because the first attempt can fail for another reason.
+            Monitoring.waitUntil(() -> output.getAll().contains(WRONG_PASSWORD));
+            assertThat(output).doesNotContain("wrong-password");
             Browser user = application.newBrowser();
             user.post("/bookings");
             assertThat(user.post("/payments").statusCode()).isEqualTo(503);
+        }
+    }
+
+    /** For example, a proxy is ready before Redis is. Without this, nobody would learn why it still does not work. */
+    @Test
+    void whenAnotherProblemHidesTheWrongPassword_thenLogSaysItOnceAsSoonAsGuardianLearnsIt(CapturedOutput output)
+            throws IOException {
+        try (RedisServer redis = RedisServer.start("--requirepass", "right-password");
+                BrokenNetwork network = new BrokenNetwork(redis.host(), redis.port())) {
+            network.cut();
+            try (TestApplication application = TestApplication.start(
+                    FLOWS, "guardian.redis.url=redis://:wrong-password@127.0.0.1:" + network.port())) {
+                assertThat(output)
+                        // In brackets is how the connection ended. That is not always the same.
+                        .containsPattern("cannot be reached \\(\\w+\\)\\. The application starts without it")
+                        .doesNotContain(WRONG_PASSWORD);
+                int before = network.connections();
+
+                network.repair();
+
+                Monitoring.waitUntil(() -> output.getAll().contains(WRONG_PASSWORD + ". Guardian tries again"));
+                Monitoring.waitUntil(() -> network.connections() >= before + 3);
+                assertThat(output.getAll().split(WRONG_PASSWORD, -1)).hasSize(2);
+                assertThat(output).doesNotContain("wrong-password");
+                Browser user = application.newBrowser();
+                user.post("/bookings");
+                assertThat(user.post("/payments").body()).contains("FLOW_UNAVAILABLE");
+            }
         }
     }
 
@@ -161,12 +192,10 @@ class RedisConnectionTest {
 
     @Test
     void whenSentinelKnowsTheAddress_thenGuardianFindsRedis() throws IOException {
-        int port = freePort();
-        int sentinelPort = freePort();
-        try (RedisServer redis = RedisServer.startWithSentinel(port, sentinelPort)) {
+        try (RedisServer redis = RedisServer.startWithSentinel()) {
             assertRunsWork(
                     "guardian.redis.sentinel.master=main",
-                    "guardian.redis.sentinel.nodes=" + redis.host() + ":" + sentinelPort);
+                    "guardian.redis.sentinel.nodes=" + redis.host() + ":" + redis.sentinelPort());
         }
     }
 
@@ -174,17 +203,11 @@ class RedisConnectionTest {
         // More than the default, because the computer of a build can be busy.
         String[] all = Arrays.copyOf(properties, properties.length + 1);
         all[properties.length] = "guardian.redis.timeout=2s";
-        try (TestApplication application = TestApplication.start(FLOWS, all)) {
+        try (TestApplication application = TestApplication.startWithRedis(FLOWS, all)) {
             Browser user = application.newBrowser();
             for (String path : List.of("/bookings", "/payments", "/echo?id=42")) {
                 assertThat(user.post(path).statusCode()).as(path).isEqualTo(200);
             }
-        }
-    }
-
-    private static int freePort() throws IOException {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
         }
     }
 
