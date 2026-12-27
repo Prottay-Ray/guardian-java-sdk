@@ -1,8 +1,10 @@
 package io.github.prottayray.guardian.core.internal.key;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -14,6 +16,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class KeyRingTest {
+
+    private static final byte[] TEXT = "Correct horse battery staple 42".getBytes(StandardCharsets.US_ASCII);
 
     @Test
     void whenPurposeOrScopeDiffers_thenKeysAreDifferent() {
@@ -49,6 +53,7 @@ class KeyRingTest {
 
     @ParameterizedTest
     @CsvSource({
+        "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=, is not random",
         "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8, is not random",
         "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=, is not random",
         "c2hvcnQ=, has 5 bytes instead of 32",
@@ -58,6 +63,22 @@ class KeyRingTest {
         assertThatExceptionOfType(InvalidKeyException.class)
                 .isThrownBy(() -> MasterKey.parse(text))
                 .withMessage(problem);
+    }
+
+    /** A space and a tilde are the first and the last printable character. */
+    @ParameterizedTest
+    @CsvSource({"20, false", "7e, false", "1f, true", "7f, true", "80, true", "ff, true"})
+    void whenAllBytesArePrintable_thenKeyIsRefused(String lastByte, boolean isAccepted) {
+        byte[] bytes = HexFormat.of().parseHex(HexFormat.of().formatHex(TEXT) + lastByte);
+        String key = Base64.getEncoder().encodeToString(bytes);
+
+        if (isAccepted) {
+            assertThatCode(() -> MasterKey.parse(key)).doesNotThrowAnyException();
+        } else {
+            assertThatExceptionOfType(InvalidKeyException.class)
+                    .isThrownBy(() -> MasterKey.parse(key))
+                    .withMessage("is not random");
+        }
     }
 
     @Test

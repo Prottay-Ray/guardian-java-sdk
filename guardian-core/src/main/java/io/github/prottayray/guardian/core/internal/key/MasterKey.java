@@ -11,6 +11,9 @@ public final class MasterKey {
     private static final int BYTES = 32;
     // A random key has fewer different bytes with a probability below 2^-50.
     private static final int LEAST_DIFFERENT_BYTES = 16;
+    // The printable characters of ASCII. A random key has nothing else with a probability of about 2^-46.
+    private static final int FIRST_PRINTABLE = 0x20;
+    private static final int LAST_PRINTABLE = 0x7E;
     private static final byte[] SALT = "guardian-java-sdk/1".getBytes(StandardCharsets.UTF_8);
 
     private final byte[] value;
@@ -30,7 +33,8 @@ public final class MasterKey {
             throw new InvalidKeyException("has " + value.length + " bytes instead of " + BYTES);
         }
         if (IntStream.range(0, BYTES).map(index -> value[index]).distinct().count() < LEAST_DIFFERENT_BYTES
-                || isSequence(value)) {
+                || isSequence(value)
+                || isText(value)) {
             throw new InvalidKeyException("is not random");
         }
         return new MasterKey(value);
@@ -48,6 +52,12 @@ public final class MasterKey {
     private static boolean isSequence(byte[] value) {
         return IntStream.range(1, BYTES)
                 .allMatch(index -> (byte) (value[index] - value[index - 1]) == value[1] - value[0]);
+    }
+
+    // Somebody typed it, or encoded a password or a key in hexadecimal digits once more.
+    private static boolean isText(byte[] value) {
+        return IntStream.range(0, BYTES)
+                .allMatch(index -> value[index] >= FIRST_PRINTABLE && value[index] <= LAST_PRINTABLE);
     }
 
     byte[] derive(KeyPurpose purpose, KeyScope scope) {

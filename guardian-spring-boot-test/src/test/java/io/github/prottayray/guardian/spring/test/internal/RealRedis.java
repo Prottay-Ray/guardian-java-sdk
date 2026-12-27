@@ -12,7 +12,9 @@ import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.ScriptOutputType;
 import io.lettuce.core.api.sync.RedisCommands;
+import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
@@ -47,8 +49,10 @@ final class RealRedis implements RedisAge, AutoCloseable {
     }
 
     private static KeyRing newKeys() {
+        byte[] key = new byte[32];
+        new SecureRandom().nextBytes(key);
         try {
-            return new KeyRing(Map.of("k1", MasterKey.parse("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")), "k1");
+            return new KeyRing(Map.of("k1", MasterKey.parse(Base64.getEncoder().encodeToString(key))), "k1");
         } catch (InvalidKeyException exception) {
             throw new IllegalStateException(exception);
         }

@@ -682,7 +682,10 @@ A cookie names its key ID. Only this key is tried. A lookup asks for the hash of
 **Refused at the start,** with a message that does not contain the key:
 
 - Not exactly 32 bytes
-- Known or not random: keys from our documentation and tests, and keys with fewer than 16 different bytes, such as zeros. A random key fails this by chance with a probability below 2⁻⁵⁰
+- Not random. A random key fails these checks by chance with a probability of about 2⁻⁴⁶:
+  - Fewer than 16 different bytes, such as zeros
+  - Bytes that count up or down in equal steps, as in many examples
+  - Only printable characters of ASCII (0x20 to 0x7E). Somebody typed such a key, or encoded a text such as `0123456789abcdef0123456789abcdef`, which has 16 different bytes
 - The same as `guardian.credential-secret`, or as another key
 
 A missing key stops the start too. Almost every flow needs one, and a flow can be published at any time.
