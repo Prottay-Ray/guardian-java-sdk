@@ -116,6 +116,7 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 
 - Test behaviour, including failures. A fixed bug gets a test that fails without the change.
 - `RunStoreContract` tests what every store has to guarantee. When `RunStore` or `RunLock` promises something new, add a test there, and leave what only Redis does to the tests of the package `redis`.
+- `DocumentExamplesTest` compiles the Java examples of the README and of every document, and compares the answer in the README with a real one. An example shows all of its imports. Types that belong to the reader, such as `Bookings`, are in the test.
 - The name of a test states a condition and an outcome: `whenSecretIsRejected_thenLoadFailsAtOnce`.
 - `OldCookieSearchTest` searches for an order of requests in which a stage counts twice. After a change to the rules for runs or to a script, let it search for longer: `./gradlew :guardian-core:test --tests '*OldCookieSearchTest' -PsearchFlows=20000 -PsearchSeed=1`. It takes about 6 minutes.
 - `hmac-vectors.json`, `delivery-examples.json`, `expression-examples.json`, `path-examples.json`, `flow-check-examples.json` and `flow-file-example.json` are copies of the files in guardian-server. Both sides test against them. `PatternSize` and its limit are copies too, because both sides have to refuse the same patterns.

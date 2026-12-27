@@ -108,6 +108,12 @@ tasks.withType<Test>().configureEach {
     val examples = rootProject.file("guardian-spring-boot-starter/src/test/resources/flow-examples.json")
     inputs.file(examples).withPathSensitivity(PathSensitivity.NONE)
     systemProperty("guardian.flowExamples", examples.path)
+    // DocumentExamplesTest compiles their examples.
+    inputs
+        .files(
+            rootProject.file("README.md"),
+            rootProject.fileTree("docs"),
+        ).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 tasks.check {
