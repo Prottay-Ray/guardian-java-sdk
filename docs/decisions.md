@@ -766,7 +766,7 @@ Refusing runs with an owner where it is off was rejected: every deployment that 
   | In the cookie (`CLIENT`), also when the stage moves it to Redis | 5 seconds, in the favour of the user |
 
   So a minimum of up to 5 seconds has no effect after a `CLIENT` stage. guardian-server warns about it. Use `SERVER` in the stage before, or a longer time.
-- **Changed:** before, the delays of a run in Redis tolerated 5 seconds too. No clocks differ there, and a short minimum had no effect without anybody knowing.
+- **Changed:** before, the delays of a run in Redis tolerated 5 seconds too. No clocks differ there, and a short minimum had no effect without anybody knowing. When the clock of Redis goes back, for example after a failover, no time has passed, so a stage without a minimum is never too early.
 - The answers of guardian-server contain its time. A difference of more than 5 seconds is a warning in the log.
 - An expired run is reported as expired in the log, and as not found to the client.
 

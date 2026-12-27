@@ -30,7 +30,12 @@ final class StageOrder {
         }
         StageOrder order = new StageOrder(current, next, run);
         return Optional.ofNullable(order.repetitionProblem())
-                .or(() -> Optional.ofNullable(order.timingProblem(Duration.between(run.lastTransitionAt(), now))));
+                .or(() -> Optional.ofNullable(order.timingProblem(timeBetween(run.lastTransitionAt(), now))));
+    }
+
+    /** Never negative. The clock of Redis can go back, for example after a failover, and no limit can be below zero. */
+    private static Duration timeBetween(Instant lastStage, Instant now) {
+        return now.isBefore(lastStage) ? Duration.ZERO : Duration.between(lastStage, now);
     }
 
     private @Nullable Problem repetitionProblem() {

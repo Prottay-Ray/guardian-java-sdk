@@ -381,6 +381,16 @@ class RunsInRedisTest {
         assertThat(brokenRules()).isEqualTo(broken == null ? Map.of() : Map.of(1L, broken));
     }
 
+    @Test
+    void whenClockOfRedisGoesBack_thenStageWithoutEarliestTimeIsNotTooEarly() {
+        use(flow(1).stage("book", SERVER).stage("pay", "delayMaxMs", "60000"));
+        pass("book");
+
+        world.hangFor(Duration.ofSeconds(-10));
+
+        pass("pay");
+    }
+
     @ParameterizedTest
     @CsvSource({"54999, TOO_EARLY", "55000, ", "125000, ", "125001, TOO_LATE"})
     void whenStageMovesRunToRedis_thenItsDelaysAreStillTolerated(long milliseconds, Rule broken) {

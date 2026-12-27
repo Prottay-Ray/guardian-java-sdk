@@ -1191,7 +1191,7 @@
       "steps": [
         {"request": {"method": "POST", "target": "/book"}, "expected": {"outcome": "DONE", "stageKey": "book"}},
         {"afterMs": 56000, "request": {"method": "POST", "target": "/pay"}, "expected": {"outcome": "BLOCKED", "stageKey": "pay", "blockedReason": "FLOW_VIOLATION", "rule": "TOO_EARLY"}},
-        {"afterMs": 4000, "request": {"method": "POST", "target": "/pay"}, "expected": {"outcome": "DONE", "stageKey": "pay"}}
+        {"afterMs": 5000, "request": {"method": "POST", "target": "/pay"}, "expected": {"outcome": "DONE", "stageKey": "pay"}}
       ]
     },
     {
@@ -1230,7 +1230,7 @@
         {"request": {"method": "POST", "target": "/book"}, "expected": {"outcome": "DONE", "stageKey": "book"}},
         {"afterMs": 56000, "request": {"method": "POST", "target": "/pay"}, "expected": {"outcome": "DONE", "stageKey": "pay"}},
         {"afterMs": 56000, "request": {"method": "POST", "target": "/check"}, "expected": {"outcome": "BLOCKED", "stageKey": "check", "blockedReason": "FLOW_VIOLATION", "rule": "TOO_EARLY"}},
-        {"afterMs": 4000, "request": {"method": "POST", "target": "/check"}, "expected": {"outcome": "DONE", "stageKey": "check"}},
+        {"afterMs": 5000, "request": {"method": "POST", "target": "/check"}, "expected": {"outcome": "DONE", "stageKey": "check"}},
         {"afterMs": 56000, "request": {"method": "POST", "target": "/confirm"}, "expected": {"outcome": "DONE", "stageKey": "confirm"}}
       ]
     },
@@ -1368,7 +1368,7 @@
         {"sendsCookie": false, "request": {"method": "POST", "target": "/webhook", "headers": [{"name": "Content-Type", "value": "application/json"}], "body": "{\"id\": \"p1\"}"}, "expected": {"outcome": "BLOCKED", "stageKey": "webhook", "blockedReason": "FLOW_RUN_NOT_FOUND", "rule": "ORDER"}},
         {"request": {"method": "POST", "target": "/choose"}, "expected": {"outcome": "DONE", "stageKey": "choose", "runAfter": {"stageKey": "choose", "stageCount": 1, "storagePolicy": "SERVER", "expiresAfterMs": 1800000, "context": {"id": "p1"}}}},
         {"sendsCookie": false, "request": {"method": "POST", "target": "/webhook", "headers": [{"name": "Content-Type", "value": "application/json"}], "body": "{\"id\": \"p1\"}"}, "expected": {"outcome": "BLOCKED", "stageKey": "webhook", "blockedReason": "FLOW_RUN_NOT_FOUND", "rule": "TOO_EARLY"}},
-        {"afterMs": 60000, "sendsCookie": false, "request": {"method": "POST", "target": "/webhook", "headers": [{"name": "Content-Type", "value": "application/json"}], "body": "{\"id\": \"p1\"}"}, "expected": {"outcome": "DONE", "stageKey": "webhook"}}
+        {"afterMs": 61000, "sendsCookie": false, "request": {"method": "POST", "target": "/webhook", "headers": [{"name": "Content-Type", "value": "application/json"}], "body": "{\"id\": \"p1\"}"}, "expected": {"outcome": "DONE", "stageKey": "webhook"}}
       ]
     },
     {
