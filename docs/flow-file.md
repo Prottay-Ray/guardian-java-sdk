@@ -82,7 +82,7 @@ A field that is not listed here is an error, so a misspelled name cannot go unno
 | `identifier.resolutionPolicy` | Yes | `INITIALIZE` on the first stage. On all others `COOKIE_ONLY`, `IDENTIFIER_ONLY` or `COOKIE_OR_IDENTIFIER` |
 | `identifier.lookupParams` | With the last two | By which values of the request to find the run |
 | `identifier.indexParams` | No | By which values of the context the run can be found. Needs `SERVER` |
-| `validator.delayMinMs`, `.delayMaxMs` | No | How long after the stage before. Without `delayMaxMs`, there is no maximum |
+| `validator.delayMinMs`, `.delayMaxMs` | No | How long after the stage before. Without `delayMaxMs`, there is no maximum. When the stage before has `CLIENT`, [5 seconds are tolerated](decisions.md#24-stage-ttl) |
 | `validator.repeatMin`, `.repeatMax` | No | How often the stage happens. In a `validator` without `repeatMax`, this is once, or any number of times when the stage has a connector to itself |
 | `validator.requestValidator`, `.responseValidator` | No | The checks |
 

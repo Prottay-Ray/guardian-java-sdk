@@ -754,7 +754,16 @@ Refusing runs with an owner where it is off was rejected: every deployment that 
 - A stage with `CLIENT` has a TTL of at most 24 hours.
 - **A run stays in a cookie for 24 hours at most.** The time when it entered the cookie is part of the content, and no stage renews it. [Decision 27](#27-old-cookies) makes this shorter where the flow allows it.
 - For a run in Redis, Redis provides the time. For a run in a cookie, the instance does.
-- The clocks of instances have to be synchronised. A difference of 5 seconds is tolerated in the favour of the user, for the expiry, for `delay_min_ms` and for `delay_max_ms`. A minimum delay below 5 seconds between two `CLIENT` stages is therefore not exact.
+- The clocks of instances have to be synchronised. The expiry of every run tolerates a difference of 5 seconds in the favour of the user.
+- **`delay_min_ms` and `delay_max_ms` tolerate it only for a run in the cookie.** What counts is where the run is before the stage, for each flow of a request on its own:
+
+  | The run is before the stage | Tolerance |
+  |---|---|
+  | In Redis (`SERVER`) | None, because only the clock of Redis counts |
+  | In the cookie (`CLIENT`), also when the stage moves it to Redis | 5 seconds, in the favour of the user |
+
+  So a minimum of up to 5 seconds has no effect after a `CLIENT` stage. guardian-server warns about it. Use `SERVER` in the stage before, or a longer time.
+- **Changed:** before, the delays of a run in Redis tolerated 5 seconds too. No clocks differ there, and a short minimum had no effect without anybody knowing.
 - The answers of guardian-server contain its time. A difference of more than 5 seconds is a warning in the log.
 - An expired run is reported as expired in the log, and as not found to the client.
 

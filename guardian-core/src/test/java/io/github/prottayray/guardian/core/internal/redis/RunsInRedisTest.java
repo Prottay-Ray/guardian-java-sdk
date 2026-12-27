@@ -7,12 +7,14 @@ import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.TestConfiguration;
 import io.github.prottayray.guardian.core.internal.request.FlowGuard;
 import io.github.prottayray.guardian.core.internal.request.GuardedRequest;
+import io.github.prottayray.guardian.core.internal.run.Rule;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -21,6 +23,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class RunsInRedisTest {
 
     private static final String[] SERVER = {"storagePolicy", "SERVER"};
+
+    private static final String[] LIMITED = {"delayMinMs", "60000", "delayMaxMs", "120000"};
 
     private Map<String, String> browser = new HashMap<>();
     private World world;
@@ -360,6 +364,55 @@ class RunsInRedisTest {
         world.waitFor(Duration.ofHours(1));
 
         assertThat(send("edit").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+    }
+
+    /** The clock of the instance is wrong, so the times can only come from Redis. */
+    @ParameterizedTest
+    @CsvSource({"59999, TOO_EARLY", "60000, ", "120000, ", "120001, TOO_LATE"})
+    void whenRunIsInRedis_thenDelaysAreExactOnTheClockOfRedis(long milliseconds, Rule broken) {
+        use(flow(1).stage("book", SERVER).stage("pay", LIMITED));
+        pass("book");
+        instance = world.newInstance(Duration.ofMinutes(3));
+
+        world.waitFor(Duration.ofMillis(milliseconds));
+        send("pay");
+
+        assertThat(brokenRules()).isEqualTo(broken == null ? Map.of() : Map.of(1L, broken));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"54999, TOO_EARLY", "55000, ", "125000, ", "125001, TOO_LATE"})
+    void whenStageMovesRunToRedis_thenItsDelaysAreStillTolerated(long milliseconds, Rule broken) {
+        use(flow(1).stage("book")
+                .stage("pay", "delayMinMs", "60000", "delayMaxMs", "120000", "storagePolicy", "SERVER")
+                .stage("confirm"));
+        pass("book");
+
+        world.waitFor(Duration.ofMillis(milliseconds));
+        send("pay");
+
+        assertThat(brokenRules()).isEqualTo(broken == null ? Map.of() : Map.of(1L, broken));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"56000, TOO_EARLY", "124000, TOO_LATE"})
+    void whenRunsOfRequestAreInDifferentPlaces_thenEachHasItsOwnTolerance(long milliseconds, Rule broken) {
+        use(
+                flow(1).stage("book").stage("pay", LIMITED),
+                flow(2).stage("book", SERVER).stage("pay", LIMITED),
+                flow(3).stage("book").stage("pay", LIMITED));
+        pass("book");
+
+        world.waitFor(Duration.ofMillis(milliseconds));
+        send("pay");
+
+        assertThat(brokenRules()).isEqualTo(Map.of(2L, broken));
+    }
+
+    private Map<Long, Rule> brokenRules() {
+        return world.refused.stream()
+                .collect(Collectors.toMap(
+                        result -> result.flow().id(), result -> result.problem().rule()));
     }
 
     @Test

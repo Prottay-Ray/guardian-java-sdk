@@ -49,6 +49,7 @@ The first release will be 1.0.0.
 - **A flow without a run for a request blocks it, also when another flow allows it.** Before, any enforced flow with a run let the request pass. Turn on `sharesRequests` in flows that have the same request
 - A service gets only the expressions that it evaluates itself. The answers of guardian-server are packed
 - The log names a stage without a number, and a version with its number and its ID
+- **The earliest and the latest time of a stage are exact when its run is in Redis.** Before, 5 seconds were always tolerated, so an earliest time of up to 5 seconds had no effect. The tolerance stays for a run in the cookie, because the clocks of instances can differ, and for the expiry of every run
 - Instances that start together do not ask guardian-server again at the same moment, because the pauses between their attempts have a random part. When it is only too busy at first, the log has no warning
 
 ### Fixed

@@ -53,14 +53,15 @@ final class StageOrder {
 
     private @Nullable Problem timingProblem(Duration sinceLastStage) {
         StageValidator validator = next.validator();
-        if (sinceLastStage.plus(Run.CLOCK_TOLERANCE).compareTo(validator.delayMin()) < 0) {
+        Duration tolerance = run.timingTolerance();
+        if (sinceLastStage.plus(tolerance).compareTo(validator.delayMin()) < 0) {
             return new Problem(
                     Rule.TOO_EARLY,
                     "it came " + sinceLastStage + " after the stage before, and " + validator.delayMin()
                             + " is the minimum");
         }
         Duration maximum = validator.delayMax();
-        return maximum == null || sinceLastStage.minus(Run.CLOCK_TOLERANCE).compareTo(maximum) <= 0
+        return maximum == null || sinceLastStage.minus(tolerance).compareTo(maximum) <= 0
                 ? null
                 : new Problem(
                         Rule.TOO_LATE,

@@ -122,7 +122,7 @@ class FlowRulesTest {
 
     @ParameterizedTest
     @CsvSource({"54, false", "56, true", "60, true", "124, true", "126, false"})
-    void whenDelayIsLimited_thenClocksMayDifferByFiveSeconds(long seconds, boolean allowed) {
+    void whenRunIsInCookie_thenDelaysAreToleratedFiveSeconds(long seconds, boolean allowed) {
         Walk walk = new Walk(flow(1).stage("book").stage("pay", "delayMinMs", "60000", "delayMaxMs", "120000"))
                 .pass("book");
 

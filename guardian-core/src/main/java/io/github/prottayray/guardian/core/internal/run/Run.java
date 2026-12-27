@@ -59,6 +59,14 @@ public record Run(
         return clientStayEndsAt == null;
     }
 
+    /**
+     * How much earlier or later than its limits the next stage can be. Only the clocks of instances differ. For a run in
+     * the store, all times are from the store.
+     */
+    Duration timingTolerance() {
+        return isServerSide() ? Duration.ZERO : CLOCK_TOLERANCE;
+    }
+
     /** The time from which on this run is worthless. */
     public Instant endsAt() {
         return clientStayEndsAt == null || expiresAt.isBefore(clientStayEndsAt) ? expiresAt : clientStayEndsAt;
