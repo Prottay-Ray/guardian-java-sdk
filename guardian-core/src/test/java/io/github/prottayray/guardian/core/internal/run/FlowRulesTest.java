@@ -131,6 +131,13 @@ class FlowRulesTest {
         assertThat(walk.post("pay").isEmpty()).isEqualTo(allowed);
     }
 
+    @Test
+    void whenRunStartsInCookie_thenNobodyCanGuessItsId() {
+        Walk walk = new Walk(flow(1).stage("book").stage("pay"));
+
+        RunIds.requireRandom(() -> walk.pass("book").runs.get(1L).id());
+    }
+
     @ParameterizedTest
     @CsvSource({"64, true", "66, false"})
     void whenTimeToLiveIsOver_thenThereIsNoRunAnyMore(long seconds, boolean allowed) {

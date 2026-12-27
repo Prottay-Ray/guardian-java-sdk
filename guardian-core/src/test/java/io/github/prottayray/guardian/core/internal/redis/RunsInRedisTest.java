@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -407,6 +408,24 @@ class RunsInRedisTest {
         send("pay");
 
         assertThat(brokenRules()).isEqualTo(Map.of(2L, broken));
+    }
+
+    /** Otherwise two requests with the same runs could each lock one of them and refuse the other request. */
+    @ParameterizedTest
+    @ValueSource(strings = {"1,2,3", "3,2,1", "2,3,1"})
+    void whenRequestHasSeveralFlows_thenTheirRunsAreLockedInFixedOrder(String order) {
+        use(Stream.of(order.split(","))
+                .map(id -> flow(Long.parseLong(id)).stage("book", SERVER).stage("pay"))
+                .toArray(FlowBuilder[]::new));
+
+        // Whoever asks Redis first does not get an answer.
+        world.redis.lostAnswers = 1;
+        send("book");
+        assertThat(world.refused).extracting(result -> result.flow().id()).containsExactly(1L);
+        world.refused.clear();
+        world.redis.lostAnswers = 2;
+        send("book");
+        assertThat(world.refused).extracting(result -> result.flow().id()).containsExactly(1L, 2L);
     }
 
     private Map<Long, Rule> brokenRules() {

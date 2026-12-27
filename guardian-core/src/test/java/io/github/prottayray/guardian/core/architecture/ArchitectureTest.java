@@ -91,6 +91,20 @@ class ArchitectureTest {
                 .check(PRODUCTION_CODE);
     }
 
+    /** Only the pauses between refreshes can use numbers that somebody could guess. */
+    @Test
+    void whenSomethingIsRandom_thenItComesFromSecureSource() {
+        noClasses()
+                .that()
+                .resideOutsideOfPackage("..internal.configuration..")
+                .should()
+                .dependOnClassesThat()
+                .haveNameMatching("java\\.util\\.(Random|SplittableRandom|concurrent\\.ThreadLocalRandom|random\\..*)")
+                .orShould()
+                .callMethod(Math.class, "random")
+                .check(PRODUCTION_CODE);
+    }
+
     @Test
     void whenPackagesDependOnEachOther_thenThereIsNoCircle() {
         slices().matching(ROOT + ".internal.(*)..").should().beFreeOfCycles().check(PRODUCTION_CODE);
