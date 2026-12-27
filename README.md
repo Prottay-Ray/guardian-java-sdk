@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.svg">
-    <img src="docs/images/banner-light.svg" alt="Guardian Java SDK. A payment after a booking reaches your code. A payment without a booking is blocked.">
+    <img src="docs/images/banner-light.svg" alt="Guardian Java SDK. The booking costs 450. A payment of 450 reaches your code, which also gets the booking ID. A payment of 45 is blocked.">
   </picture>
 </h1>
 
@@ -21,7 +21,7 @@
   <a href="docs/troubleshooting.md">When something goes wrong</a>
 </p>
 
-**A library for Spring Boot services that makes sure requests arrive in the right order, such as *create booking → pay → confirm*, and carries values, such as a booking ID, from one request to the next.**
+**A library for Spring Boot services that checks each request against what really happened before it: which steps succeeded, when, and with which values.** For example, a payment has to come after its booking and has to be exactly its price.
 
 ```mermaid
 sequenceDiagram
@@ -34,9 +34,11 @@ sequenceDiagram
     Guardian-->>Client: 409, there is no booking yet
     Client->>Guardian: POST /bookings
     Guardian->>Code: allowed
-    Code-->>Guardian: stores the booking ID
+    Code-->>Guardian: stores the booking ID and the price, 450
     Guardian-->>Client: 200, and an encrypted cookie
-    Client->>Guardian: POST /payments, with the cookie
+    Client->>Guardian: POST /payments, amount 45
+    Guardian-->>Client: 409, the amount is not the price
+    Client->>Guardian: POST /payments, amount 450
     Guardian->>Code: allowed, and the booking ID is there
     Code-->>Client: 200
 ```
@@ -47,16 +49,45 @@ You draw the flow once in [guardian-console](https://github.com/Prottay-Ray/guar
 
 <table>
   <tr>
-    <td width="33%" valign="top"><b>Keeps the order</b><br>Guardian checks each request of a flow before your code runs: its place, its time limits, how often it may come, and your own conditions.</td>
+    <td width="33%" valign="top"><b>Checks order and values</b><br>Before your code runs, Guardian checks the place of a request, its time limits, how often it may come, and its values: <code>request.body.amount == context.price</code></td>
     <td width="33%" valign="top"><b>Carries values</b><br>What one request stores, a later one can read, also in another service. The user cannot read or change it.</td>
     <td width="33%" valign="top"><b>Works without a database</b><br>The state of a user in a flow, the <b>run</b>, is encrypted in a cookie. Use your own Redis for steps that must count exactly once.</td>
   </tr>
   <tr>
-    <td valign="top"><b>Never waits for guardian-server</b><br>No request does, because the flows are already in your service.</td>
+    <td valign="top"><b>Never waits for guardian-server</b><br>The flows are already in your service. A check costs <a href="docs/operation.md#what-it-costs">about 0.1 ms, or 1 ms with Redis</a>.</td>
     <td valign="top"><b>Can only watch at first</b><br>A new flow can log what it would block, and block nothing.</td>
     <td valign="top"><b>Is easy to test</b><br>Your tests need no guardian-server, no keys and no Redis.</td>
   </tr>
 </table>
+
+## Use a value from an earlier request
+
+Spring injects `flowContext`, a `FlowContext`. The booking service stores two values:
+
+```java
+flowContext.put("bookingId", booking.id());
+flowContext.put("price", booking.price());
+```
+
+Guardian compares the price itself, with the check from above. The service that takes the payment only reads the ID:
+
+```java
+long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
+```
+
+The values and the step only count when your application answers with success. [Pass values on](docs/context.md) has the complete class and all rules.
+
+A client that pays without a booking gets the status 409 and this answer, or [one of your own](docs/blocked-requests.md):
+
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "This step has no beginning, took too long, or is already done. Check that before you start again.",
+  "code": "FLOW_RUN_NOT_FOUND"
+}
+```
 
 ## Quick start
 
@@ -66,19 +97,22 @@ Open the folder of your service, and give this to Claude Code, Codex, Cursor or 
 
 ```text
 Connect the Spring Boot service in this folder to Guardian, which makes sure that requests
-arrive in the right order: https://github.com/Prottay-Ray/guardian-java-sdk
+arrive in the right order and with the right values:
+https://github.com/Prottay-Ray/guardian-java-sdk
 
 1. Check that the service has Java 17 or later, Spring Boot 3.5 or 4, and Spring MVC, not
    WebFlux. If not, say so and stop. Clone the repository next to this folder. Read its
    README.md, and applications.md, context.md, flow-file.md and testing.md in docs. Then read
    docs/connect-a-service.md of https://github.com/Prottay-Ray/guardian.
 2. Look at the endpoints and propose one flow: its stages, the time for each, the values that
-   later requests need, what it would block, and whether it needs a Redis. List the files you
-   want to change. Then stop, ask me, and go on with the next steps only after I agree.
+   later requests need or must match, such as an ID or a price, what it would block, and whether
+   it needs a Redis. List the files you want to change. Then stop, ask me, and go on with the
+   next steps only after I agree.
 3. Add the dependencies and the settings, and the code that keeps the values. Never ask for,
    print or save a secret. Do not stop or change anything that already runs here.
-4. Write the flow as a flow file, and tests for the right order, a wrong order and the ID of
-   somebody else. They need no Guardian server and no secret. Run all tests of the service.
+4. Write the flow as a flow file, and tests for the right order, a wrong order, a wrong value
+   and the ID of somebody else. They need no Guardian server and no secret. Run all tests of
+   the service.
 5. Show me the results, and what only I can do: set up the Redis if the flow needs one, create
    the service and its credential in the console, import the flow file there as a new flow, set
    the address of the server, the credential ID and the two secrets as environment variables,
@@ -87,7 +121,7 @@ arrive in the right order: https://github.com/Prottay-Ray/guardian-java-sdk
    publish, and never switch a flow to Enforce.
 ```
 
-The tests show that the flow works before you have set up anything. What is left for you takes a few minutes in the console.
+The tests show that the flow works before you set up anything. The rest takes a few minutes in the console.
 
 ### By hand
 
@@ -136,42 +170,7 @@ Every property can also be an environment variable, such as `GUARDIAN_CREDENTIAL
 
 Without guardian-server and these values, the application does not start. To start it before you have them, set the environment variable `GUARDIAN_ENABLED=false`. Nothing is checked then.
 
-Nothing else is needed: Guardian now checks every request that is a stage of a flow. Start a new flow in the mode `MONITOR`, which the console calls "Monitor". It blocks nothing, and the log says what it would block.
-
-## Use a value from an earlier request
-
-Two methods of a controller. `flowContext` is a `FlowContext`, which Spring injects like every other bean:
-
-```java
-@PostMapping("/bookings")
-Booking book(@RequestBody NewBooking request) {
-    Booking booking = bookings.create(request);
-    flowContext.put("bookingId", booking.id());
-    return booking;
-}
-
-@PostMapping("/payments")
-Payment pay(@RequestBody Card card) {
-    long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
-    return payments.pay(bookingId, card);
-}
-```
-
-[Pass values on](docs/context.md) has the complete class and all rules.
-
-A client that pays without a booking never reaches your code. It gets the status 409 and this answer:
-
-```json
-{
-  "type": "about:blank",
-  "title": "Conflict",
-  "status": 409,
-  "detail": "This step has no beginning, took too long, or is already done. Check that before you start again.",
-  "code": "FLOW_RUN_NOT_FOUND"
-}
-```
-
-[You can answer in another way](docs/blocked-requests.md), for example with a redirect.
+Guardian now checks every request that is a stage of a flow. Start a new flow in the mode `MONITOR`: it blocks nothing, and the log says what it would block.
 
 ## Documents
 

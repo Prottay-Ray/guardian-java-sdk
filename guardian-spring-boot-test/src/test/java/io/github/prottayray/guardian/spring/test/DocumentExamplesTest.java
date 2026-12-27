@@ -44,7 +44,7 @@ class DocumentExamplesTest {
     /** What the documents say is "yours". */
     private static final String TYPES_OF_THE_READER = """
             record NewBooking() {}
-            record Booking(long id) {}
+            record Booking(long id, long price) {}
             record Card() {}
             record Payment() {}
             record Order(String id) {}
