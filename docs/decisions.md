@@ -1142,13 +1142,14 @@ A matcher with a wrong path never fails. The flow only never starts, or stops be
 | Stages without a handler | Stages of this service that certainly fit no handler. The log has a warning too |
 | Stages with requests | Those whose matcher was true since the last report, also for blocked requests and in every mode |
 
-**When:** after a refresh that changed something of the first three, also after the first request of a stage, and otherwise every 5 minutes.
+**When:** after a refresh that changed something of the first three, also after the first request of a stage or of its new matcher, and otherwise every 5 minutes.
 
 **The first request of a stage shows within about 30 seconds.** Before, it waited for the usual report. Somebody who had just tried a new flow then read "No request yet" for up to 5 minutes, and thought that something was broken. Now it goes out after the next refresh, which is at most one `guardian.configuration.refresh-interval` away. These rules keep the number of reports small:
 
 - There is never more than one report for each refresh.
-- Only the first request since the instance started counts. Later ones of the same stage wait for the usual report. So an instance sends at most one report more for each of its stages.
-- The instance remembers stages by flow and not by version, as guardian-server does. After a new version, stages that it has already reported are no reason for a report. Otherwise all instances of a big installation would send another one.
+- Only the first request since the instance started counts. Later ones of the same stage wait for the usual report. So an instance sends at most one report more for each of its stages and their matchers.
+- The instance remembers stages by flow and matcher and not by version, as guardian-server does. After a new version, stages that it has already reported are no reason for a report. Otherwise all instances of a big installation would send another one.
+- **Changed: a stage with a new matcher counts as never reported.** guardian-server forgets its last request then, because requests that fit the old matcher say nothing about the new one. Before, the first request that fits the new one could take 5 minutes to show. The instance forgets a matcher when no version has it any more, so what it remembers stays small.
 - A stage in a report that the server did not understand counts as reported.
 - When 3 reports in a row do not arrive, the next one waits for 5 minutes, whatever its reason is.
 

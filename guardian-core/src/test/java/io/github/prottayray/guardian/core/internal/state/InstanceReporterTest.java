@@ -163,6 +163,33 @@ class InstanceReporterTest {
         assertThat(matched()).containsExactly("1", "2", "3");
     }
 
+    /** guardian-server forgets the last request of such a stage, so somebody waits for the next one. */
+    @Test
+    void whenNewVersionChangesTheMatcherOfStage_thenItsFirstRequestIsReportedAtTheNextRefresh() {
+        request("book");
+        request("pay");
+        report();
+        configuration.publish(flow(1).version(2, 2)
+                .stage("book")
+                .stage("pay", "requestMatcher", "request.path == '/v2/pay'")
+                .build());
+        report();
+        assertThat(received).as("the version itself is new").hasSize(2);
+
+        request("book");
+        report();
+        assertThat(received).as("the matcher of this stage is the same").hasSize(2);
+
+        requestThatFits("request.path == '/v2/pay'");
+        report();
+        assertThat(received).hasSize(3);
+        assertThat(matched()).containsExactly("1", "2");
+
+        requestThatFits("request.path == '/v2/pay'");
+        report();
+        assertThat(received).as("a later request is no reason for a report").hasSize(3);
+    }
+
     @Test
     void whenReportsWithFirstRequestAreRefused_thenEachStageCausesOnlyOne() {
         isUnderstood = false;
@@ -412,6 +439,12 @@ class InstanceReporterTest {
 
     private void request(String stage) {
         stage(stage).requestMatcher().matchMemory().remember();
+    }
+
+    private void requestThatFits(String matcher) {
+        current().flows().get(0).matchers().stream()
+                .filter(known -> matcher.equals(known.toString()))
+                .forEach(known -> known.matchMemory().remember());
     }
 
     private List<String> matched() {
