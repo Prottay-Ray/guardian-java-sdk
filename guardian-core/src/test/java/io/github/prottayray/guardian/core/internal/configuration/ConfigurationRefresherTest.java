@@ -20,6 +20,7 @@ import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -290,6 +291,7 @@ class ConfigurationRefresherTest {
                 saved.versions(),
                 saved.savedAt(),
                 true));
+        useNewServer(SampleFlow.of(1, 10));
         server.answerNext(503, "text/plain", "");
 
         start(Duration.ZERO, true);
@@ -321,7 +323,7 @@ class ConfigurationRefresherTest {
         store = file(directory.resolve("guardian.json"));
         start(Duration.ZERO, true);
         refresher.close();
-        server.publish(SampleFlow.of(1, 10).with("enabled", "false"));
+        useNewServer(SampleFlow.of(1, 10).with("enabled", "false"));
         server.answerNext(status, contentType, body);
 
         start(Duration.ofHours(1), Duration.ZERO, true);
@@ -731,6 +733,17 @@ class ConfigurationRefresherTest {
         return refresher.current().orElseThrow().flow(1).orElseThrow().versions().values().stream()
                 .map(FlowVersion::number)
                 .collect(Collectors.toSet());
+    }
+
+    /** The last request of a closed refresher can arrive late, and would take the answer that is for the next one. */
+    private void useNewServer(SampleFlow flow) {
+        server.close();
+        try {
+            server = FakeGuardianServer.start();
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+        server.publish(flow);
     }
 
     private void start(Duration startupTimeout, boolean required) throws ConfigurationLoadException {
