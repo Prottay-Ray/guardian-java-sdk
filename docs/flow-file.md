@@ -1,6 +1,6 @@
 # The flow file
 
-A flow file contains one version of a flow as JSON. Tests use it instead of guardian-server, with [`@GuardianFlows`](../README.md#test-your-application). Keep it in the repository of your application, for example as `src/test/resources/flows/booking.json`. Then a pull request shows how the flow changes together with the code.
+A flow file contains one version of a flow as JSON. Tests use it instead of guardian-server, with [`@GuardianFlows`](testing.md#test-your-application). Keep it in the repository of your application, for example as `src/test/resources/flows/booking.json`. Then a pull request shows how the flow changes together with the code.
 
 **Get it from guardian-console:** open a finalized version of the flow, and choose "Export as a file" in its menu, and then "Export". A script can use `GET /api/v1/flows/{flowId}/versions/{versionId}/file` of guardian-server instead. The same version always gives the same bytes, so save the file as it is, and do not format it again.
 

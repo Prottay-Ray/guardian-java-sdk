@@ -2,9 +2,31 @@
 
 With server-side storage, a store of your services keeps the run after a stage. Then this stage and the next one count exactly once in a run, and [a webhook can find the run](#let-a-webhook-find-its-run). The store is Redis. Flows with only client-side storage need none.
 
+## Choose who keeps a run
+
+Each stage chooses in the console where the run is after it:
+
+| Storage | Where the run is | What is certain |
+|---|---|---|
+| **Client-side** | The client of the user keeps it, encrypted in a cookie. Your services store nothing | Nobody can skip a stage, or read, forge or change the run. But a client can send an older state again, so a stage can be repeated |
+| **Server-side** | A store of your services keeps it, which all services of the flow share. The client only has a reference | Also: this stage and the next one count exactly once in a run. A last stage can use it too, and then only a marker is stored that the run has ended |
+
+The store is a Redis of yours, not guardian-server. [This is how you set it up](#set-up-redis).
+
+What your application gets:
+
+| | Libraries that the starter brings | Added to an application with Spring Boot |
+|---|---|---|
+| Only client-side storage | `guardian-core`, Nimbus JOSE JWT, and `jackson-core` and SLF4J, which it usually has already | About 9 MB |
+| Also server-side storage | The same, and Lettuce with Netty and Reactor, which you add yourself | About 7 to 8 MB more, unless it has them already |
+
+Most of the first 9 MB is `guardian-core` with 7.9 MB. It contains the language of the expressions under package names of its own, so that it [never clashes with your libraries](decisions.md#2-libraries-in-the-core).
+
+**Read the rest of this page before you use it in production.** It says how to set up this Redis so that it does not forget, which rights it needs, and how a webhook finds its run.
+
 ## Set up Redis
 
-**All services of a flow need the same one.** Add its client. Spring Boot knows the version:
+**All services of a flow need the same one.** Add the library for it and its address. Spring Boot knows the version:
 
 ```kotlin
 implementation("io.lettuce:lettuce-core")
@@ -53,7 +75,7 @@ Use a Redis that is separate from the one of guardian-server and from the one of
 ## What it promises, and what it does not
 
 - A stage counts exactly once in a run when the stage itself, or every stage before it, has server-side storage. This is also true for a last stage: only a marker is stored, that the run has ended. When a stage leads to several stages and all of them have server-side storage, only one of them can be taken. Of two requests at the same time, one gets `FLOW_RUN_BUSY`.
-- **A stage that is already done is blocked when it is sent again,** for example because the response got lost. The code is `FLOW_RUN_OUTDATED` when the run was in the cookie before the stage, and `FLOW_RUN_NOT_FOUND` when a run in Redis has ended. [Look for the result before the user starts again](../README.md#when-the-last-step-comes-twice).
+- **A stage that is already done is blocked when it is sent again,** for example because the response got lost. The code is `FLOW_RUN_OUTDATED` when the run was in the cookie before the stage, and `FLOW_RUN_NOT_FOUND` when a run in Redis has ended. [Look for the result before the user starts again](blocked-requests.md#when-the-last-step-comes-twice).
 - A new run can do the stage again. So can a request after a crash between your code and saving the run. When you call external systems, such as a payment provider, keep using idempotency keys.
 - Values that the user must not go back to, such as a price, belong in a stage with server-side storage. The same is true for limits that must hold, for example how often a code can be tried.
 - When only one of two branches may be taken, the stage before them needs server-side storage.

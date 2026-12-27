@@ -1,6 +1,6 @@
 # How Guardian works
 
-This is for people who want to know what happens inside. To use the SDK, the [README](../README.md) is enough. [decisions.md](decisions.md) explains why it works this way.
+This is for people who want to know what happens inside. To use the SDK, the [README](../README.md) and the documents that it lists are enough. [decisions.md](decisions.md) explains why it works this way.
 
 ## The parts
 
@@ -83,7 +83,7 @@ For everybody who has to decide whether Guardian is safe enough. Tests send all 
 
 ## What the SDK relies on
 
-guardian-server is the reference for this contract. Its README describes the signature, and `src/test/resources/hmac-vectors.json` in its repository has test vectors.
+guardian-server is the reference for this contract. [Its document about the API](https://github.com/Prottay-Ray/guardian-server/blob/main/docs/api.md#sdk) describes the signature, and `src/test/resources/hmac-vectors.json` in its repository has test vectors.
 
 ### Loading the configuration
 

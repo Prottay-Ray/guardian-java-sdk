@@ -98,7 +98,7 @@ The console calls the modes "Monitor", "Enforce" and "No checks". The last one i
 Without this, somebody could pay too little before the change, and confirm after it. Blocked requests of these runs have the reason `before_enforce`. They end when the users start again, or when their runs expire.
 
 1. **From `DISABLED`, change to `MONITOR` first.** Wait until the runs from before have ended. This takes as long as your flow usually does.
-2. **In `MONITOR`, look at `would_block`.** These requests would fail. Correct the flow or the application until only those are left that should fail.
+2. **In `MONITOR`, look at `guardian_requests_total` with the result `would_block`.** These requests would fail. Correct the flow or the application until only those are left that should fail.
 3. **Change to `ENFORCE`,** and look at `blocked`.
 
 When users go back and forth through a loop to the first stage, they keep their run, and what it did before.
@@ -243,7 +243,7 @@ The second of two runs of `./gradlew measureLoad`, on an Apple M1 Pro with Java 
 | 29 versions of each flow | 38.6 and 41.5 MB | 107 and 109 MB | 85 and 90 | 142 and 142 | 1 for each application |
 | 169 versions of each flow | 39.7 and 41.8 MB | 113 and 116 MB | 87 and 100 | 142 and 142 | 1 for each application |
 
-Each second column is an application that finds Redis through Sentinel. After every round, all flows worked again without a restart. While Redis was away, stages with server-side storage were answered with 503, as [the README](../README.md#when-something-goes-wrong) says.
+Each second column is an application that finds Redis through Sentinel. After every round, all flows worked again without a restart. While Redis was away, stages with server-side storage were answered with 503, as [When something goes wrong](troubleshooting.md) says.
 
 ### Memory of the flows
 

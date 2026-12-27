@@ -96,7 +96,7 @@ class RepeatedLastStepTest {
         }
     }
 
-    /** The example of the README. */
+    /** The example of {@code docs/blocked-requests.md}. */
     @ParameterizedTest
     @ValueSource(strings = {"/carts /orders", "/reservations /reserved-orders"})
     void whenApplicationLooksForTheOrder_thenCustomerSeesItAndDoesNotStartAgain(String steps) {

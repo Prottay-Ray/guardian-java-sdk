@@ -18,6 +18,15 @@ Most applications need nothing more than the [README](../README.md) says. This p
 | [A native image](#native-image) of GraalVM | Yes, tried by hand | One option when you use Redis |
 | Spring WebFlux instead of Spring MVC | **No** | It does not start and says why. Remove the starter, or set `guardian.enabled=false` |
 
+## What to know about your application
+
+- **A run ends at the latest 30 days after it started,** whatever its stages say. The same is true for the values in its context. What you need for longer belongs in the database of your application.
+- **Endless responses.** Guardian holds a response back until it is complete or larger than the limit, because cookies come before the body. `text/event-stream` and `application/x-ndjson` are sent at once, and the stage then counts as done when they begin.
+- **What expressions see** is what Spring gives to your handler. A request whose path has `..` is blocked when it could be a stage. If your application reads paths or JSON names without regard to case, or accepts several names for one field, the expressions have to consider this too.
+- **Order of filters.** Guardian runs after Spring Security, at the order -50.
+- **Repeated requests.** With client-side storage, a client can send an older state again and so repeat a stage. It cannot skip one. [Server-side storage](redis.md) prevents this.
+- **Let every request matcher begin with the method and the path,** such as `request.method == 'POST' && request.path.startsWith('/bookings/')`. Guardian then rules out most of them [without running the expression](operation.md#what-it-costs).
+
 ## Behind a proxy
 
 `server.forward-headers-strategy` can have any value. Guardian uses neither the host nor the scheme of a request, and its cookies are `Secure` whatever the proxy says. `X-Forwarded-Prefix` does not change what matchers see.

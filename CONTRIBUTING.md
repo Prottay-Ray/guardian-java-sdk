@@ -1,6 +1,6 @@
 # Working on guardian-java-sdk
 
-These rules keep the code easy to read and to change. The build enforces most of them. [README.md](README.md) explains what the SDK does, [docs/how-it-works.md](docs/how-it-works.md) what happens inside, and [docs/decisions.md](docs/decisions.md) why it does it this way.
+These rules keep the code easy to read and to change. The build enforces most of them. [README.md](README.md) says what the SDK does and lists the documents for its users, [docs/how-it-works.md](docs/how-it-works.md) what happens inside, and [docs/decisions.md](docs/decisions.md) why it does it this way.
 
 ## Structure
 
@@ -70,6 +70,7 @@ The build needs Java 17, and Docker for the tests with a real Redis. `GUARDIAN_T
 | ArchUnit | Dependencies between packages, the public API and test names | `ArchitectureTest` in each module |
 | `javac` | Compiler warnings | `-Xlint:all -Werror` |
 
+
 Fix findings rather than suppressing them. A suppression needs a comment with its reason.
 
 ## Versions of Spring Boot and Java
@@ -133,4 +134,5 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 ## Changes
 
 - Commits do one thing each. The message says what changed for the reader and why, in plain English.
+- The README is the front page, and stays short. Rules, tables and longer examples belong in `docs/`. Other repositories link to the headings there, so keep their words.
 - A document changes in the same commit as the code it describes. A changed decision goes to `docs/decisions.md` first. What matters to users also goes to the Unreleased section of [CHANGELOG.md](CHANGELOG.md).
