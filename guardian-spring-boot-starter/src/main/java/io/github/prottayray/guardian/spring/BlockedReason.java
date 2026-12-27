@@ -8,7 +8,10 @@ package io.github.prottayray.guardian.spring;
 public enum BlockedReason {
     /** The request came in the wrong order, too early, too late or too often, or it failed a check. */
     FLOW_VIOLATION(409),
-    /** The user has no run of this flow, or it has expired. The flow has to be started again. */
+    /**
+     * The user has no run of this flow, or it has expired or ended. When it can have ended, look for the result before
+     * the user starts again.
+     */
     FLOW_RUN_NOT_FOUND(409),
     /**
      * The client sent an older state of a run that has moved on since then, or ended. Mostly the step is already done,

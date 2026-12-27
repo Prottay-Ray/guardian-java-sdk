@@ -67,8 +67,9 @@ class ProtectedApplicationTest {
         assertThat(response.headers().firstValue("Content-Type")).contains("application/problem+json");
         assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
         assertThat(response.body())
-                .isEqualTo("{\"type\":\"about:blank\",\"title\":\"Conflict\",\"status\":409,\"detail\":\"This step has"
-                        + " no beginning, or it took too long. Start again.\",\"code\":\"FLOW_RUN_NOT_FOUND\"}");
+                .isEqualTo(
+                        "{\"type\":\"about:blank\",\"title\":\"Conflict\",\"status\":409,\"detail\":\"This step has"
+                                + " no beginning, took too long, or is already done. Check that before you start again.\",\"code\":\"FLOW_RUN_NOT_FOUND\"}");
         assertThat(output).contains("Flow \"Flow 1\" (1) blocked a request for stage \"payments\": ");
     }
 

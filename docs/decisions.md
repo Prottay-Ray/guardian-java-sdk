@@ -473,7 +473,7 @@ A flow is switched off for an environment or for some audiences. `flow.enabled` 
 | Status | Code | Meaning |
 |---|---|---|
 | 409 | `FLOW_VIOLATION` | Wrong order, timing, repetition or a failed request check |
-| 409 | `FLOW_RUN_NOT_FOUND` | No run, an expired run, or more than one possible run |
+| 409 | `FLOW_RUN_NOT_FOUND` | No run, one that has expired or ended, or more than one possible run |
 | 409 | `FLOW_RUN_OUTDATED` | An older state of a run in server-side storage, which has certainly moved on or ended since then |
 | 409 | `FLOW_RUN_BUSY` | Another request for this run is being handled |
 | 413 | `FLOW_BODY_TOO_LARGE` | See decision 16 |
@@ -486,7 +486,7 @@ A cookie that was changed, has expired or comes from elsewhere always gets `FLOW
 - **Only the answer is different, never the decision.** It counts as no run: a first stage begins a new one, and a flow that shares its requests gives way. With several flows, it only replaces `FLOW_RUN_NOT_FOUND`, and all other codes still come first.
 - **Only when it is certain:** the marker of [decision 27](#27-old-cookies) has a higher visit number than the cookie. When the marker is gone or Redis has lost its data, nobody knows, and the answer is `FLOW_RUN_NOT_FOUND`. The text says "may", because another branch can have been taken, and because the tab can be old.
 - **It tells nobody anything new.** Whoever has the cookie of a run may know that it moved on. The owner is checked before, so with the cookie of another user it is `FLOW_RUN_NOT_FOUND`. A lookup never gives this code. When one flow has an outdated run and the lookup of another is refused, the answer is `FLOW_RUN_OUTDATED` whether the lookup found a run or not, so it does not help with guessing.
-- **What it does not cover:** a run that was in Redis before its last stage. It is deleted at its end, and the cookie only refers to it. So "done", "expired" and "lost" look the same. Telling them apart needs a note in Redis for each run that has ended, together with its owner. The README tells applications to look for the result after both codes.
+- **What it does not cover:** a run that was in Redis before its last stage. It is deleted at its end, and the cookie only refers to it. So "done", "expired" and "lost" look the same. Telling them apart needs a note in Redis for each run that has ended, together with its owner. The README tells applications to look for the result after both codes, and the text of `FLOW_RUN_NOT_FOUND` names all three cases: "This step has no beginning, took too long, or is already done. Check that before you start again." It is the same in every case, so it tells nobody whether there was a run.
 
 Only `ENFORCE` blocks. In the other modes the request continues, and the context is empty when the run cannot be read.
 

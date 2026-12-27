@@ -104,7 +104,7 @@ A blocked request never reaches your code. The client receives a problem documen
 | Code | Status | Meaning |
 |---|---|---|
 | `FLOW_VIOLATION` | 409 | Wrong order, timing or repetition, or a failed check |
-| `FLOW_RUN_NOT_FOUND` | 409 | The user has not started the flow, it has expired, or it belongs to somebody else |
+| `FLOW_RUN_NOT_FOUND` | 409 | The user has not started the flow, their run has expired or ended, or it belongs to somebody else |
 | `FLOW_RUN_OUTDATED` | 409 | The client sent an older state of its run. With server-side storage, Guardian knows that the run has moved on since then, mostly because this step is already done |
 | `FLOW_RUN_BUSY` | 409 | Another request of the same run is being handled |
 | `FLOW_BODY_TOO_LARGE` | 413 | The body is larger than `guardian.body.max-request-size`, and a check needs it |

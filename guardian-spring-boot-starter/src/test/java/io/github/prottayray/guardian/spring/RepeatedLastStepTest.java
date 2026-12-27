@@ -79,6 +79,23 @@ class RepeatedLastStepTest {
         }
     }
 
+    @Test
+    void whenRunWasInRedisBeforeTheLastStep_thenAnswerAlsoSaysThatItMayBeDone() {
+        try (TestApplication application = start(Shop.class)) {
+            Browser browser = application.newBrowser();
+            post(browser, ALICE, "/reservations");
+            Browser before = browser.copy();
+            assertThat(post(browser, ALICE, "/reserved-orders?bookingId=7").statusCode())
+                    .isEqualTo(200);
+
+            assertThat(post(before, ALICE, "/reserved-orders?bookingId=7").body())
+                    .contains("or is already done. Check that before you start again.", "FLOW_RUN_NOT_FOUND")
+                    // Nobody learns from the text whether there was a run.
+                    .isEqualTo(post(application.newBrowser(), ALICE, "/reserved-orders?bookingId=7")
+                            .body());
+        }
+    }
+
     /** The example of the README. */
     @ParameterizedTest
     @ValueSource(strings = {"/carts /orders", "/reservations /reserved-orders"})
