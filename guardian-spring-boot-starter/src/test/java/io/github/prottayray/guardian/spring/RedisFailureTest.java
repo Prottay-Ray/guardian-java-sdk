@@ -92,10 +92,10 @@ class RedisFailureTest {
             }
             // The first ones may wait until the pause begins.
             waitUntil(() -> blocked.size() > IMPATIENT_USERS);
-            Duration slowest = slowestOtherRequest(application);
+            List<String> slow = slowOtherRequests(application);
             impatient.shutdownNow();
 
-            assertThat(slowest).isLessThan(NORMAL);
+            assertThat(slow).isEmpty();
             assertThat(blocked).containsOnly(503);
 
             end(failure);
@@ -110,9 +110,10 @@ class RedisFailureTest {
         return user.post("/payments").statusCode() == 200;
     }
 
-    private Duration slowestOtherRequest(TestApplication application) {
+    private static List<String> slowOtherRequests(TestApplication application) {
         Browser user = application.newBrowser();
-        long slowest = 0;
+        List<String> slow = new ArrayList<>();
+        long start = System.nanoTime();
         for (int round = 0; round < 50; round++) {
             for (String path : List.of(
                     "/stream",
@@ -123,11 +124,15 @@ class RedisFailureTest {
                     "/monitored-payments")) {
                 long begin = System.nanoTime();
                 HttpResponse<String> response = user.post(path);
-                slowest = Math.max(slowest, System.nanoTime() - begin);
+                Duration time = Duration.ofNanos(System.nanoTime() - begin);
+                if (time.compareTo(NORMAL) >= 0) {
+                    slow.add(path + " took " + time.toMillis() + " ms, "
+                            + Duration.ofNanos(begin - start).toMillis() + " ms after the first request");
+                }
                 assertThat(response.statusCode()).as(path).isEqualTo(200);
             }
         }
-        return Duration.ofNanos(slowest);
+        return slow;
     }
 
     private void begin(Failure failure) {

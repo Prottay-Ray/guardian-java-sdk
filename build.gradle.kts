@@ -107,7 +107,9 @@ subprojects {
         }
         testLogging {
             events("failed")
-            exceptionFormat = TestExceptionFormat.SHORT
+            // The log of CI has to say what was wrong, and not only where.
+            exceptionFormat = TestExceptionFormat.FULL
+            showStackTraces = false
         }
     }
 
