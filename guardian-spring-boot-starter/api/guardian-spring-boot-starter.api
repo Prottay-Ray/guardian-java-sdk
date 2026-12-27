@@ -2,6 +2,7 @@ final public io.github.prottayray.guardian.spring.BlockedReason : java.lang.Enum
     enum final public static <io.github.prottayray.guardian.spring.BlockedReason.FLOW_BODY_TOO_LARGE> : io.github.prottayray.guardian.spring.BlockedReason
     enum final public static <io.github.prottayray.guardian.spring.BlockedReason.FLOW_RUN_BUSY> : io.github.prottayray.guardian.spring.BlockedReason
     enum final public static <io.github.prottayray.guardian.spring.BlockedReason.FLOW_RUN_NOT_FOUND> : io.github.prottayray.guardian.spring.BlockedReason
+    enum final public static <io.github.prottayray.guardian.spring.BlockedReason.FLOW_RUN_OUTDATED> : io.github.prottayray.guardian.spring.BlockedReason
     enum final public static <io.github.prottayray.guardian.spring.BlockedReason.FLOW_UNAVAILABLE> : io.github.prottayray.guardian.spring.BlockedReason
     enum final public static <io.github.prottayray.guardian.spring.BlockedReason.FLOW_VIOLATION> : io.github.prottayray.guardian.spring.BlockedReason
     public <io.github.prottayray.guardian.spring.BlockedReason.status()> : int
@@ -33,6 +34,7 @@ final public io.github.prottayray.guardian.spring.RefusalReason : java.lang.Enum
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.MATCHER> : io.github.prottayray.guardian.spring.RefusalReason
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.NO_RUN> : io.github.prottayray.guardian.spring.RefusalReason
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.ORDER> : io.github.prottayray.guardian.spring.RefusalReason
+    enum final public static <io.github.prottayray.guardian.spring.RefusalReason.OUTDATED> : io.github.prottayray.guardian.spring.RefusalReason
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.OWNER> : io.github.prottayray.guardian.spring.RefusalReason
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.REPETITION> : io.github.prottayray.guardian.spring.RefusalReason
     enum final public static <io.github.prottayray.guardian.spring.RefusalReason.REQUEST_CHECK> : io.github.prottayray.guardian.spring.RefusalReason

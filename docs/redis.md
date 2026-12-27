@@ -39,6 +39,7 @@ Use a Redis that is separate from the one of guardian-server and from the one of
 ## What it promises, and what it does not
 
 - A stage counts exactly once in a run when the stage itself, or every stage before it, has server-side storage. This is also true for a last stage: only a marker is stored, that the run has ended. When a stage leads to several stages and all of them have server-side storage, only one of them can be taken. Of two requests at the same time, one gets `FLOW_RUN_BUSY`.
+- **A stage that is already done is blocked when it is sent again,** for example because the response got lost. The code is `FLOW_RUN_OUTDATED` when the run was in the cookie before the stage, and `FLOW_RUN_NOT_FOUND` when a run in Redis has ended. [Look for the result before the user starts again](../README.md#when-the-last-step-comes-twice).
 - A new run can do the stage again. So can a request after a crash between your code and saving the run. When you call external systems, such as a payment provider, keep using idempotency keys.
 - Values that the user must not go back to, such as a price, belong in a stage with server-side storage. The same is true for limits that must hold, for example how often a code can be tried.
 - When only one of two branches may be taken, the stage before them needs server-side storage.

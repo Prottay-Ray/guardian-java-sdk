@@ -87,7 +87,7 @@ class RunsInRedisTest {
         browser = World.succeed(first, browser);
         pass("confirm");
         browser = before;
-        assertThat(send("pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+        assertThat(send("pay").blockedWith()).contains(Verdict.RUN_OUTDATED);
     }
 
     @Test
@@ -114,8 +114,8 @@ class RunsInRedisTest {
                 .asString()
                 .contains(":visit:");
         browser = old;
-        assertThat(send("pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
-        assertThat(send("cancel").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
+        assertThat(send("pay").blockedWith()).contains(Verdict.RUN_OUTDATED);
+        assertThat(send("cancel").blockedWith()).contains(Verdict.RUN_OUTDATED);
         world.waitFor(Duration.ofDays(2));
         assertThat(send("pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
     }

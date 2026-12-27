@@ -35,6 +35,7 @@ public final class ProblemResponse implements BlockedRequestHandler {
         return switch (reason) {
             case FLOW_VIOLATION -> "This step is not possible now.";
             case FLOW_RUN_NOT_FOUND -> "This step has no beginning, or it took too long. Start again.";
+            case FLOW_RUN_OUTDATED -> "This step may already be done. Check whether it is, before you start again.";
             case FLOW_RUN_BUSY -> "Another step is still in progress.";
             case FLOW_BODY_TOO_LARGE -> "The request is too large.";
             case FLOW_UNAVAILABLE -> "This step cannot be checked at the moment. Try again later.";

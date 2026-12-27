@@ -149,9 +149,11 @@ final class RedisRunStore implements RunStore {
                 throw new RunLockException(Verdict.BUSY, "another request of the same run is being handled");
             case RunScripts.OUTDATED ->
                 throw new RunLockException(
-                        Verdict.RUN_NOT_FOUND,
+                        Verdict.RUN_OUTDATED,
                         "the client sent an older state of its run. The run has already moved on from there");
-            default -> throw new RunLockException(Verdict.RUN_NOT_FOUND, "its run has ended or expired in Redis");
+            default ->
+                throw new RunLockException(
+                        Verdict.RUN_NOT_FOUND, "its run has ended or expired, or Redis does not have it any more");
         }
     }
 }

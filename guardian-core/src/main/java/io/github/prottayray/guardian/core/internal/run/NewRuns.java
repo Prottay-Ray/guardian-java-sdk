@@ -20,7 +20,7 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
 
     /** Starts a run when there is none to continue. Any other problem with the run is the result. */
     Optional<FlowResult> insteadOf(Flow flow, RunLockException exception, @Nullable Stage stage) {
-        return exception.verdict() == Verdict.RUN_NOT_FOUND
+        return exception.isWithoutRun()
                 ? startOr(flow, exception.problem())
                 : Optional.of(StageLocks.cannotLock(flow, exception, stage));
     }

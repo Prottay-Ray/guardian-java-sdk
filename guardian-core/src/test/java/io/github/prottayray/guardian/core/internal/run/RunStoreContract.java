@@ -136,7 +136,7 @@ public abstract class RunStoreContract {
 
         Run back = withClient(sent.id(), 1, HOUR);
         slow.save(back, true, NO_INDEX);
-        assertVerdict(Verdict.RUN_NOT_FOUND, () -> otherInstance.enter(FLOW, sent));
+        assertVerdict(Verdict.RUN_OUTDATED, () -> otherInstance.enter(FLOW, sent));
         otherInstance.enter(FLOW, back).release();
     }
 
@@ -202,13 +202,13 @@ public abstract class RunStoreContract {
     void whenRunMovesBetweenClientAndStore_thenOnlyItsNewestStateCanEnter() throws RunLockException {
         Run first = withClient(Run.newId(), 0, HOUR);
         Run entered = enterAndSave(first, HOUR);
-        assertVerdict(Verdict.RUN_NOT_FOUND, () -> store.enter(FLOW, first));
+        assertVerdict(Verdict.RUN_OUTDATED, () -> store.enter(FLOW, first));
 
         Run back = withClient(first.id(), 1, HOUR);
         open(store, entered).save(back, true, NO_INDEX);
 
         assertVerdict(Verdict.RUN_NOT_FOUND, () -> open(store, entered));
-        assertVerdict(Verdict.RUN_NOT_FOUND, () -> otherInstance.enter(FLOW, first));
+        assertVerdict(Verdict.RUN_OUTDATED, () -> otherInstance.enter(FLOW, first));
         assertThat(otherInstance.enter(FLOW, back).run()).isNull();
     }
 
@@ -220,7 +220,9 @@ public abstract class RunStoreContract {
         open(store, entered).save(null, true, NO_INDEX);
 
         for (int minutes = 0; minutes < 70; minutes += 5) {
-            assertVerdict(Verdict.RUN_NOT_FOUND, () -> store.enter(FLOW, first));
+            // Afterwards the store remembers nothing, because no client can use this state any more.
+            Verdict expected = minutes <= HOUR.toMinutes() ? Verdict.RUN_OUTDATED : Verdict.RUN_NOT_FOUND;
+            assertVerdict(expected, () -> store.enter(FLOW, first));
             world.waitFor(Duration.ofMinutes(5));
         }
     }
@@ -234,9 +236,17 @@ public abstract class RunStoreContract {
         lock.save(null, true, NO_INDEX);
 
         for (int minutes = 0; minutes < 70; minutes += 5) {
-            assertVerdict(Verdict.RUN_NOT_FOUND, () -> otherInstance.enter(FLOW, first));
+            Verdict expected = minutes <= HOUR.toMinutes() ? Verdict.RUN_OUTDATED : Verdict.RUN_NOT_FOUND;
+            assertVerdict(expected, () -> otherInstance.enter(FLOW, first));
             world.waitFor(Duration.ofMinutes(5));
         }
+    }
+
+    @Test
+    void whenStoreDoesNotKnowTheRun_thenNewerStateIsMissingAndNotOutdated() {
+        Run back = withClient(Run.newId(), 1, HOUR);
+
+        assertVerdict(Verdict.RUN_NOT_FOUND, () -> store.enter(FLOW, back));
     }
 
     @Test

@@ -33,6 +33,7 @@ public final class RunLockException extends Exception {
     private static Rule ruleFor(Verdict verdict) {
         return switch (verdict) {
             case RUN_NOT_FOUND -> Rule.RUN;
+            case RUN_OUTDATED -> Rule.OUTDATED;
             case BUSY, LOOKUP_REFUSED -> Rule.BUSY;
             default -> Rule.UNAVAILABLE;
         };
@@ -40,6 +41,11 @@ public final class RunLockException extends Exception {
 
     Problem problem() {
         return new Problem(rule, String.valueOf(getMessage()));
+    }
+
+    /** Whether the request has no run that it could continue. It can start a new one. */
+    boolean isWithoutRun() {
+        return verdict == Verdict.RUN_NOT_FOUND || verdict == Verdict.RUN_OUTDATED;
     }
 
     /** What this means for the request. */

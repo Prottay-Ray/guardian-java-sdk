@@ -9,6 +9,11 @@ public enum RefusalReason {
     /** The request belongs to no run: the user has not started the flow, or the run has expired. */
     NO_RUN,
     /**
+     * The client sent an older state of a run with server-side storage, which has moved on since then, or ended. Mostly
+     * the stage is already done, and the client sent it again.
+     */
+    OUTDATED,
+    /**
      * The run belongs to another user, or to a user while nobody is signed in. The client receives the same as for
      * {@link #NO_RUN}, so it does not learn that the run exists.
      */

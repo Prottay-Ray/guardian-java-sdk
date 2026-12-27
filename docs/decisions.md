@@ -474,11 +474,19 @@ A flow is switched off for an environment or for some audiences. `flow.enabled` 
 |---|---|---|
 | 409 | `FLOW_VIOLATION` | Wrong order, timing, repetition or a failed request check |
 | 409 | `FLOW_RUN_NOT_FOUND` | No run, an expired run, or more than one possible run |
+| 409 | `FLOW_RUN_OUTDATED` | An older state of a run in server-side storage, which has certainly moved on or ended since then |
 | 409 | `FLOW_RUN_BUSY` | Another request for this run is being handled |
 | 413 | `FLOW_BODY_TOO_LARGE` | See decision 16 |
 | 503 | `FLOW_UNAVAILABLE` | The stage needs Redis and it is not available, the version is not loaded yet, or Guardian itself has a defect |
 
 A cookie that was changed, has expired or comes from elsewhere always gets `FLOW_RUN_NOT_FOUND`. The reason is only in the log, without the content.
+
+**Changed: a step that is already done has its own code, `FLOW_RUN_OUTDATED`.** Before, it was `FLOW_RUN_NOT_FOUND` with "Start again". A customer whose response got lost sent the last step again, followed this advice and paid twice.
+
+- **Only the answer is different, never the decision.** It counts as no run: a first stage begins a new one, and a flow that shares its requests gives way. With several flows, it only replaces `FLOW_RUN_NOT_FOUND`, and all other codes still come first.
+- **Only when it is certain:** the marker of [decision 27](#27-old-cookies) has a higher visit number than the cookie. When the marker is gone or Redis has lost its data, nobody knows, and the answer is `FLOW_RUN_NOT_FOUND`. The text says "may", because another branch can have been taken, and because the tab can be old.
+- **It tells nobody anything new.** Whoever has the cookie of a run may know that it moved on. The owner is checked before, so with the cookie of another user it is `FLOW_RUN_NOT_FOUND`. A lookup never gives this code. When one flow has an outdated run and the lookup of another is refused, the answer is `FLOW_RUN_OUTDATED` whether the lookup found a run or not, so it does not help with guessing.
+- **What it does not cover:** a run that was in Redis before its last stage. It is deleted at its end, and the cookie only refers to it. So "done", "expired" and "lost" look the same. Telling them apart needs a note in Redis for each run that has ended, together with its owner. The README tells applications to look for the result after both codes.
 
 Only `ENFORCE` blocks. In the other modes the request continues, and the context is empty when the run cannot be read.
 

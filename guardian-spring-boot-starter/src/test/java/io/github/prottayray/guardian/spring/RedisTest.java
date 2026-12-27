@@ -150,7 +150,8 @@ class RedisTest {
                 assertThat(responses)
                         .filteredOn(response -> response.statusCode() != 200)
                         .allSatisfy(response -> assertThat(response.body())
-                                .containsAnyOf("FLOW_RUN_BUSY", "FLOW_RUN_NOT_FOUND", "FLOW_VIOLATION"));
+                                .containsAnyOf(
+                                        "FLOW_RUN_BUSY", "FLOW_RUN_OUTDATED", "FLOW_RUN_NOT_FOUND", "FLOW_VIOLATION"));
             }
         } finally {
             users.shutdownNow();

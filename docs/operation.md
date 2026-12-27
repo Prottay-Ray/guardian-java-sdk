@@ -25,6 +25,7 @@ The label `reason` of `guardian_requests_total`:
 | Reason | What was wrong |
 |---|---|
 | `no_run` | The user has not started the flow, or the run has expired |
+| `outdated` | The client sent an older state of a run with server-side storage, which has moved on since then or ended. Mostly a step was sent again after it was done |
 | `owner` | The run belongs to another user, or to a user while nobody is signed in |
 | `before_enforce` | The flow is enforced now, but its run broke a rule in `MONITOR`, or moved on in `DISABLED`. The user has to start again |
 | `order`, `repetition` | The stage cannot come now, or not this often |

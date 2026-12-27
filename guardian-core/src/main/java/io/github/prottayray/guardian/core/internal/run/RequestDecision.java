@@ -20,9 +20,14 @@ public record RequestDecision(List<FlowResult> results) {
                         Verdict.BUSY,
                         Verdict.LOOKUP_REFUSED,
                         Verdict.UNAVAILABLE,
+                        Verdict.RUN_OUTDATED,
                         Verdict.RUN_NOT_FOUND)
                 .filter(verdicts::contains)
-                .findFirst();
+                .findFirst()
+                // Otherwise the answer would show whether the lookup of another flow found a run.
+                .map(verdict -> verdict == Verdict.LOOKUP_REFUSED && verdicts.contains(Verdict.RUN_OUTDATED)
+                        ? Verdict.RUN_OUTDATED
+                        : verdict);
     }
 
     /** The results that somebody should hear about: those that block the request, or would if they were enforced. */

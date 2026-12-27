@@ -32,13 +32,17 @@ final class RunScripts {
      * Arguments: owner, milliseconds of the lock, and then either nothing for a new run, "open" for a run in Redis, or
      * "enter" with the visit number and the end of the stay in the cookie. Answers with the time of Redis, and for a
      * run in Redis with its revision and content, also when another request has it.
+     *
+     * <p>A run that cannot enter is only outdated when the marker proves that it has moved on. When the stay is over and
+     * the marker is gone, or Redis has lost it, nobody knows, and the run is missing.
      */
     static final Script LOCK = Script.of(KEEP + """
             local time = redis.call('TIME')
             local now = string.format('%.0f', time[1] * 1000 + math.floor(time[2] / 1000))
             if ARGV[3] == 'enter' and (tonumber(now) >= tonumber(ARGV[5])
                 or (redis.call('GET', KEYS[3]) or '0') ~= ARGV[4]) then
-              return {'OUTDATED', now}
+              local moved = tonumber(redis.call('GET', KEYS[3]) or '0') > tonumber(ARGV[4])
+              return {moved and 'OUTDATED' or 'MISSING', now}
             end
             local run = {}
             if ARGV[3] == 'open' then run = redis.call('HMGET', KEYS[2], 'revision', 'run') end

@@ -10,6 +10,11 @@ public enum BlockedReason {
     FLOW_VIOLATION(409),
     /** The user has no run of this flow, or it has expired. The flow has to be started again. */
     FLOW_RUN_NOT_FOUND(409),
+    /**
+     * The client sent an older state of a run that has moved on since then, or ended. Mostly the step is already done,
+     * and only its response got lost. So look for the result before the user starts again.
+     */
+    FLOW_RUN_OUTDATED(409),
     /** Another request of the same run is being handled. */
     FLOW_RUN_BUSY(409),
     /** The body is larger than Guardian can check. */

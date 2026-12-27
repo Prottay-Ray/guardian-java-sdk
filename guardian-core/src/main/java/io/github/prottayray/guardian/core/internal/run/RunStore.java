@@ -39,8 +39,9 @@ public interface RunStore {
 
     /**
      * Locks a run that the client sent and that is about to move to the store, or to end there. A client can send every state that it
-     * ever had, so this fails with {@link Verdict#RUN_NOT_FOUND} when the run has moved on from this state, also after it
-     * has ended, and when its stay with the client is over. Decision 27 has the reasons.
+     * ever had, so this fails with {@link Verdict#RUN_OUTDATED} when the run has moved on from this state, also after it
+     * has ended. When its stay with the client is over, or the store has lost what it knew, nobody can be sure of that,
+     * and it fails with {@link Verdict#RUN_NOT_FOUND}. Decision 27 has the reasons.
      *
      * @param run a run with {@link Run#clientStayEndsAt}
      */

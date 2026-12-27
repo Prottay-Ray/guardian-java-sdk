@@ -6,6 +6,8 @@ public enum Rule {
     MATCHER,
     /** The request belongs to no run. */
     RUN,
+    /** The client sent an older state of its run, which has moved on in the store since then, or ended there. */
+    OUTDATED,
     /** The run belongs to another user. The client must not learn that it exists. */
     OWNER,
     /**

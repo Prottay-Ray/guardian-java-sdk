@@ -47,7 +47,8 @@ public record FlowResult(
     }
 
     static FlowResult missingRun(Flow flow, Problem problem, NamedStage stage, boolean isShared) {
-        return new FlowResult(flow, Verdict.RUN_NOT_FOUND, problem, stage, null, null, isShared);
+        Verdict verdict = problem.rule() == Rule.OUTDATED ? Verdict.RUN_OUTDATED : Verdict.RUN_NOT_FOUND;
+        return new FlowResult(flow, verdict, problem, stage, null, null, isShared);
     }
 
     public static FlowResult unavailable(Flow flow, String problem) {
