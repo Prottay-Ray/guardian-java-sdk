@@ -13,9 +13,16 @@ public final class RefreshHistory {
     private final AtomicLong successes = new AtomicLong();
     private final Map<Reason, Long> failures = new ConcurrentHashMap<>();
     private volatile Optional<Instant> upToDateAt = Optional.empty();
+    private volatile Instant askedAt = Instant.MIN;
     private volatile Optional<Reason> lastFailure = Optional.empty();
 
-    void succeeded(Instant now) {
+    /**
+     * A refresh has ended well.
+     *
+     * @param begin when it began. guardian-server answered later, so this instance knows everything from before
+     */
+    void succeeded(Instant begin, Instant now) {
+        askedAt = begin;
         successes.incrementAndGet();
         upToDateAt = Optional.of(now);
         lastFailure = Optional.empty();
@@ -44,6 +51,11 @@ public final class RefreshHistory {
      */
     public Optional<Instant> upToDateAt() {
         return upToDateAt;
+    }
+
+    /** When the last refresh that ended well began. {@link Instant#MIN} when there is none. */
+    Instant askedAt() {
+        return askedAt;
     }
 
     /** Why the last refresh failed. Empty when it did not. */

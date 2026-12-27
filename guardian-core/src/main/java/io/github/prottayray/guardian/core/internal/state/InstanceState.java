@@ -3,7 +3,6 @@ package io.github.prottayray.guardian.core.internal.state;
 import io.github.prottayray.guardian.core.internal.json.JsonWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,14 +20,11 @@ record InstanceState(@Nullable String serverSideStorage, List<Version> versions)
     // guardian-server accepts 64 KB. The versions without their stages need up to 38 KB of it.
     private static final int MOST_STAGE_KEYS = 600;
 
-    /** Shortens a report to what guardian-server accepts, and keeps the versions with a problem. */
+    /** Shortens a report to what guardian-server accepts, and keeps the first versions. */
     static InstanceState of(@Nullable String serverSideStorage, List<Version> versions) {
         List<Version> kept = new ArrayList<>();
         int room = MOST_STAGE_KEYS;
-        for (Version version : versions.stream()
-                .sorted(Comparator.comparing(version -> version.problem() == null))
-                .limit(MOST_VERSIONS)
-                .toList()) {
+        for (Version version : versions.subList(0, Math.min(versions.size(), MOST_VERSIONS))) {
             List<String> unhandled = first(room, version.unhandledStageKeys());
             room -= unhandled.size();
             List<String> matched = first(room, version.matchedStageKeys());
@@ -59,7 +55,7 @@ record InstanceState(@Nullable String serverSideStorage, List<Version> versions)
     }
 
     /**
-     * A version that new runs use, now or soon.
+     * A version that a run can have.
      *
      * @param problem why this instance cannot use it, or null
      * @param usesOlderVersion whether an older version goes on instead. Null without a problem, and when neither is true

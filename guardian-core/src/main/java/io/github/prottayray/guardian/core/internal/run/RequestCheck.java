@@ -5,6 +5,7 @@ import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /** Checks one request against flows. */
@@ -43,7 +44,11 @@ public final class RequestCheck {
      * whoever receives it has to save or release it.
      */
     public Optional<FlowResult> check(Flow flow) {
-        if (!flow.enabled() || !matcher.belongsTo(flow)) {
+        if (!flow.enabled() || !flow.hasStarted()) {
+            return Optional.empty();
+        }
+        FoundRun found = matcher.fitsAny(flow.matchers()) ? runs.find(flow.id()) : findWaitingRun(flow);
+        if (found == null) {
             return Optional.empty();
         }
         // Before anything else, so that the time of the answer does not show whether there is a run.
@@ -53,14 +58,26 @@ public final class RequestCheck {
                     ? Optional.empty()
                     : Optional.of(FlowResult.unavailable(flow, unknown));
         }
-        FoundRun found = runs.find(flow.id());
         Problem problem = problemWith(flow, found);
         if (problem == null) {
             return sentRunCheck.check(flow, found);
         }
-        return lookup.isNeeded(flow, found.isNothingSent())
+        return lookup.isNeeded(flow, found)
                 ? lookup.check(flow, found.isNothingSent())
                 : newRuns.startOr(flow, problem);
+    }
+
+    /**
+     * The run when only the version that waits here has this stage. It has started elsewhere when there is a run of it, so
+     * the request counts. Without such a run, the version changes nothing yet, and its matchers are not even evaluated.
+     */
+    private @Nullable FoundRun findWaitingRun(Flow flow) {
+        if (flow.waitingMatchers().isEmpty()) {
+            return null;
+        }
+        FoundRun found = runs.find(flow.id());
+        UUID versionId = found.flowVersionId();
+        return versionId != null && flow.isWaiting(versionId) && matcher.fitsAny(flow.waitingMatchers()) ? found : null;
     }
 
     private @Nullable Problem problemWith(Flow flow, FoundRun found) {

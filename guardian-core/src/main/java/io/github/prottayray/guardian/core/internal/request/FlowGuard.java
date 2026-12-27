@@ -4,9 +4,11 @@ import io.github.prottayray.guardian.core.internal.configuration.Configuration;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationSource;
 import io.github.prottayray.guardian.core.internal.configuration.EnforcementMode;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
+import io.github.prottayray.guardian.core.internal.cookie.RunCookies;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
+import io.github.prottayray.guardian.core.internal.run.FoundRun;
 import io.github.prottayray.guardian.core.internal.run.Moment;
 import io.github.prottayray.guardian.core.internal.run.RequestCheck;
 import io.github.prottayray.guardian.core.internal.run.RequestDecision;
@@ -16,6 +18,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +50,8 @@ public final class FlowGuard {
 
     /** Checks a request. Empty when it belongs to no flow, or when there is no configuration yet. */
     public Optional<GuardedRequest> check(IncomingRequest request) {
+        // Before the flows are read, because a refresh can end in between. Then the time must not be the newer one.
+        Instant askedAt = source.askedAt();
         Configuration configuration = source.current().orElse(null);
         if (configuration == null || configuration.flows().isEmpty()) {
             return Optional.empty();
@@ -55,10 +60,10 @@ public final class FlowGuard {
         RunStorage storage = storageFor(configuration);
         RequestCheck check = new RequestCheck(
                 request.values(),
-                flowId -> storage.cookies().find(request.cookies(), request.values(), flowId, now),
+                flowId -> findRun(configuration, storage.cookies(), request, flowId, now),
                 storage.store(),
                 new RunOwners(request.caller(), log),
-                new Moment(now, source.knowsAllVersions(now)));
+                new Moment(now, askedAt));
         List<FlowResult> results = new ArrayList<>();
         for (Flow flow : configuration.flows()) {
             check(check, flow).ifPresent(results::add);
@@ -70,6 +75,20 @@ public final class FlowGuard {
                 ? Optional.empty()
                 : Optional.of(new GuardedRequest(
                         new RequestDecision(results), request, storage, clock, new Reports(listener, log)));
+    }
+
+    private FoundRun findRun(
+            Configuration configuration, RunCookies cookies, IncomingRequest request, long flowId, Instant now) {
+        FoundRun found = cookies.find(request.cookies(), request.values(), flowId, now);
+        UUID versionId = found.flowVersionId();
+        if (versionId != null
+                && configuration
+                        .flow(flowId)
+                        .filter(flow -> flow.isWaiting(versionId))
+                        .isPresent()) {
+            source.versionStartedElsewhere(configuration.snapshotId());
+        }
+        return found;
     }
 
     // A defect in Guardian affects only the flow in which it happens, and blocks only when it is enforced.

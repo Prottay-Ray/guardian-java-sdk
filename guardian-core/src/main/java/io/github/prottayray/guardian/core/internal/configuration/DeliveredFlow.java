@@ -6,8 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -18,7 +18,7 @@ final class DeliveredFlow {
     private final FlowSetting setting;
     private final boolean isMonitoredHere;
     private final Map<UUID, CompiledVersion> versions = new LinkedHashMap<>();
-    private final VersionsForNewRuns forNewRuns;
+    private final VersionForNewRuns forNewRuns;
 
     /**
      * Creates it.
@@ -50,18 +50,25 @@ final class DeliveredFlow {
                 setting.enabled(),
                 setting.enforcementMode(),
                 isMonitoredHere,
-                Set.copyOf(setting.versionIds()),
+                List.copyOf(setting.versionIds()),
                 Map.copyOf(usable),
                 versions.values().stream()
                         .filter(version -> version.version() == null)
                         .collect(Collectors.toUnmodifiableMap(CompiledVersion::id, CompiledVersion::number)),
-                forNewRuns,
-                matchers());
+                new VersionsForNewRuns(
+                        setting.publishedVersionId(), setting.nextVersionId(), setting.previousVersionId(), forNewRuns),
+                matchers(version -> !isWaiting(version)),
+                matchers(this::isWaiting));
+    }
+
+    private boolean isWaiting(CompiledVersion version) {
+        return version.id().equals(setting.nextVersionId());
     }
 
     // Expressions with the same text are the same object.
-    private List<Expression> matchers() {
+    private List<Expression> matchers(Predicate<CompiledVersion> which) {
         return versions.values().stream()
+                .filter(which)
                 .flatMap(DeliveredFlow::matchers)
                 .distinct()
                 .toList();
@@ -90,14 +97,14 @@ final class DeliveredFlow {
                 .toList();
     }
 
-    // The time until a published version is in effect is short, and nobody computes this again when it is over. So only
-    // what holds from then on counts.
     private Effect effectOf(CompiledVersion version) {
-        VersionForNewRuns needed = forNewRuns.after();
-        if (!needed.ids().contains(version.id())) {
+        if (isWaiting(version)) {
+            return Effect.WAITING;
+        }
+        if (!version.id().equals(setting.publishedVersionId())) {
             return Effect.RUNS_IN_PROGRESS;
         }
-        if (needed.version() != null) {
+        if (forNewRuns.version() != null) {
             return Effect.OLDER_VERSION;
         }
         return Objects.requireNonNull(version.recognized()).isComplete() ? Effect.UNAVAILABLE : Effect.UNPROTECTED;

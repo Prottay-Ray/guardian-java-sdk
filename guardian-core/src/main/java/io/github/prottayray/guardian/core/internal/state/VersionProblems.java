@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
  * Why this instance does not do what the console shows for a version.
  *
  * @param unusable the versions that cannot be used, by their ID
- * @param unreadable the flows whose setting cannot be read, by the version that is published in it
+ * @param unreadable the flows whose setting cannot be read, by the versions that it names for new runs
  */
 record VersionProblems(Map<UUID, Kind> unusable, Map<UUID, UnreadableSetting> unreadable) {
 
@@ -31,11 +31,13 @@ record VersionProblems(Map<UUID, Kind> unusable, Map<UUID, UnreadableSetting> un
         }
         Map<UUID, UnreadableSetting> unreadable = new HashMap<>();
         for (UnreadableSetting setting : configuration.unreadableSettings()) {
-            if (setting.publishedVersionId() != null) {
-                unreadable.put(setting.publishedVersionId(), setting);
-            }
+            setting.versionIds().forEach(id -> unreadable.put(id, setting));
         }
         return new VersionProblems(unusable, unreadable);
+    }
+
+    boolean isUnreadable(UUID versionId) {
+        return unreadable.containsKey(versionId);
     }
 
     /** The name of the problem, or null when there is none. */
@@ -43,10 +45,10 @@ record VersionProblems(Map<UUID, Kind> unusable, Map<UUID, UnreadableSetting> un
         if (flow.version(versionId).isEmpty()) {
             return unusable.getOrDefault(versionId, Kind.NOT_LOADED).name();
         }
-        return unreadable.containsKey(versionId) ? SETTING_UNREADABLE : null;
+        return isUnreadable(versionId) ? SETTING_UNREADABLE : null;
     }
 
-    /** Published versions that new runs do not use here, because the setting that names them cannot be read. */
+    /** Versions that new runs do not use here, because the setting that names them cannot be read. */
     List<InstanceState.Version> withoutFlow(Configuration configuration, List<InstanceState.Version> reported) {
         Set<UUID> known = reported.stream().map(InstanceState.Version::id).collect(Collectors.toSet());
         return unreadable.entrySet().stream()

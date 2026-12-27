@@ -55,7 +55,11 @@ class ReportedExamplesTest {
         configuration.publishWithoutVersions(
                 unknownRule, older, flow(2).version(20, 20).stage("pay").build());
 
-        assertThat(reportWith(Map.of(12, FIRST, 20, SECOND))).isEqualTo(example("Two versions"));
+        // The example leaves out the older version, which has no problem.
+        Map<?, ?> report = (Map<?, ?>) reportWith(Map.of(12, FIRST, 20, SECOND));
+        List<?> versions = (List<?>) report.get("versions");
+        assertThat(versions).hasSize(3);
+        assertThat(versions.subList(0, 2)).isEqualTo(((Map<?, ?>) example("Two versions")).get("versions"));
     }
 
     @Test

@@ -6,7 +6,6 @@ import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.run.Run;
 import io.github.prottayray.guardian.core.internal.run.RunLock;
 import io.github.prottayray.guardian.core.internal.run.RunLockException;
-import io.github.prottayray.guardian.core.internal.run.RunReference;
 import io.github.prottayray.guardian.core.internal.run.RunStore;
 import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import java.time.Clock;
@@ -40,8 +39,7 @@ record RunStorage(RunCookies cookies, RunStore store, ContextSize contextSize) {
             return cookies.remove(flowId);
         }
         return next.isServerSide()
-                ? cookies.refer(
-                        flowId, new RunReference(next.id(), next.flowVersionId()), now, execution.referenceEndsAt(next))
+                ? cookies.refer(flowId, next, now, execution.referenceEndsAt(next))
                 : cookies.set(flowId, next, now);
     }
 }

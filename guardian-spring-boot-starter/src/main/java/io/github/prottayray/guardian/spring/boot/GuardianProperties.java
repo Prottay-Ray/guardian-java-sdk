@@ -94,8 +94,8 @@ record GuardianProperties(
      *
      * @param required Whether the application needs a configuration to start. If false, requests are not checked
      *     until the first one is loaded.
-     * @param refreshInterval How often to ask for changes. At most 30 seconds, because new versions take effect
-     *     60 seconds after they were published.
+     * @param refreshInterval How often to ask for changes. At most 30 seconds, because a new version starts
+     *     when all instances have it.
      * @param requestTimeout How long to wait for a complete answer of guardian-server.
      * @param startupTimeout How long to try again at startup when guardian-server cannot be reached. With
      *     saved flows, 10 seconds at most.

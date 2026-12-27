@@ -3,9 +3,11 @@ package io.github.prottayray.guardian.core.internal.configuration;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 
 /** Writes what is new in a configuration to the log. A lasting problem is reported once. */
 final class ConfigurationReport {
@@ -20,6 +22,7 @@ final class ConfigurationReport {
     private List<UnusableVersion> unusableVersions = List.of();
     private List<UnreadableSetting> unreadableSettings = List.of();
     private List<String> withoutStorage = List.of();
+    private List<String> waitingWithoutStorage = List.of();
     private boolean clockDiffers;
 
     ConfigurationReport(boolean hasServerSideStorage, Set<Long> monitoredFlows) {
@@ -39,14 +42,16 @@ final class ConfigurationReport {
         reportEnvironment(configuration.environment());
         for (UnusableVersion unusable : configuration.unusableVersions()) {
             if (!unusableVersions.contains(unusable)) {
-                LOG.error(
-                        "Version {} ({}) of flow \"{}\" (flow {}) cannot be used. {}. {}",
-                        unusable.versionNumber(),
-                        unusable.versionId(),
-                        unusable.flowName(),
-                        unusable.flowId(),
-                        unusable.problem().text(),
-                        consequenceOf(unusable));
+                // One that waits leaves every flow as it is.
+                LOG.atLevel(unusable.effect() == UnusableVersion.Effect.WAITING ? Level.WARN : Level.ERROR)
+                        .log(
+                                "Version {} ({}) of flow \"{}\" (flow {}) cannot be used. {}. {}",
+                                unusable.versionNumber(),
+                                unusable.versionId(),
+                                unusable.flowName(),
+                                unusable.flowId(),
+                                unusable.problem().text(),
+                                consequenceOf(unusable));
             }
         }
         unusableVersions = configuration.unusableVersions();
@@ -92,11 +97,19 @@ final class ConfigurationReport {
     }
 
     private static String consequenceOf(UnusableVersion unusable) {
+        if (unusable.effect() == UnusableVersion.Effect.WAITING) {
+            return "It does not start before this application can use it, unless somebody starts it anyway in the console."
+                    + " Until then, nothing changes for requests";
+        }
         if (!unusable.enabled() || unusable.enforcementMode() == EnforcementMode.CONTEXT_ONLY) {
             return "The flow checks nothing at the moment, so this changes nothing yet";
         }
-        boolean isEnforced = unusable.enforcementMode() == EnforcementMode.ENFORCE;
-        return switch (unusable.effect()) {
+        return consequenceOf(unusable.effect(), unusable.enforcementMode() == EnforcementMode.ENFORCE);
+    }
+
+    private static String consequenceOf(UnusableVersion.Effect effect, boolean isEnforced) {
+        return switch (effect) {
+            case WAITING -> "Nothing changes for requests";
             case OLDER_VERSION -> "New runs go on with an older version, so the flow still protects its requests";
             case UNAVAILABLE ->
                 "There is no older one that can be used. "
@@ -125,14 +138,7 @@ final class ConfigurationReport {
     }
 
     private void reportMissingStorage(Configuration configuration) {
-        List<String> affected = hasServerSideStorage
-                ? List.of()
-                : configuration.flows().stream()
-                        .filter(Flow::enabled)
-                        .flatMap(flow -> flow.stagesWithServerSideStorage().stream()
-                                .map(stage ->
-                                        "stage \"" + stage + "\" of flow \"" + flow.name() + "\" (" + flow.id() + ")"))
-                        .toList();
+        List<String> affected = withoutStorage(configuration, Flow::stagesWithServerSideStorage);
         if (!affected.isEmpty() && !affected.equals(withoutStorage)) {
             LOG.error(
                     "Guardian cannot protect {}, because their runs need server-side storage, and this service has none."
@@ -141,5 +147,26 @@ final class ConfigurationReport {
                     affected);
         }
         withoutStorage = affected;
+        List<String> waiting = withoutStorage(configuration, Flow::waitingStagesWithServerSideStorage);
+        if (!waiting.isEmpty() && !waiting.equals(waitingWithoutStorage)) {
+            LOG.warn(
+                    "A new version waits for this application. It needs server-side storage for {}, and this service has"
+                            + " none. It does not start before that, unless somebody starts it anyway in the console. Until"
+                            + " then, nothing changes for requests. Set guardian.redis.url, or guardian.redis.host and the"
+                            + " other properties below guardian.redis, to the Redis that all services of the flow share",
+                    waiting);
+        }
+        waitingWithoutStorage = waiting;
+    }
+
+    private List<String> withoutStorage(Configuration configuration, Function<Flow, List<String>> stages) {
+        return hasServerSideStorage
+                ? List.of()
+                : configuration.flows().stream()
+                        .filter(Flow::enabled)
+                        .flatMap(flow -> stages.apply(flow).stream()
+                                .map(stage ->
+                                        "stage \"" + stage + "\" of flow \"" + flow.name() + "\" (" + flow.id() + ")"))
+                        .toList();
     }
 }

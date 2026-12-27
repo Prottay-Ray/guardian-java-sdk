@@ -10,7 +10,6 @@ import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -108,7 +107,7 @@ class ConfigurationFileTest {
     private static SavedConfiguration configuration(Instant savedAt) throws JsonException {
         SampleFlow flow = SampleFlow.of(1, 10);
         return new SavedConfiguration(
-                TestConfiguration.settings("team-a", Duration.ofMillis(-1_500), flow),
+                TestConfiguration.settings("team-a", flow),
                 List.of(PackedJson.pack(TestConfiguration.json(flow.version()))),
                 savedAt,
                 true);

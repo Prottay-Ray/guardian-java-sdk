@@ -57,7 +57,8 @@ final class LoadedVersions {
     /** The older versions of all flows that otherwise have no version for new runs. */
     List<UUID> insteadOfUnusable(List<FlowSetting> flows) {
         return flows.stream()
-                .filter(flow -> flow.firstVersionForNewRuns().stream().anyMatch(id -> !isUsable(id)))
+                .filter(flow -> !flow.versionsForNewRuns().isEmpty()
+                        && flow.versionsForNewRuns().stream().noneMatch(this::isUsable))
                 .flatMap(flow -> flow.versionIds().stream())
                 .toList();
     }

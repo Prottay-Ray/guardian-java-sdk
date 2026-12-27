@@ -4,7 +4,6 @@ import io.github.prottayray.guardian.core.internal.configuration.Configuration;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.expression.HandledRequests;
-import java.time.Instant;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,12 +47,12 @@ final class UnhandledStages {
         }
     }
 
-    /** Searches in the versions that new runs use, and writes to the log what is new. */
-    void search(Configuration configuration, Instant now) {
+    /** Searches in the versions that new runs use now or soon, and writes to the log what is new. */
+    void search(Configuration configuration) {
         Map<Place, Case> found = new LinkedHashMap<>();
         handlers.find()
                 .ifPresent(known -> configuration.flows().stream()
-                        .flatMap(flow -> stagesForNewRuns(flow, now))
+                        .flatMap(UnhandledStages::stagesForNewRuns)
                         .filter(one -> isUnhandled(one.stage(), known))
                         .forEach(one -> found.put(one.place(), one)));
         Set<Place> foundTwice = new HashSet<>(found.keySet());
@@ -78,8 +77,8 @@ final class UnhandledStages {
                 .toList();
     }
 
-    private static Stream<Case> stagesForNewRuns(Flow flow, Instant now) {
-        return flow.versionIdsForNewRuns(now).stream()
+    private static Stream<Case> stagesForNewRuns(Flow flow) {
+        return flow.versionIdsForNewRuns().stream()
                 .flatMap(id -> flow.version(id).stream())
                 .flatMap(version -> version.stages().stream()
                         .map(stage -> new Case(new Place(version.id(), stage.key()), flow, stage)));
@@ -112,7 +111,7 @@ final class UnhandledStages {
     private void forgetOld(Configuration configuration) {
         Set<String> matchers = new HashSet<>();
         for (Flow flow : configuration.flows()) {
-            flow.matchers().forEach(matcher -> matchers.add(matcher.toString()));
+            flow.allMatchers().forEach(matcher -> matchers.add(matcher.toString()));
         }
         done.removeIf(Predicate.not(matchers::contains));
     }

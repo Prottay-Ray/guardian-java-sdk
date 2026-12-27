@@ -17,14 +17,13 @@ public final class FlowBuilder {
     private final List<Map<String, String>> stages = new ArrayList<>();
     private final List<String> connectors = new ArrayList<>();
     private long versionId;
-    private long publishedVersionId;
+    private Long publishedVersionId;
+    private Long nextVersionId;
     private String mode = "ENFORCE";
     private boolean enabled = true;
     private boolean contextPropagationEnabled = true;
     private long projectId = 1;
     private boolean sharesRequests;
-    private String effectiveAt = "2020-01-01T00:00:00Z";
-    private String previousVersionId = "null";
 
     private FlowBuilder(long flowId) {
         this.flowId = flowId;
@@ -39,6 +38,19 @@ public final class FlowBuilder {
     public FlowBuilder version(long id, long publishedId) {
         versionId = id;
         publishedVersionId = publishedId;
+        return this;
+    }
+
+    /** Another version waits until all instances have it. */
+    public FlowBuilder waiting(long nextId) {
+        nextVersionId = nextId;
+        return this;
+    }
+
+    /** The first version of the flow waits, so the flow does not run yet. */
+    public FlowBuilder notStarted() {
+        nextVersionId = versionId;
+        publishedVersionId = null;
         return this;
     }
 
@@ -65,11 +77,6 @@ public final class FlowBuilder {
 
     public FlowBuilder withoutContext() {
         contextPropagationEnabled = false;
-        return this;
-    }
-
-    public FlowBuilder effectiveAt(String time) {
-        effectiveAt = time;
         return this;
     }
 
@@ -112,7 +119,7 @@ public final class FlowBuilder {
         return new SampleFlow("""
                 {"flowVersionId": "%s", "version": %d, "requires": [],
                  "flow": {"id": %d, "projectId": %d, "name": "Flow %d", "enabled": %b, "enforcementMode": "%s",
-                          "publishedVersionId": "%s", "effectiveAt": "%s", "previousVersionId": %s},
+                          "publishedVersionId": %s, "nextVersionId": %s, "previousVersionId": null},
                  "contextPropagationEnabled": %b, "sharesRequests": %b, "stages": [%s], "connectors": [%s]}
                 """.formatted(
                         SampleFlow.id(versionId),
@@ -122,13 +129,16 @@ public final class FlowBuilder {
                         flowId,
                         enabled,
                         mode,
-                        SampleFlow.id(publishedVersionId),
-                        effectiveAt,
-                        previousVersionId,
+                        idOf(publishedVersionId),
+                        idOf(nextVersionId),
                         contextPropagationEnabled,
                         sharesRequests,
                         String.join(",", stagesJson),
                         String.join(",", connectors)));
+    }
+
+    private static String idOf(Long version) {
+        return version == null ? "null" : '"' + SampleFlow.id(version).toString() + '"';
     }
 
     // Expressions that only the service of a stage evaluates are not delivered to other services.

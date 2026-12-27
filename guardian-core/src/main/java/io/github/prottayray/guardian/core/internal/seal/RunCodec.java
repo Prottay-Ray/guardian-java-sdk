@@ -13,7 +13,10 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Writes a run as JSON and reads it again. The names are short, because a cookie has little room. A reference is a run without a stage. */
+/**
+ * Writes a run as JSON and reads it again. The names are short, because a cookie has little room. A reference is a run
+ * without a stage. It only says where the run is, and when it started.
+ */
 final class RunCodec {
 
     private static final long FORMAT = 1;
@@ -47,8 +50,10 @@ final class RunCodec {
         return JsonWriter.write(json);
     }
 
-    byte[] write(long flowId, RunReference reference) {
-        return JsonWriter.write(begin(flowId, reference));
+    byte[] writeReference(long flowId, Run run) {
+        Map<String, Object> json = begin(flowId, new RunReference(run.id(), run.flowVersionId()));
+        json.put(Field.STARTED_AT, run.startedAt().toEpochMilli());
+        return JsonWriter.write(json);
     }
 
     private Map<String, Object> begin(long flowId, RunReference reference) {
@@ -76,7 +81,7 @@ final class RunCodec {
             RunReference reference = new RunReference(
                     json.required(Field.RUN, JsonType.TEXT), json.required(Field.VERSION, JsonType.ID));
             return json.optional(Field.STAGE, JsonType.TEXT).isEmpty()
-                    ? FoundRun.of(reference)
+                    ? FoundRun.of(reference, readTime(json, Field.STARTED_AT))
                     : FoundRun.of(readRun(reference, json));
         } catch (JsonException exception) {
             throw new UnreadableRunException("comes from another version of the Guardian SDK");

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.SplittableRandom;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
@@ -23,9 +24,10 @@ import org.slf4j.LoggerFactory;
 public final class ConfigurationRefresher implements ConfigurationSource, AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(ConfigurationRefresher.class);
-    // Shorter than the minute after which new runs use a new version, because loading it takes time too.
-    private static final Duration KNOWS_ALL_VERSIONS = Duration.ofSeconds(45);
     private static final Duration EARLY_REFRESH_PAUSE = Duration.ofSeconds(5);
+    // Many instances can have a reason for one more refresh at the same moment.
+    private static final Duration LONGEST_PAUSE_TO_CONFIRM = Duration.ofSeconds(2);
+    private static final Duration LONGEST_PAUSE_AFTER_START = Duration.ofSeconds(5);
 
     private final ConfigurationLoader loader;
     private final RefreshSettings settings;
@@ -40,6 +42,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private final FirstLoad firstLoad;
     // Not Random, whose first numbers are alike when the seeds are, as with instances that start at the same moment.
     private final RandomGenerator random = new SplittableRandom();
+    private final AtomicReference<String> startedElsewhere = new AtomicReference<>("");
     private volatile Consumer<Configuration> reporter = configuration -> {};
 
     /**
@@ -81,10 +84,16 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     }
 
     @Override
-    public boolean knowsAllVersions(Instant now) {
-        return history.upToDateAt()
-                .filter(time -> now.isBefore(time.plus(KNOWS_ALL_VERSIONS)))
-                .isPresent();
+    public Instant askedAt() {
+        return history.askedAt();
+    }
+
+    @Override
+    public void versionStartedElsewhere(String snapshotId) {
+        // The first look is cheap, because every request of such a run comes here.
+        if (!snapshotId.equals(startedElsewhere.get()) && !snapshotId.equals(startedElsewhere.getAndSet(snapshotId))) {
+            thread.executeWithin(this::refresh, LONGEST_PAUSE_AFTER_START);
+        }
     }
 
     @Override
@@ -93,7 +102,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         long next = nextEarlyRefresh.get();
         // Many requests can ask at the same time, and what is missing can stay missing.
         if (now - next >= 0 && nextEarlyRefresh.compareAndSet(next, now + EARLY_REFRESH_PAUSE.toNanos())) {
-            thread.execute(this::refresh);
+            thread.execute(this::refresh, Duration.ZERO);
         }
     }
 
@@ -132,11 +141,15 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private void refresh() {
         loading.lock();
         try {
+            Instant begin = clock.instant();
             loader.load();
             loader.loadOlderVersions();
-            history.succeeded(clock.instant());
+            history.succeeded(begin, clock.instant());
             report.refreshSucceeded();
             loader.current().ifPresent(reporter);
+            if (loader.hasToConfirm()) {
+                thread.executeWithin(this::refresh, LONGEST_PAUSE_TO_CONFIRM);
+            }
         } catch (ConfigurationLoadException exception) {
             if (thread.isRunning()) {
                 history.failed(exception.getReason());

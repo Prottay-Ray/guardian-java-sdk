@@ -29,8 +29,9 @@ record FirstLoad(
         StartPauses pauses = new StartPauses(random);
         while (true) {
             try {
+                Instant attemptAt = clock.instant();
                 loadOnce();
-                history.succeeded(clock.instant());
+                history.succeeded(attemptAt, clock.instant());
                 report.startSucceeded();
                 return;
             } catch (ConfigurationLoadException exception) {

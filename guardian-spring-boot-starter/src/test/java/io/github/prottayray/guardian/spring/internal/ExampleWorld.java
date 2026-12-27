@@ -25,7 +25,6 @@ import io.github.prottayray.guardian.core.internal.run.Rule;
 import io.github.prottayray.guardian.core.internal.run.Run;
 import io.github.prottayray.guardian.core.internal.run.RunLock;
 import io.github.prottayray.guardian.core.internal.run.RunLockException;
-import io.github.prottayray.guardian.core.internal.run.RunReference;
 import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import io.github.prottayray.guardian.fixture.InMemoryRedis;
 import io.github.prottayray.guardian.spring.TestApplication;
@@ -92,8 +91,13 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
     }
 
     @Override
-    public boolean knowsAllVersions(Instant now) {
-        return true;
+    public Instant askedAt() {
+        return Instant.MAX;
+    }
+
+    @Override
+    public void versionStartedElsewhere(String snapshotId) {
+        throw new AssertionError("No version waits");
     }
 
     @Override
@@ -160,11 +164,11 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
         StageExecution execution = StageExecution.first(version(), stage, null).with(lock);
         Run run = execution.succeed(context, now).orElseThrow();
         lock.save(run, true, execution.indexChange(run, log));
-        return cookies().refer(flowId, new RunReference(run.id(), run.flowVersionId()), now, run.endsAt());
+        return cookies().refer(flowId, run, now, run.endsAt());
     }
 
     private FlowVersion version() {
-        return current().orElseThrow().flows().get(0).versionForNewRuns(now).orElseThrow();
+        return current().orElseThrow().flows().get(0).versionForNewRuns().orElseThrow();
     }
 
     private KeyScope scope() {

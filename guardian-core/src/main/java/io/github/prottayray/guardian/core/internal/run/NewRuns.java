@@ -38,7 +38,7 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
 
     /** Checks the first stage, without a lock. */
     Optional<FlowResult> firstStage(Flow flow) {
-        FlowVersion version = flow.versionForNewRuns(now).orElse(null);
+        FlowVersion version = flow.versionForNewRuns().orElse(null);
         if (version == null) {
             return Optional.empty();
         }
@@ -61,7 +61,7 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
         return withoutFittingRun(
                 flow,
                 problem,
-                flow.versionForNewRuns(now).filter(FlowVersion::sharesRequests).isPresent());
+                flow.versionForNewRuns().filter(FlowVersion::sharesRequests).isPresent());
     }
 
     /** The same for a request with a run in which it is no stage. A flow with a run never leaves it to another one. */
@@ -70,7 +70,7 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
     }
 
     private Optional<FlowResult> withoutFittingRun(Flow flow, Problem problem, boolean isShared) {
-        FlowVersion version = flow.versionForNewRuns(now).orElse(null);
+        FlowVersion version = flow.versionForNewRuns().orElse(null);
         return version == null
                 ? uncheckable(flow)
                 : matcher.find(version).stages().stream()
@@ -81,7 +81,7 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
 
     /** Empty when the request is no stage, as far as this instance knows. */
     private Optional<FlowResult> uncheckable(Flow flow) {
-        StageMatcher.Uncheckable found = matcher.findUncheckable(flow.uncheckableStages(now));
+        StageMatcher.Uncheckable found = matcher.findUncheckable(flow.uncheckableStages());
         if (found.error() != null) {
             return matcherFailed(flow, found.error());
         }
@@ -89,7 +89,7 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
     }
 
     private FlowResult decided(Flow flow, FlowResult result) {
-        return flow.versionForNewRuns(now).map(result::forNewRuns).orElse(result);
+        return flow.versionForNewRuns().map(result::forNewRuns).orElse(result);
     }
 
     static Optional<FlowResult> matcherFailed(Flow flow, ExpressionException error) {

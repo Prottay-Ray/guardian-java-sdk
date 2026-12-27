@@ -6,7 +6,6 @@ import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.run.FoundRun;
 import io.github.prottayray.guardian.core.internal.run.Run;
-import io.github.prottayray.guardian.core.internal.run.RunReference;
 import io.github.prottayray.guardian.core.internal.seal.RunSeal;
 import io.github.prottayray.guardian.core.internal.seal.UnreadableRunException;
 import java.time.Duration;
@@ -71,8 +70,8 @@ public final class RunCookies {
     }
 
     /** Only refers to a run that the store keeps. */
-    public CookieChange refer(long flowId, RunReference reference, Instant now, Instant endsAt) {
-        return new CookieChange(settings.nameFor(flowId), seal.seal(flowId, reference), maxAge(now, endsAt));
+    public CookieChange refer(long flowId, Run run, Instant now, Instant endsAt) {
+        return new CookieChange(settings.nameFor(flowId), seal.sealReference(flowId, run), maxAge(now, endsAt));
     }
 
     private static Duration maxAge(Instant now, Instant endsAt) {

@@ -19,7 +19,7 @@ public record SampleFlow(String json) {
         return new SampleFlow("""
                 {"flowVersionId": "%3$s", "version": %2$d, "requires": [],
                  "flow": {"id": %1$d, "projectId": 1, "name": "Flow %1$d", "enabled": true, "enforcementMode": "ENFORCE",
-                          "publishedVersionId": "%3$s", "effectiveAt": "2026-12-25T00:00:00Z", "previousVersionId": null},
+                          "publishedVersionId": "%3$s", "nextVersionId": null, "previousVersionId": null},
                  "contextPropagationEnabled": true, "sharesRequests": false,
                  "stages": [
                    {"stageKey": "11111111-1111-1111-1111-111111111111",

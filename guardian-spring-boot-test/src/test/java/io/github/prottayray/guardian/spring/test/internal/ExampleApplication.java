@@ -178,8 +178,13 @@ final class ExampleApplication implements AutoCloseable, DecisionListener {
         }
 
         @Override
-        public boolean knowsAllVersions(Instant now) {
-            return true;
+        public Instant askedAt() {
+            return Instant.MAX;
+        }
+
+        @Override
+        public void versionStartedElsewhere(String snapshotId) {
+            throw new AssertionError("No version waits");
         }
 
         @Override

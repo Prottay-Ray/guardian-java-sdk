@@ -80,11 +80,20 @@ final class World {
         return newInstance(Duration.ZERO);
     }
 
+    /** Starts an instance that has not heard of the same changes as the others. */
+    FlowGuard newInstance(TestConfiguration known) {
+        return newInstance(known, Duration.ZERO);
+    }
+
     /** Starts an instance whose clock differs from the one of Redis. */
     FlowGuard newInstance(Duration clockDifference) {
+        return newInstance(configuration, clockDifference);
+    }
+
+    private FlowGuard newInstance(TestConfiguration known, Duration clockDifference) {
         InstantSource clock = () -> Instant.ofEpochMilli(milliseconds()).plus(clockDifference);
         return new FlowGuard(
-                configuration,
+                known,
                 new StorageSettings(KEYS, new CookieSettings(null, true, 4_096, 7_168), newStores(), 16_384),
                 new InstanceClock(clock),
                 DecisionListener.all(List.of(new DecisionLog(log), new Recorder())),

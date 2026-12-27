@@ -16,7 +16,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [2](#2-libraries-in-the-core) | Which libraries may the core bring along? | Jackson 2 streaming, SLF4J and Nimbus JOSE JWT. CEL is inside the jar, under our own package names | Changed |
 | [3](#3-startup-without-a-configuration) | What if no configuration can be loaded at startup? | Start from the newest one that is saved in a file or in Redis, whatever the reason is. Without one, do not start | Changed |
 | [4](#4-outdated-or-broken-configuration) | What if a later refresh fails, or a version is broken? | Keep the last valid one. A broken version affects only its flow | Changed |
-| [5](#5-new-versions-across-services) | When may new runs use a newly published version? | 60 seconds after it was published, at the same time in every service | Changed |
+| [5](#5-new-versions-across-services) | When may new runs use a newly published version? | When every connected instance has loaded it and can use it | Changed |
 | [6](#6-values-in-expressions) | What exactly do expressions see? | What Spring gives to the handler | Changed |
 | [7](#7-expression-errors) | What if an expression fails? | Never counts as a match or a pass | Accepted |
 | [8](#8-monitor-and-context-only-modes) | How do runs move when nothing is enforced? | They follow what really happened, and nothing is ever blocked. `ENFORCE` does not accept runs that broke a rule before | Changed |
@@ -208,23 +208,25 @@ A broken version is reported once, with an error in the log that names the flow,
 | Only which requests are its stages | Do not start | 503 `FLOW_UNAVAILABLE` | `unavailable` |
 | Not even that, for at least one stage | Do not start | Pass for this stage, because blocking all requests of the application would be worse. For all other stages 503 | `unprotected` |
 | New runs do not need the version | Use the right one | Only a run that already has it gets 503 | `runs_in_progress` |
+| The version waits for its start | Use the right one | Nothing changes | `waiting` |
 
 - In `MONITOR` these requests pass and are reported, as everything else. In `CONTEXT_ONLY` and for a flow that is switched off, nothing happens.
 - Such a flow never leaves a request to another one, because nobody knows whether the version shares its requests.
 - When a stage is new in the version that cannot be used, and an older version goes on, its requests pass, because the older version does not know this stage. Only a run that another service started with the new version gets 503.
 - These answers do not make Guardian ask guardian-server at once, because only a newer SDK or another version helps.
-- The effect is the one from the moment at which the published version is in effect. The minute before is too short for an alert, and `guardian_requests_total` shows what happens to requests at any time.
 
 **Changed: every service compiles only what it needs.** Before, it compiled the expressions of all services, so that services with the same SDK agree on which versions they can use. guardian-server now delivers an expression only to the service that evaluates it, so that a service does not learn how another one checks its requests. The exception is `indexParams`: every service gets those of all stages, because the next stage has to remove the entries of the stage before it.
 
-So one service may be able to use a version that another one cannot. This is rare: guardian-server compiles every expression with the same CEL when somebody finalizes a version. It takes a service with an older SDK, for example when a version needs a rule that this SDK does not know. Then:
+So one service may be able to use a version that another one cannot. This is rare: guardian-server compiles every expression with the same CEL when somebody finalizes a version. It takes a service with an older SDK, for example when a version needs a rule that this SDK does not know. Such a version does not start by itself ([decision 5](#5-new-versions-across-services)). When somebody starts it anyway, or when the older SDK is deployed later:
 
 - **The service with the first stage decides which version a new run gets.** When it can use the version, runs start on it.
 - **The service that cannot use it answers 503 `FLOW_UNAVAILABLE` to these runs in `ENFORCE`,** and passes them in `MONITOR`. It never guesses, and it never takes the rules of another version.
 - **The console shows it,** because every instance reports which versions it cannot use, and why. The log of the application has the same.
 - **The way out** is to update the SDK of that service. Until then, publish the version before it again. New runs use it at once, because every instance still has it.
 
-**Rejected:** the services agree on a version among themselves, or the server waits until every instance has said that it can use one. Both need an answer from every instance, and an instance that hangs would stop every publication.
+**Changed: the server waits until every connected instance has said that it can use a version.** This was rejected before, because an instance that hangs would stop every publication. But it only counts as connected for 90 seconds after its last request, the console shows for whom a version waits, and somebody can start it anyway.
+
+**Rejected:** the services agree on a version among themselves.
 
 **A version can need rules that this SDK does not know.** It names them in `requires`, which is empty in 1.0. A name that the SDK does not know makes the version unusable, whatever else it contains. Without this, an older SDK would ignore a field that it does not know, and enforce something else than the console shows.
 
@@ -249,7 +251,7 @@ A run can last 30 days, so a flow that changes often has many versions in use. L
 
 | Versions | Loaded |
 |---|---|
-| The published one and the one before it, which new runs use | Before the application starts, and with every change |
+| The published one, the one that waits, and the one before the published one | Before the application starts, and with every change |
 | Older ones, which only runs in progress have | In the background, at a random moment in the first 10 seconds after the start |
 | Those that no run can have any more. The server no longer names them | Never. They are forgotten |
 
@@ -270,25 +272,42 @@ A run can last 30 days, so a flow that changes often has many versions in use. L
 
 A flow can span services. If service A starts a run on version 2 before service B has loaded version 2, B cannot check that run.
 
-"New to this instance" is not a good rule: an instance that starts just after a publication would use the new version at once, while others do not know it yet.
+**Agreed:** a new version waits until every connected instance has it, and the server decides when that is. Every answer says which version new runs use now, and which one waits.
 
-**Agreed:** the server decides from when a version is used, and delivers this time. All instances then change at the same moment, whenever they started.
-
-| Rule on the server, for each environment and audience | |
+| Field of a flow | Meaning |
 |---|---|
-| Version is new there, or no run can have it any more, or it was published less than 60 seconds ago | New runs use it 60 seconds after its first publication there |
-| Version was published there earlier and runs can still have it, as in a rollback | New runs use it at once, because every SDK already has it |
-| Until then | New runs use the version before it |
+| `publishedVersionId` | New runs use it now. Null while the first version of a flow waits: the flow does not run, and nothing is checked in any mode |
+| `nextVersionId` | Waits. The SDK loads it, says whether it can use it, and never starts a run with it |
+| `previousVersionId` | New runs use it when this application cannot use the published version |
 
-- An instance refreshes at least every 30 seconds, so it has two chances to load a version before it is used. `guardian.configuration.refresh-interval` cannot be longer than 30 seconds for that reason.
-- The first publication of a flow has no version before it. Until its time comes, the flow is treated as not published, in every service.
-- Mode, and on or off, always apply at once.
-- **A request that is a stage in the version for new runs never passes unchecked.** A run of an older version may not know this stage. The request then gets `FLOW_RUN_NOT_FOUND`, and the log says that the run is from an older version. Otherwise somebody could keep a run from before a publication, and use the endpoint that was just protected. So a publication that adds a stage can block users who are in the middle of a flow, when the application already sends them to the new stage.
-- If a run still has an unknown version, answer 503 `FLOW_UNAVAILABLE`, refresh in the background, and let the client retry.
-- **The exception is a version that does not exist any more,** for example after somebody restored an older database of guardian-server. When this instance asked for changes within the last 45 seconds and the flow does not name the version, no retry will help. The run then counts as missing, so the user gets `FLOW_RUN_NOT_FOUND` and starts again. The 45 seconds are shorter than the 60 seconds that a new version waits, so a version that is only new is never taken for one that does not exist. Versions have random IDs for the same reason: a restored database gives the next version an ID that no old cookie has.
-- The clocks of the application servers do not matter. The SDK takes the difference between `effectiveAt` and `deliveredAt`, which both come from the server, and measures it from the moment it received the answer.
+**What an instance does for a version that waits:**
 
-**Cost:** publishing a new version takes a minute to have an effect. The server knows the time, so the console can show it.
+1. It loads the version with the next refresh, and reports whether it can use it ([decision 39](#39-what-an-instance-reports)).
+2. It asks once more within 2 seconds, with the new `If-None-Match`. This tells the server that the version is there. Without it, every start would take one more interval. The pause is random, because all instances can get here at the same moment. It happens once for each change of the settings, so a proxy that removes the header causes no loop.
+3. The server starts the version, and each instance sees that with its next refresh. **A request whose run already has the version makes it refresh earlier,** within 5 seconds, because such a run proves that the version has started somewhere.
+
+**A version that waits changes nothing for requests.** Its stages are not looked at, it never causes a 503, and when this application cannot use it, the log only has a warning. Only a run that already has the version is checked with it, because another instance has started that run.
+
+**Instances switch up to 30 seconds apart.** They do not have to agree on a moment:
+
+| A request in this time | What happens |
+|---|---|
+| Has a run of the version before, at any instance | The run keeps its version, so nothing changes |
+| Has a run of the new version, at an instance that has not switched | Is checked with the new version, which every instance has loaded |
+| Has a run of the version before, at a stage that only the new version has | Passes at an instance that has not switched, and gets `FLOW_RUN_NOT_FOUND` at one that has |
+| Belongs to the first version of a flow, at an instance that has not switched | Passes without a check, and the run does not move on. The stage after it can then be out of order at an instance that has switched. So publish the first version of a flow in `MONITOR` |
+
+**A request that is a stage in the version for new runs never passes unchecked.** A run of an older version may not know this stage. The request then gets `FLOW_RUN_NOT_FOUND`, and the log says that the run is from an older version. Otherwise somebody could keep a run from before a publication, and use the endpoint that was just protected. So a publication that adds a stage can block users who are in the middle of a flow, when the application already sends them to the new stage.
+
+**Somebody can start a version anyway** in the console, for example because one instance hangs. Then a run can reach an instance that does not have its version yet. In `ENFORCE` it gets 503 `FLOW_UNAVAILABLE`, the instance refreshes at once in the background, and the client can try again.
+
+**The exception is a version that does not exist any more,** for example after somebody restored an older database of guardian-server. No retry will help, so the run counts as missing: the user gets `FLOW_RUN_NOT_FOUND` and starts again. The instance can tell the two apart by time. When a run started more than 5 seconds before the last successful refresh began, that refresh would have named its version. The 5 seconds are for clocks that differ. The cookie that only refers to a run in Redis has the start of the run too. Versions have random IDs for the same reason: a restored database gives the next version an ID that no old cookie has.
+
+**Mode, and on or off,** apply at once. A stricter mode that is published together with a version waits with it.
+
+**Changed:** before, new runs used a version 60 seconds after it was published, on every instance at the same moment. An instance that could not reach guardian-server in this minute did not have the version, and nobody noticed. And everybody else always waited for a minute, although all instances have a version after about 30 seconds.
+
+**Cost:** one instance that cannot use a version stops its start for all others. The console names it, and somebody decides. Going back to an older version is not affected, because every instance reports that it still has it.
 
 ## Rules of a flow
 
@@ -1151,11 +1170,13 @@ A matcher with a wrong path never fails. The flow only never starts, or stops be
 | Part | Meaning |
 |---|---|
 | The server-side storage | Its type, when it is configured, also while it is down. The server knows which stages need one |
-| Each version that new runs use, now or soon | Whether this instance can use it, and why not. Then also whether an older version goes on, so that the console can tell "still protected" from "answers 503" |
-| `monitoredByService` for these versions | Whether this application only monitors the flow ([decision 40](#40-flows-that-an-application-only-monitors)), whatever its mode is |
-| A published version whose setting cannot be read | The problem `SETTING_UNREADABLE` ([decision 4](#a-setting-that-cannot-be-read)). Without a last setting, `usesOlderVersion` is left out, because the requests pass and are not refused |
+| Every version that a run can still have | Whether this instance can use it, and why not. Then also whether an older version goes on, so that the console can tell "still protected" from "answers 503" |
+| `monitoredByService` for each version | Whether this application only monitors the flow ([decision 40](#40-flows-that-an-application-only-monitors)), whatever its mode is |
+| The published and the waiting version of a setting that cannot be read | The problem `SETTING_UNREADABLE` ([decision 4](#a-setting-that-cannot-be-read)). Without a last setting, `usesOlderVersion` is left out, because the requests pass and are not refused |
 | Stages without a handler | Stages of this service that certainly fit no handler. The log has a warning too |
 | Stages with requests | Those whose matcher was true since the last report, also for blocked requests and in every mode |
+
+**The order counts,** because a report has room for 200 versions: first those that wait, because they start when every instance has reported them, then the published ones, those before them, and the older ones, the newest first. **Changed:** before, only the versions for new runs were in it. With the others, somebody can go back to an older version at once. Stages without a handler and with requests are only in it for the published and the waiting version.
 
 **When:** after a refresh that changed something of the first three, also after the first request of a stage or of its new matcher, and otherwise every 5 minutes.
 
@@ -1203,7 +1224,7 @@ A flow can have stages in services of several teams, and only the managers of it
 
 | From | Change | State |
 |---|---|---|
-| 5 | Deliver when a published version takes effect, see below | Done |
+| 5 | Start a version when all connected instances have it, see below | Done |
 | 6 | Reject `request.route`. Reject a path that is compared with a text ending in `/`, and a method compared with `HEAD` | Done |
 | 7 | Warn about a matcher that tests neither the method nor the path | Done |
 | 8 | Reject lookups, index parameters and uses of `context` when context propagation is off | Done |
@@ -1215,27 +1236,11 @@ A flow can have stages in services of several teams, and only the managers of it
 | 28 | Reject a pattern of `matches()` that is not a text in the expression itself, so that the console shows the problem and not only the log of the application | Done |
 | 30 | Reject a stage that finds its run with a lookup and stores it with `CLIENT`, instead of only warning about it. The SDK cannot use such a version | Requested |
 
-### Publication times
+### The start of a version
 
-Three fields in the answer of `GET /sdk/v1/flows`. All times are from the clock of the server, as ISO 8601 text in UTC.
+`publishedVersionId`, `nextVersionId` and `previousVersionId` in the answer of `GET /sdk/v1/flows` say what new runs use, as [decision 5](#5-new-versions-across-services) describes. They are part of `snapshotId`, which only changes when one of them or anything else in the settings changes. `deliveredAt` is not part of it, because it changes with every answer.
 
-| Field | Type | Meaning |
-|---|---|---|
-| `deliveredAt` | Time | When the server created this answer. **Not part of `snapshotId`**, because it changes with every answer |
-| `flows[].effectiveAt` | Time | From when new runs use `publishedVersionId` |
-| `flows[].previousVersionId` | ID or null | What new runs use until `effectiveAt`, and afterwards if the published version cannot be used. Null when there was none |
+A version starts when every connected instance of every service with a stage in it did both of these. An instance is connected for 90 seconds after its last request.
 
-`effectiveAt` and `previousVersionId` belong to the setting of the caller. They are part of `snapshotId`, and they are fixed when the setting changes, so that time passing never changes the ETag.
-
-When a setting gets version *V* at time *now*, for its environment and audiences:
-
-```text
-first             = when V was first published to all of these callers, now if never or if no run can have it any more
-effectiveAt       = max(now, first + 60 seconds)
-previousVersionId = the version that new runs of these callers used just before now:
-                    the old version if its effectiveAt has passed, otherwise its previousVersionId.
-                    For a new setting for audiences, the same of the setting for the whole environment.
-                    Null when there was none, or when the flow was switched off
-```
-
-A change of only the mode keeps both fields. The 60 seconds are twice the longest refresh interval of an SDK, and must not be configured lower.
+1. It sent an `If-None-Match` with the `snapshotId` of an answer that has the version. The SDK only does this when it has loaded all versions.
+2. It reported the version without a problem.

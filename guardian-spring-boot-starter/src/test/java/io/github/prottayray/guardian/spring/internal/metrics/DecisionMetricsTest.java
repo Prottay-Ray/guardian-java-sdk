@@ -112,7 +112,19 @@ class DecisionMetricsTest {
 
     private static Flow flow(
             String name, Set<UUID> delivered, Map<UUID, FlowVersion> usable, Map<UUID, Long> unusable) {
-        return new Flow(7, 1, name, true, EnforcementMode.ENFORCE, false, delivered, usable, unusable, null, List.of());
+        return new Flow(
+                7,
+                1,
+                name,
+                true,
+                EnforcementMode.ENFORCE,
+                false,
+                List.copyOf(delivered),
+                usable,
+                unusable,
+                null,
+                List.of(),
+                List.of());
     }
 
     private static FlowVersion version(int number) {

@@ -1,6 +1,5 @@
 package io.github.prottayray.guardian.core.internal.run;
 
-import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.configuration.UncheckableStage;
@@ -24,10 +23,10 @@ final class StageMatcher {
         this.request = request;
     }
 
-    /** Whether a request can be a stage in any version of a flow. False for almost every request, so it is fast. */
-    boolean belongsTo(Flow flow) {
+    /** Whether one of these matchers fits, or fails. False for almost every request, so it is fast. */
+    boolean fitsAny(List<Expression> matchers) {
         // Without a stream, because every request comes here once for each flow.
-        for (Expression matcher : flow.matchers()) {
+        for (Expression matcher : matchers) {
             Result result = match(matcher);
             if (result.matches() || result.error() != null) {
                 return true;

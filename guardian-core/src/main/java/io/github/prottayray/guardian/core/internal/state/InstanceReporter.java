@@ -4,14 +4,10 @@ import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadExcep
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
 import io.github.prottayray.guardian.core.internal.client.StateReceiver;
 import io.github.prottayray.guardian.core.internal.configuration.Configuration;
-import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,8 +69,9 @@ public final class InstanceReporter {
         try {
             Instant now = clock.instant();
             matches.collect(configuration);
-            unhandledStages.search(configuration, now);
-            InstanceState state = InstanceState.of(serverSideStorage, versionsOf(configuration, now));
+            unhandledStages.search(configuration);
+            InstanceState state = InstanceState.of(
+                    serverSideStorage, new ReportedVersions(unhandledStages, matches).of(configuration));
             boolean mayTry = failedAttempts < MOST_QUICK_ATTEMPTS || isOld(lastAttempt, now);
             if (mayTry && isNeeded(state, now)) {
                 send(state, now);
@@ -140,24 +137,5 @@ public final class InstanceReporter {
                             + " show it. Flows work as before. Use the same version of guardian-server and of this SDK");
         }
         hasFailed = false;
-    }
-
-    private List<InstanceState.Version> versionsOf(Configuration configuration, Instant now) {
-        VersionProblems problems = VersionProblems.of(configuration);
-        List<InstanceState.Version> versions = new ArrayList<>();
-        for (Flow flow : configuration.flows()) {
-            for (UUID id : flow.versionIdsForNewRuns(now)) {
-                String problem = problems.of(flow, id);
-                versions.add(new InstanceState.Version(
-                        id,
-                        problem,
-                        problem == null ? null : flow.hasOlderVersionFor(id),
-                        flow.monitoredByService(),
-                        unhandledStages.of(id),
-                        matches.of(id)));
-            }
-        }
-        versions.addAll(problems.withoutFlow(configuration, versions));
-        return versions;
     }
 }

@@ -6,7 +6,6 @@ import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
-import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
@@ -40,7 +39,7 @@ record UserFlows(ConfigurationSource source) {
 
     /** The only version of a flow. */
     FlowVersion version(Flow flow) {
-        return flow.versionForNewRuns(Instant.now()).orElseThrow();
+        return flow.versionForNewRuns().orElseThrow();
     }
 
     /**

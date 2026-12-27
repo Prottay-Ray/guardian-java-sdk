@@ -17,11 +17,16 @@ record FlowSettings(
         List<FlowSetting> flows,
         List<UnreadableSetting> unreadable) {
 
-    /** The versions without which new runs cannot start. */
-    List<UUID> versionsForNewRuns() {
+    /** The versions without which new runs cannot start, and those that wait. */
+    List<UUID> versionsToLoadFirst() {
         return flows.stream()
-                .flatMap(flow -> flow.versionsForNewRuns().stream())
+                .flatMap(flow -> flow.versionsToLoadFirst().stream())
                 .toList();
+    }
+
+    /** Whether guardian-server waits for this instance, among others, before new runs use a version. */
+    boolean hasWaitingVersion() {
+        return flows.stream().anyMatch(flow -> flow.waitingVersion().isPresent());
     }
 
     /** All versions that a run can have, including the ones for new runs. */

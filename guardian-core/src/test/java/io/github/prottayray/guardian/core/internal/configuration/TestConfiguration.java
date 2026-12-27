@@ -6,7 +6,6 @@ import io.github.prottayray.guardian.core.internal.json.JsonObject;
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -19,24 +18,21 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class TestConfiguration implements ConfigurationSource {
 
     public final AtomicInteger askedForRefresh = new AtomicInteger();
-    public boolean isUpToDate;
+    public final List<String> startedElsewhere = new ArrayList<>();
+    public Instant askedAt = Instant.MIN;
     private final ConfigurationCompiler compiler;
     private final LoadedVersions versions = new LoadedVersions(FakeGuardianServer.SERVICE_NAME);
     private Configuration current;
     private FlowSettings last;
 
     public TestConfiguration(SampleFlow... flows) {
-        this(Clock.systemUTC());
+        this(Set.of());
         publish(flows);
     }
 
     /** The application has these IDs in {@code guardian.monitored-flows}. */
     public TestConfiguration(Set<Long> monitoredFlows) {
-        compiler = new ConfigurationCompiler(Clock.systemUTC(), monitoredFlows);
-    }
-
-    TestConfiguration(Clock clock) {
-        compiler = new ConfigurationCompiler(clock, Set.of());
+        compiler = new ConfigurationCompiler(monitoredFlows);
     }
 
     public void publish(SampleFlow... flows) {
@@ -45,7 +41,7 @@ public final class TestConfiguration implements ConfigurationSource {
 
     public void publish(String audienceId, SampleFlow... flows) {
         try {
-            use(settings(audienceId, Duration.ZERO, flows), flows);
+            use(settings(audienceId, flows), flows);
         } catch (JsonException exception) {
             throw new IllegalArgumentException(exception);
         }
@@ -57,7 +53,7 @@ public final class TestConfiguration implements ConfigurationSource {
     /** The same, but some versions cannot be used. */
     public void publishWithProblems(SampleFlow... flows) {
         try {
-            use(settings(null, Duration.ZERO, flows), flows);
+            use(settings(null, flows), flows);
         } catch (JsonException exception) {
             throw new IllegalArgumentException(exception);
         }
@@ -66,7 +62,7 @@ public final class TestConfiguration implements ConfigurationSource {
     /** The settings name these versions, but the server did not deliver those that are new. */
     public void publishWithoutVersions(SampleFlow... flows) {
         try {
-            use(settings(null, Duration.ZERO, flows));
+            use(settings(null, flows));
         } catch (JsonException exception) {
             throw new IllegalArgumentException(exception);
         }
@@ -81,14 +77,13 @@ public final class TestConfiguration implements ConfigurationSource {
         return current;
     }
 
-    static DeliveredSettings settings(String audienceId, Duration clockDifference, SampleFlow... flows)
-            throws JsonException {
+    static DeliveredSettings settings(String audienceId, SampleFlow... flows) throws JsonException {
         List<JsonObject> settings = new ArrayList<>();
         for (String setting : SampleFlow.settings(List.of(flows))) {
             settings.add(json(setting));
         }
         JsonObject environment = json("{\"id\": 1, \"name\": \"Development\", \"type\": \"DEVELOPMENT\"}");
-        return new DeliveredSettings("snapshot", environment, audienceId, settings, clockDifference);
+        return new DeliveredSettings("snapshot", environment, audienceId, settings, Duration.ZERO);
     }
 
     static JsonObject json(String text) throws JsonException {
@@ -101,8 +96,13 @@ public final class TestConfiguration implements ConfigurationSource {
     }
 
     @Override
-    public boolean knowsAllVersions(Instant now) {
-        return isUpToDate;
+    public Instant askedAt() {
+        return askedAt;
+    }
+
+    @Override
+    public void versionStartedElsewhere(String snapshotId) {
+        startedElsewhere.add(snapshotId);
     }
 
     @Override

@@ -1,9 +1,13 @@
 package io.github.prottayray.guardian.core.internal.configuration;
 
+import io.github.prottayray.guardian.core.internal.client.DeliveredSettings;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import org.jspecify.annotations.Nullable;
 
 /** Gets the saved flows back, together with their versions. */
 record SavedFlows(ConfigurationBackup backup, LoadedVersions versions) {
@@ -21,6 +25,18 @@ record SavedFlows(ConfigurationBackup backup, LoadedVersions versions) {
             }
         }
         return Optional.empty();
+    }
+
+    /** Reads an answer of guardian-server. A flow that cannot be read goes on with its last setting. */
+    FlowSettings read(DeliveredSettings delivered, @Nullable FlowSettings last) throws JsonException {
+        FlowSettings loaded = new SettingsReader(last, versions::has).read(delivered);
+        if (last != null || loaded.unreadable().isEmpty()) {
+            return loaded;
+        }
+        // This application has just started, but the time before may have saved a setting that can be read.
+        List<FlowSettings> before = new ArrayList<>(1);
+        use(before::add);
+        return new SettingsReader(before.isEmpty() ? null : before.get(0), versions::has).read(delivered);
     }
 
     private FlowSettings unpack(SavedConfiguration saved) throws IOException, JsonException {

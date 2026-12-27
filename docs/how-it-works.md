@@ -102,15 +102,16 @@ environment       id, name, type DEVELOPMENT | STAGING | PRODUCTION
 audienceId        null when the request had none
 flows[]
   id, projectId, name, enabled   a flow can move to another project
-  enforcementMode     CONTEXT_ONLY | MONITOR | ENFORCE
-  publishedVersionId  for new runs from effectiveAt on
-  effectiveAt
-  previousVersionId   for new runs until then. Null when there was none
+  enforcementMode     CONTEXT_ONLY | MONITOR | ENFORCE. A stricter one waits with its version
+  publishedVersionId  for new runs. Null when the first version waits: the flow does not run
+  nextVersionId       waits until every instance has it. Null when none waits
+  previousVersionId   for new runs when the published one cannot be used. Null when there is none
   versionIds[]        all versions that a run can still have, newest first
 ```
 
 - Send the ETag as `If-None-Match`, but only when all versions in `versionIds` are loaded. 304 means that nothing changed.
-- `versionIds` only has versions with a stage in the calling service. `publishedVersionId` and `previousVersionId` can be missing there for that reason.
+- `versionIds` only has versions with a stage in the calling service. The other three IDs can be missing there for that reason.
+- Never start a run with `nextVersionId`. Load it, report it, and ask again with the new ETag. [Decision 5](decisions.md#5-new-versions-across-services) says why.
 - A new mode applies at once, also to runs in progress.
 - A flow that is switched off is still delivered, with `enabled` set to `false`. A flow without a setting for the caller is not delivered.
 
@@ -143,14 +144,14 @@ Answers are packed with gzip when the request has `Accept-Encoding: gzip`. `deli
 
 ```text
 serverSideStorage      REDIS | null, as it is configured
-versions[]             at most 200, for new runs now or soon
+versions[]             at most 200. First those that wait, then the published ones, then all others
   flowVersionId
   problem              null | NOT_LOADED | RULE_UNKNOWN | EXPRESSION_INVALID | VERSION_INVALID
                        | SETTING_UNREADABLE
   usesOlderVersion     only with a problem. true: an older version goes on, false: there is none
   monitoredByService   only when it is true: this application never enforces the flow
-  unhandledStageKeys   own stages that certainly fit no handler
-  matchedStageKeys     own stages with requests since the last report
+  unhandledStageKeys   own stages that certainly fit no handler      only for the published and
+  matchedStageKeys     own stages with requests since the last report  the waiting versions
 ```
 
 Rejected requests are answered with `application/problem+json` and a stable `code`.

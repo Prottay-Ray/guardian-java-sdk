@@ -24,7 +24,6 @@ final class FlowFiles implements ConfigurationDelivery {
 
     private static final String SNAPSHOT = "files";
     // Every new run uses the version, however far a clock is behind.
-    private static final String LONG_AGO = "1970-01-01T00:00:00Z";
 
     // Flows that a test uses together are of one project, so that they can share requests.
     private static final long PROJECT = 1;
@@ -118,8 +117,6 @@ final class FlowFiles implements ConfigurationDelivery {
                     EnforcementMode.ENFORCE.name(),
                     "publishedVersionId",
                     versionId(id).toString(),
-                    "effectiveAt",
-                    LONG_AGO,
                     "versionIds",
                     List.of(versionId(id).toString()))));
         }

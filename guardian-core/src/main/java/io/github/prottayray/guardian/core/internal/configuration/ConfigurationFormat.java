@@ -107,7 +107,6 @@ public final class ConfigurationFormat {
         json.put(Field.SERVICE, serviceName);
         json.put(Field.CREDENTIAL, credentialId);
         json.put(Field.SAVED_AT, configuration.savedAt().toString());
-        json.put(Field.CLOCK_DIFFERENCE, settings.clockDifference().toMillis());
         json.put(Field.SNAPSHOT, settings.snapshotId());
         json.put(Field.ENVIRONMENT, settings.environment().values());
         json.put(Field.AUDIENCE, settings.audienceId());
@@ -125,7 +124,7 @@ public final class ConfigurationFormat {
                 json.required(Field.ENVIRONMENT, JsonType.OBJECT),
                 json.optional(Field.AUDIENCE, JsonType.TEXT).orElse(null),
                 json.required(Field.FLOWS, JsonType.listOf(JsonType.OBJECT)),
-                Duration.ofMillis(json.required(Field.CLOCK_DIFFERENCE, JsonType.NUMBER)));
+                Duration.ZERO);
         return new SavedConfiguration(
                 settings,
                 json.required(Field.VERSIONS, JsonType.listOf(JsonType.TEXT)),
@@ -160,7 +159,6 @@ public final class ConfigurationFormat {
         private static final String SERVICE = "service";
         private static final String CREDENTIAL = "credentialId";
         private static final String SAVED_AT = "savedAt";
-        private static final String CLOCK_DIFFERENCE = "clockDifferenceMs";
         private static final String SNAPSHOT = "snapshotId";
         private static final String ENVIRONMENT = "environment";
         private static final String AUDIENCE = "audienceId";

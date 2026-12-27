@@ -42,7 +42,7 @@ Alerts that are worth having:
 guardian_configuration_age_seconds > 600
 increase(guardian_configuration_refreshes_total{reason="rejected"}[10m]) > 0
 guardian_redis_available == 0
-guardian_unusable_versions > 0
+guardian_unusable_versions{effect!="waiting"} > 0
 guardian_unreadable_settings > 0
 increase(guardian_stages_total{result="not_saved"}[10m]) > 0
 ```
@@ -82,6 +82,7 @@ This mostly means that the version needs a newer SDK. `guardian_unusable_version
 | `unavailable` | There is no older one. In `ENFORCE`, all requests for its stages in this application get 503 |
 | `unprotected` | **Nothing protects at least one stage.** Not even its request matcher can be read, so its requests pass, also in `ENFORCE` |
 | `runs_in_progress` | New runs do not need it. Only the requests of runs that already have it get 503 |
+| `waiting` | Nothing changes. A new version waits until every instance can use it, and this application cannot. The console names it |
 
 Two alerts that should wake somebody up:
 
@@ -286,7 +287,7 @@ The flows themselves need little memory:
 | Each version changes the expressions of one stage | 25 MB |
 | Each version changes all expressions | 166 MB |
 
-Measured with `./gradlew measureMemory` and Java 17. Guardian only keeps versions that a run can still have, at most 31 days after they were replaced.
+Measured with `./gradlew measureMemory` and Java 17. Guardian only keeps versions that a run can still have, which is at most 31 days after they were replaced, and much shorter for flows whose runs end soon.
 
 **Let every request matcher begin with the method and the path,** such as `request.method == 'POST' && request.path.startsWith('/bookings/')`. Guardian then rules out most of them without running the expression. It understands `==`, `startsWith` and `endsWith` with a fixed text, and `==` with a part of `request.segments` or their number, joined with `&&` and `||`. Any other matcher, for example with `matches`, costs about 0.002 ms for every request of the application.
 

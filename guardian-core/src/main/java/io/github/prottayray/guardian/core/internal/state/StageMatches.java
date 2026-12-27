@@ -1,6 +1,7 @@
 package io.github.prottayray.guardian.core.internal.state;
 
 import io.github.prottayray.guardian.core.internal.configuration.Configuration;
+import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.expression.Expression;
@@ -27,7 +28,7 @@ final class StageMatches {
     void collect(Configuration configuration) {
         // First all matchers, because stages can share one.
         Set<Expression> matched = configuration.flows().stream()
-                .flatMap(flow -> flow.matchers().stream())
+                .flatMap(Flow::allMatchers)
                 .filter(matcher -> matcher.matchMemory().take())
                 .collect(Collectors.toSet());
         versions.clear();

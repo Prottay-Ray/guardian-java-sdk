@@ -67,8 +67,7 @@ final class UserRuns {
             Run run = repeated(locked, values, lock.now());
             requireFits(flow, execution.stage(), run);
             lock.save(run, execution.version().usesBothStorages(), locked.indexChange(run, log));
-            RunReference reference = new RunReference(run.id(), run.flowVersionId());
-            return cookies().refer(flow.id(), reference, time.instant(), locked.referenceEndsAt(run));
+            return cookies().refer(flow.id(), run, time.instant(), locked.referenceEndsAt(run));
         } finally {
             // Has no effect after saving.
             lock.release();

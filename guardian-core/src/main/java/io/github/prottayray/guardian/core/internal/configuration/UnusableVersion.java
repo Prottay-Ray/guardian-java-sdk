@@ -20,6 +20,8 @@ public record UnusableVersion(
 
     /** What happens to requests because of it. */
     public enum Effect {
+        /** It waits for this instance, so nothing changes for requests until somebody starts it anyway. */
+        WAITING,
         /** New runs go on with an older version. */
         OLDER_VERSION,
         /** No older one can be used either. {@code ENFORCE} refuses all requests that are a stage. */

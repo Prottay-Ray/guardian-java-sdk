@@ -100,13 +100,14 @@ class DeliveryExamplesTest {
                 "name", flow.flowName(),
                 "enabled", flow.enabled(),
                 "enforcementMode", flow.enforcementMode().name(),
-                "publishedVersionId", flow.publishedVersionId().toString(),
-                "effectiveAt", flow.effectiveAt().toString(),
-                "previousVersionId",
-                        flow.previousVersionId() == null
-                                ? null
-                                : flow.previousVersionId().toString(),
+                "publishedVersionId", textOf(flow.publishedVersionId()),
+                "nextVersionId", textOf(flow.nextVersionId()),
+                "previousVersionId", textOf(flow.previousVersionId()),
                 "versionIds", flow.versionIds().stream().map(UUID::toString).toList());
+    }
+
+    private static String textOf(UUID id) {
+        return id == null ? null : id.toString();
     }
 
     static Stream<Map<String, Object>> versions() {

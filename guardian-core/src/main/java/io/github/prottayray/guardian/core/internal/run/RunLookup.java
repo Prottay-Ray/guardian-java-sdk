@@ -25,10 +25,14 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
 
     private static final UUID NO_VERSION = new UUID(0, 0);
 
-    /** Whether a lookup has to find the run of this request. */
-    boolean isNeeded(Flow flow, boolean isNothingSent) {
+    /**
+     * Whether a lookup has to find the run of this request. A version that only waits is no reason to ask the store,
+     * unless the run of the client has it, because then it has started elsewhere.
+     */
+    boolean isNeeded(Flow flow, FoundRun found) {
         return flow.versions().values().stream()
-                .anyMatch(version -> !stages(version, isNothingSent).isEmpty());
+                .filter(version -> !flow.isWaiting(version.id()) || version.id().equals(found.flowVersionId()))
+                .anyMatch(version -> !stages(version, found.isNothingSent()).isEmpty());
     }
 
     /** The stages of a version that a request can be, and that find their run by a lookup. */

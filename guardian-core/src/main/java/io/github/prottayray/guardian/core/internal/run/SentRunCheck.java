@@ -3,9 +3,11 @@ package io.github.prottayray.guardian.core.internal.run;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 /** Checks a request with the run that the client sent, or to which it refers. */
 record SentRunCheck(
@@ -28,21 +30,23 @@ record SentRunCheck(
         if (version != null && !candidates.isEmpty()) {
             return checkCandidates(flow, version, candidates, found);
         }
-        if (lookup.isNeeded(flow, false)) {
+        if (lookup.isNeeded(flow, found)) {
             return lookup.check(flow, false);
         }
         return version == null
-                ? withoutVersion(flow, reference)
+                ? withoutVersion(flow, reference, Objects.requireNonNull(found.startedAt()))
                 : runCheck.newRuns().start(flow).or(() -> runCheck.newRuns().unfitRun(flow, otherVersion(version)));
     }
 
-    private Optional<FlowResult> withoutVersion(Flow flow, RunReference reference) {
+    private Optional<FlowResult> withoutVersion(Flow flow, RunReference reference, Instant startedAt) {
         String name = "version " + reference.flowVersionId() + " of its run ";
-        if (moment.knowsAllVersions() && !flow.isDelivered(reference.flowVersionId())) {
+        UUID versionId = reference.flowVersionId();
+        boolean isMissing = !flow.isDelivered(versionId) && moment.knowsVersionsOf(startedAt);
+        if (isMissing || flow.isWithoutStageHere(versionId)) {
             // For example after somebody restored an older database of guardian-server.
             return runCheck.newRuns().startOr(flow, new Problem(Rule.RUN, name + "does not exist here"));
         }
-        Long unusable = flow.unusableVersions().get(reference.flowVersionId());
+        Long unusable = flow.unusableVersions().get(versionId);
         return runCheck.newRuns()
                 .start(flow)
                 .or(() -> Optional.of(
@@ -79,7 +83,6 @@ record SentRunCheck(
     // Otherwise somebody could keep an old run to use a stage that was just added.
     private static Problem otherVersion(FlowVersion version) {
         return new Problem(
-                Rule.RUN,
-                "its run is from the older version " + version.number() + ", in which this request is no later stage");
+                Rule.RUN, "its run is from version " + version.number() + ", in which this request is no later stage");
     }
 }

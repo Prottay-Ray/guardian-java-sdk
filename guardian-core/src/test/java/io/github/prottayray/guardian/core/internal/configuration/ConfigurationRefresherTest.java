@@ -16,8 +16,10 @@ import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadExcep
 import io.github.prottayray.guardian.core.internal.client.Connections;
 import io.github.prottayray.guardian.core.internal.client.DeliveredSettings;
 import io.github.prottayray.guardian.core.internal.json.JsonObject;
+import io.github.prottayray.guardian.core.internal.json.JsonWriter;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
+import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -30,11 +32,14 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -242,11 +247,190 @@ class ConfigurationRefresherTest {
         assertThat(versionForNewRuns()).contains(10L);
     }
 
+    /** The server waits until it hears that this instance has the version, so this must not take a whole interval. */
+    @Test
+    void whenVersionWaits_thenItIsConfirmedAtOnceAndOnlyOnce() throws ConfigurationLoadException {
+        List<Optional<Long>> reported = new CopyOnWriteArrayList<>();
+        create(Duration.ofHours(1), Duration.ofSeconds(5), true);
+        refresher.afterRefresh(configuration -> reported.add(versionForNewRuns()));
+        refresher.start();
+        server.publish(waiting(11, 10));
+
+        refresher.refreshSoon();
+
+        waitUntil(() -> server.requests().size() == 5);
+        assertThat(server.requests().subList(2, 5))
+                .extracting(FakeGuardianServer.Request::uri, FakeGuardianServer.Request::status)
+                .containsExactly(
+                        tuple("/sdk/v1/flows", 200),
+                        tuple("/sdk/v1/flow-versions?ids=" + SampleFlow.id(11), 200),
+                        tuple("/sdk/v1/flows", 304));
+        waitUntil(() -> reported.size() == 2);
+        assertThat(versionForNewRuns()).contains(10L);
+        assertThat(server.requests()).as("no further request").hasSize(5);
+    }
+
+    /** For example, a proxy can remove the header with which an instance confirms. */
+    @Test
+    void whenServerNeverHearsThatVersionIsThere_thenInstanceDoesNotKeepAsking() throws Exception {
+        server.publish(waiting(11, 10));
+        start(Duration.ofHours(1), Duration.ofSeconds(5), true);
+        for (int i = 0; i < 3; i++) {
+            server.answerNext(exchange -> respondWithSettings(exchange, waiting(11, 10)));
+        }
+
+        refresher.refreshSoon();
+
+        waitUntil(() -> refresher.history().successes() == 3);
+        Thread.sleep(2_500);
+        assertThat(refresher.history().successes()).isEqualTo(3);
+    }
+
+    @Test
+    void whenSameVersionWaitsAgainAfterCancelling_thenItIsConfirmedAgain() throws ConfigurationLoadException {
+        create(Duration.ofHours(1), Duration.ofSeconds(5), true);
+        ConfigurationLoader loader =
+                new ConfigurationLoader(Connections.clientOf(server), List.of(), false, Set.of(), Clock.systemUTC());
+        SampleFlow[] waiting = waiting(11, 10);
+        server.publish(waiting);
+        loader.load();
+        assertThat(loader.hasToConfirm()).isTrue();
+        loader.load();
+        assertThat(loader.hasToConfirm()).isFalse();
+
+        server.publish(SampleFlow.of(1, 10));
+        loader.load();
+        assertThat(loader.hasToConfirm()).isFalse();
+
+        server.publish(waiting);
+        loader.load();
+        assertThat(loader.hasToConfirm()).isTrue();
+        loader.disconnect();
+    }
+
+    @Test
+    void whenVersionStartedElsewhere_thenThisInstanceAsksOnceForTheseSettings() throws ConfigurationLoadException {
+        server.publish(waiting(11, 10));
+        start(Duration.ofHours(1), Duration.ofSeconds(5), true);
+        String snapshotId = refresher.current().orElseThrow().snapshotId();
+        server.publish(started(11, 10));
+
+        for (int i = 0; i < 100; i++) {
+            refresher.versionStartedElsewhere(snapshotId);
+        }
+
+        waitUntil(() -> versionForNewRuns().equals(Optional.of(11L)));
+        assertThat(refresher.history().successes()).isEqualTo(2);
+    }
+
+    @Test
+    void whenApplicationStartsWithSavedFlowsInWhichVersionWaits_thenItStillWaitsUntilServerAnswers()
+            throws ConfigurationLoadException, IOException {
+        store = file(directory.resolve("guardian.json"));
+        server.publish(waiting(11, 10));
+        start(Duration.ZERO, true);
+        refresher.close();
+        int port = server.port();
+        server.close();
+
+        start(Duration.ZERO, true);
+
+        assertThat(versionForNewRuns()).contains(10L);
+        assertThat(loadedVersions()).containsExactlyInAnyOrder(10L, 11L);
+        assertThat(refresher.askedAt()).as("nobody knows what is new").isEqualTo(Instant.MIN);
+
+        server = FakeGuardianServer.startAt(port, started(11, 10));
+        waitUntil(() -> versionForNewRuns().equals(Optional.of(11L)));
+    }
+
+    /** Before, the settings had a time from which on new runs use the published version. All versions are in the copy. */
+    @Test
+    void whenSavedFlowsHaveTheFormatFromBefore_thenApplicationStillStarts() throws Exception {
+        ConfigurationStore file = file(directory.resolve("guardian.json"));
+        store = file;
+        server.publish(started(11, 10));
+        start(Duration.ZERO, true);
+        refresher.close();
+        server.close();
+        SavedConfiguration saved = file.load().orElseThrow();
+        DeliveredSettings settings = saved.settings();
+        Map<String, Object> flow = new LinkedHashMap<>(settings.flows().get(0).values());
+        flow.remove("nextVersionId");
+        flow.put("effectiveAt", "2099-01-01T00:00:00Z");
+        file.save(new SavedConfiguration(
+                new DeliveredSettings(
+                        settings.snapshotId(),
+                        settings.environment(),
+                        settings.audienceId(),
+                        List.of(JsonObject.read(JsonWriter.write(flow))),
+                        settings.clockDifference()),
+                saved.versions(),
+                saved.savedAt(),
+                true));
+
+        start(Duration.ZERO, true);
+
+        assertThat(versionForNewRuns()).contains(11L);
+    }
+
+    @Test
+    void whenWaitingVersionCannotBeUsedHere_thenLogWarnsAndSaysThatNothingChanges() throws ConfigurationLoadException {
+        SampleFlow[] flows = waiting(11, 10);
+        flows[0] = flows[0].with("requires", "[\"SOMETHING_NEW\"]");
+        server.publish(flows);
+
+        start(Duration.ofHours(1), Duration.ofSeconds(5), true);
+
+        assertThat(versionForNewRuns()).contains(10L);
+        assertThat(messages(Level.ERROR)).isEmpty();
+        assertThat(messages(Level.WARN))
+                .singleElement()
+                .asString()
+                .startsWith("Version 11 ")
+                .contains("It does not start before this application can use it")
+                .endsWith("Until then, nothing changes for requests");
+    }
+
+    @Test
+    void whenOnlyWaitingVersionNeedsRedis_thenLogWarnsUntilItStarts() throws ConfigurationLoadException {
+        FlowBuilder waiting =
+                FlowBuilder.flow(1).stage("book", "storagePolicy", "SERVER").stage("pay");
+        server.publish(waiting.version(11, 10).waiting(11).build(), SampleFlow.of(1, 10));
+        start(Duration.ofHours(1), Duration.ofSeconds(5), true);
+        assertThat(messages(Level.ERROR)).isEmpty();
+        assertThat(messages(Level.WARN))
+                .singleElement()
+                .asString()
+                .contains("A new version waits for this application", "stage \"book\"", "Set guardian.redis.url");
+
+        server.publish(waiting.version(11, 11).waiting(11).build().with("nextVersionId", "null"));
+        refresher.refreshSoon();
+
+        waitUntil(() -> !messages(Level.ERROR).isEmpty());
+        assertThat(messages(Level.ERROR))
+                .singleElement()
+                .asString()
+                .startsWith("Guardian cannot protect [stage \"book\"");
+    }
+
+    private static SampleFlow[] waiting(long next, long published) {
+        return new SampleFlow[] {
+            SampleFlow.of(1, next).with("publishedVersionId", published).with("nextVersionId", next),
+            SampleFlow.of(1, published)
+        };
+    }
+
+    private static SampleFlow[] started(long published, long previous) {
+        return new SampleFlow[] {
+            SampleFlow.of(1, published).with("previousVersionId", previous), SampleFlow.of(1, previous)
+        };
+    }
+
     private Optional<Long> versionForNewRuns() {
         return refresher
                 .current()
                 .flatMap(configuration -> configuration.flow(1))
-                .flatMap(flow -> flow.versionForNewRuns(Instant.now()))
+                .flatMap(flow -> flow.versionForNewRuns())
                 .map(FlowVersion::number);
     }
 
@@ -709,11 +893,11 @@ class ConfigurationRefresherTest {
                 .toArray(SampleFlow[]::new);
     }
 
-    private static void respondWithSettings(HttpExchange exchange, SampleFlow flow) throws IOException {
+    private static void respondWithSettings(HttpExchange exchange, SampleFlow... flows) throws IOException {
         byte[] body = """
                 {"contractVersion": "1", "snapshotId": "old", "deliveredAt": "2026-12-25T12:00:00Z",
                  "environment": {"id": 1, "name": "Development", "type": "DEVELOPMENT"}, "flows": [%s]}
-                """.formatted(SampleFlow.settings(List.of(flow)).get(0)).getBytes(StandardCharsets.UTF_8);
+                """.formatted(SampleFlow.settings(List.of(flows)).get(0)).getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json");
         exchange.sendResponseHeaders(200, body.length);
         exchange.getResponseBody().write(body);
@@ -751,12 +935,16 @@ class ConfigurationRefresherTest {
     }
 
     private void start(Duration interval, Duration startupTimeout, boolean required) throws ConfigurationLoadException {
+        create(interval, startupTimeout, required);
+        refresher.start();
+    }
+
+    private void create(Duration interval, Duration startupTimeout, boolean required) {
         refresher = new ConfigurationRefresher(
                 Connections.clientOf(server),
                 Stream.ofNullable(store).toList(),
                 new RefreshSettings(interval, startupTimeout, required, false, Set.of()),
                 Clock.systemUTC());
-        refresher.start();
     }
 
     private static ConfigurationStore file(Path path) {

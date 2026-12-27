@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -40,13 +41,13 @@ record SettingsReader(@Nullable FlowSettings last, Predicate<UUID> isLoaded) {
             // Without its ID, nobody knows which flow this is, and every one of them could be meant.
             long id = flow.required("id", JsonType.NUMBER);
             try {
-                flows.add(FlowSetting.read(flow, delivered.clockDifference()));
+                flows.add(FlowSetting.read(flow));
                 used.add(flow);
             } catch (JsonException exception) {
                 JsonObject lastOne = findLast(id, environment);
                 if (lastOne != null) {
                     lastOne = withVersions(lastOne, flow);
-                    flows.add(FlowSetting.read(lastOne, delivered.clockDifference()));
+                    flows.add(FlowSetting.read(lastOne));
                 }
                 used.add(lastOne == null ? flow : lastOne);
                 unreadable.add(describe(id, flow, lastOne, String.valueOf(exception.getMessage())));
@@ -101,11 +102,18 @@ record SettingsReader(@Nullable FlowSettings last, Predicate<UUID> isLoaded) {
 
     private static UnreadableSetting describe(long id, JsonObject flow, @Nullable JsonObject lastOne, String problem) {
         String lastName = lastOne == null ? "" : readOr(lastOne, "name", JsonType.TEXT, "");
-        UUID published = readOr(flow, "publishedVersionId", JsonType.ID, null);
-        boolean isHere = readOr(flow, VERSION_IDS, JsonType.listOf(JsonType.ID), List.<UUID>of())
-                .contains(published);
+        List<UUID> here = readOr(flow, VERSION_IDS, JsonType.listOf(JsonType.ID), List.<UUID>of());
         return new UnreadableSetting(
-                id, readOr(flow, "name", JsonType.TEXT, lastName), isHere ? published : null, problem, lastOne != null);
+                id,
+                readOr(flow, "name", JsonType.TEXT, lastName),
+                Stream.of("nextVersionId", "publishedVersionId")
+                        .flatMap(name ->
+                                Stream.ofNullable(SettingsReader.<@Nullable UUID>readOr(flow, name, JsonType.ID, null)))
+                        .filter(here::contains)
+                        .distinct()
+                        .toList(),
+                problem,
+                lastOne != null);
     }
 
     private static <T extends @Nullable Object> T readOr(JsonObject flow, String name, JsonType<T> type, T other) {

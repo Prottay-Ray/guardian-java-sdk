@@ -22,10 +22,12 @@ import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -306,12 +308,44 @@ class FlowGuardTest {
         succeed();
 
         configuration.publish(flow(1).version(11, 11).stage("book").stage("pay").build());
-        configuration.isUpToDate = true;
+        configuration.askedAt = Instant.now().plusSeconds(6);
 
         assertThat(send("pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
         assertThat(send("book").blockedWith()).isEmpty();
         succeed();
         assertThat(send("pay").blockedWith()).isEmpty();
+    }
+
+    /** Somebody can start a version anyway, so a run can come here before its version does. */
+    @Test
+    void whenRunStartedAfterThisInstanceAskedForChanges_thenItsVersionIsOnlyMissingYet() {
+        use(flow(1).version(11, 11).stage("book").stage("pay"));
+        send("book");
+        succeed();
+
+        configuration = new TestConfiguration(
+                flow(1).version(10, 10).stage("book").stage("pay").build());
+        configuration.askedAt = Instant.now();
+
+        assertThat(send("pay").blockedWith()).contains(Verdict.UNAVAILABLE);
+        assertThat(configuration.askedForRefresh).hasValue(1);
+        assertThat(send("book").blockedWith())
+                .as("a new run needs only what is here")
+                .isEmpty();
+    }
+
+    /** guardian-server names it, so nothing is missing, and asking again would not help. */
+    @Test
+    void whenVersionOfTheRunHasNoStageHereAnyMore_thenRequestPasses() {
+        use(flow(1).version(11, 11).stage("book").stage("pay"));
+        send("book");
+        succeed();
+
+        configuration = new TestConfiguration(
+                flow(1).version(10, 11).stage("book").stage("pay").build());
+
+        assertThat(check("pay", Map.of())).isEmpty();
+        assertThat(configuration.askedForRefresh).hasValue(0);
     }
 
     private void use(FlowBuilder... flows) {
@@ -324,18 +358,21 @@ class FlowGuardTest {
     }
 
     private GuardedRequest send(String stage, Map<String, Object> body) {
+        last = check(stage, body).orElseThrow();
+        return last;
+    }
+
+    private Optional<GuardedRequest> check(String stage, Map<String, Object> body) {
         FlowGuard guard = new FlowGuard(
                 configuration,
                 new StorageSettings(keyRing, new CookieSettings(null, true, 4_096, 7_168), RedisStores.none(), 16_384),
                 Clock.systemUTC(),
                 new DecisionLog(log),
                 log);
-        last = guard.check(new IncomingRequest(
-                        Map.of("method", "POST", "path", "/" + stage, "body", body),
-                        new RequestCookies(Map.copyOf(browser), 0),
-                        Caller.notAsked()))
-                .orElseThrow();
-        return last;
+        return guard.check(new IncomingRequest(
+                Map.of("method", "POST", "path", "/" + stage, "body", body),
+                new RequestCookies(Map.copyOf(browser), 0),
+                Caller.notAsked()));
     }
 
     private void succeed() {

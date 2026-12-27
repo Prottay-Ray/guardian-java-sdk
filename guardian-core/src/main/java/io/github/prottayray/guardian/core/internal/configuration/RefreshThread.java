@@ -1,7 +1,9 @@
 package io.github.prottayray.guardian.core.internal.configuration;
 
+import java.time.Duration;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -31,12 +33,18 @@ final class RefreshThread {
         return executor.get() != null;
     }
 
-    /** Does nothing when the thread is not running. */
-    void execute(Runnable refresh) {
+    /** Runs it once more after a pause. Does nothing when the thread is not running. */
+    void execute(Runnable refresh, Duration pause) {
         ScheduledExecutorService running = executor.get();
         if (running != null) {
-            running.execute(refresh);
+            running.schedule(refresh, pause.toMillis(), TimeUnit.MILLISECONDS);
         }
+    }
+
+    /** Runs it once more after a random pause, because many instances can have the same reason at the same moment. */
+    void executeWithin(Runnable refresh, Duration longestPause) {
+        // Any thread can come here.
+        execute(refresh, Duration.ofMillis(ThreadLocalRandom.current().nextLong(longestPause.toMillis())));
     }
 
     void stop() {

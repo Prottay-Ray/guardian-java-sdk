@@ -6,8 +6,8 @@ import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadExcep
 import io.github.prottayray.guardian.core.internal.client.DeliveredSettings;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
 import java.time.Clock;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -31,6 +31,8 @@ final class ConfigurationLoader {
     private @Nullable FlowSettings settings;
     // False for saved settings. Another version of the SDK may have saved them, and read them differently.
     private boolean isFromServer;
+    // The settings for which guardian-server knows, or gets told, that this instance has all versions.
+    private String confirmedSnapshotId = "";
 
     ConfigurationLoader(
             ConfigurationDelivery delivery,
@@ -40,7 +42,7 @@ final class ConfigurationLoader {
             Clock clock) {
         this.delivery = delivery;
         this.versions = new LoadedVersions(delivery.serviceName());
-        this.compiler = new ConfigurationCompiler(clock, monitoredFlows);
+        this.compiler = new ConfigurationCompiler(monitoredFlows);
         this.backup = new ConfigurationBackup(stores, clock);
         this.saved = new SavedFlows(backup, versions);
         this.report = new ConfigurationReport(hasServerSideStorage, monitoredFlows);
@@ -60,8 +62,8 @@ final class ConfigurationLoader {
     }
 
     /**
-     * Asks guardian-server for new settings, and loads the versions that new runs need. Older ones can be missing
-     * afterwards.
+     * Asks guardian-server for new settings, and loads the versions that new runs need now or soon. Older ones can be
+     * missing afterwards.
      */
     void load() throws ConfigurationLoadException {
         boolean isUpToDate = false;
@@ -70,6 +72,9 @@ final class ConfigurationLoader {
             boolean isComplete = used != null && isFromServer && versions.hasAll(used.allVersions());
             Optional<DeliveredSettings> delivered =
                     delivery.loadSettings(isComplete ? used.delivered().snapshotId() : null);
+            if (delivered.isEmpty()) {
+                confirmedSnapshotId = Objects.requireNonNull(used).delivered().snapshotId();
+            }
             isUpToDate = delivered.isEmpty() || use(delivered.get());
         }
         if (!isUpToDate) {
@@ -97,6 +102,22 @@ final class ConfigurationLoader {
         backup.save(settings, versions);
     }
 
+    /**
+     * Whether to ask once more at once. guardian-server only learns from the next request that this instance has all
+     * versions, and one of them waits for that. True only once for the same settings, because a proxy can keep them from
+     * ever being confirmed.
+     */
+    boolean hasToConfirm() {
+        FlowSettings used = settings;
+        if (used == null || !used.hasWaitingVersion() || !versions.hasAll(used.allVersions())) {
+            return false;
+        }
+        String snapshotId = used.delivered().snapshotId();
+        boolean isNew = !snapshotId.equals(confirmedSnapshotId);
+        confirmedSnapshotId = snapshotId;
+        return isNew;
+    }
+
     /** Uses the saved configuration, and says which one it was. Empty when there is none that can be used. */
     Optional<UsedBackup> loadSaved() {
         return saved.use(this::activate);
@@ -105,11 +126,15 @@ final class ConfigurationLoader {
     /** Returns false when the settings have changed since they were delivered. */
     private boolean use(DeliveredSettings delivered) throws ConfigurationLoadException {
         try {
-            FlowSettings loaded = read(delivered);
-            List<UUID> needed = loaded.versionsForNewRuns();
+            FlowSettings loaded = saved.read(delivered, settings);
+            List<UUID> needed = loaded.versionsToLoadFirst();
             versions.load(delivery, needed);
             if (!versions.hasAll(needed)) {
                 return false;
+            }
+            if (settings == null || !settings.delivered().snapshotId().equals(delivered.snapshotId())) {
+                // Also when the same settings come back later, for example after a publication was cancelled.
+                confirmedSnapshotId = "";
             }
             // When new runs would have none, an older one can go on. One that is missing comes with the next refresh.
             versions.load(delivery, versions.insteadOfUnusable(loaded.flows()));
@@ -121,17 +146,6 @@ final class ConfigurationLoader {
         } catch (JsonException exception) {
             throw invalid(exception);
         }
-    }
-
-    private FlowSettings read(DeliveredSettings delivered) throws JsonException {
-        FlowSettings loaded = new SettingsReader(settings, versions::has).read(delivered);
-        if (settings != null || loaded.unreadable().isEmpty()) {
-            return loaded;
-        }
-        // This application has just started, but the time before may have saved a setting that can be read.
-        List<FlowSettings> before = new ArrayList<>(1);
-        saved.use(before::add);
-        return new SettingsReader(before.isEmpty() ? null : before.get(0), versions::has).read(delivered);
     }
 
     private void activate(FlowSettings loaded) {

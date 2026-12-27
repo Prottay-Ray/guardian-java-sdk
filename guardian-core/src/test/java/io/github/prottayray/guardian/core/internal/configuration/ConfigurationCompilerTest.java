@@ -9,10 +9,7 @@ import io.github.prottayray.guardian.core.internal.configuration.UnusableVersion
 import io.github.prottayray.guardian.core.internal.json.JsonException;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.SampleFlow;
-import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -22,12 +19,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class ConfigurationCompilerTest {
 
-    private static final Instant NOW = Instant.parse("2026-12-25T12:00:00Z");
     private static final String CREATE_BOOKING = "11111111-1111-1111-1111-111111111111";
     private static final String PAY = "22222222-2222-2222-2222-222222222222";
     private static final String BROKEN = "\"request.path = '/bookings'\"";
 
-    private final TestConfiguration configuration = new TestConfiguration(Clock.fixed(NOW, ZoneOffset.UTC));
+    private final TestConfiguration configuration = new TestConfiguration();
     private Configuration current;
 
     @Test
@@ -60,7 +56,7 @@ class ConfigurationCompilerTest {
         use(published(10, 10));
         use(published(10, 11), published(11, 11).with("requestMatcher", BROKEN));
 
-        assertThat(versionForNewRuns(NOW)).contains(10L);
+        assertThat(versionForNewRuns()).contains(10L);
         assertThat(current.flow(1).orElseThrow().version(SampleFlow.id(11))).isEmpty();
         assertThat(current.unusableVersions()).singleElement().satisfies(unusable -> {
             assertThat(unusable.flowName()).isEqualTo("Flow 1");
@@ -77,7 +73,7 @@ class ConfigurationCompilerTest {
                 published(10, 11).with("previousVersionId", 10),
                 published(11, 11).with("previousVersionId", 10).with("requestMatcher", BROKEN));
 
-        assertThat(versionForNewRuns(NOW)).contains(10L);
+        assertThat(versionForNewRuns()).contains(10L);
     }
 
     @Test
@@ -87,11 +83,11 @@ class ConfigurationCompilerTest {
                 SampleFlow.of(1, 11).with("requestMatcher", BROKEN),
                 SampleFlow.of(2, 20).with("enabled", "false").with("enforcementMode", "\"MONITOR\""));
 
-        assertThat(versionForNewRuns(NOW)).isEmpty();
+        assertThat(versionForNewRuns()).isEmpty();
         Flow other = current.flow(2).orElseThrow();
         assertThat(other.enabled()).isFalse();
         assertThat(other.enforcementMode()).isEqualTo(EnforcementMode.MONITOR);
-        assertThat(other.versionForNewRuns(NOW)).isPresent();
+        assertThat(other.versionForNewRuns()).isPresent();
     }
 
     @Test
@@ -101,7 +97,7 @@ class ConfigurationCompilerTest {
                 published(10, 11),
                 published(11, 11).with("requires", "[\"SOMETHING_NEW\"]").with("contextPropagationEnabled", "\"new\""));
 
-        assertThat(versionForNewRuns(NOW)).contains(10L);
+        assertThat(versionForNewRuns()).contains(10L);
         assertThat(current.unusableVersions()).singleElement().satisfies(unusable -> {
             assertThat(unusable.problem().kind()).isEqualTo(VersionProblem.Kind.RULE_UNKNOWN);
             assertThat(unusable.problem().text()).contains("[SOMETHING_NEW]").contains("Update the SDK");
@@ -112,30 +108,35 @@ class ConfigurationCompilerTest {
     void whenNoOlderVersionWasUsedYet_thenNewRunsStartWithTheNewestOlderOne() throws JsonException {
         use(newer(12), newer(11), published(10, 12), published(9, 12), published(13, 12));
 
-        assertThat(versionForNewRuns(NOW)).contains(10L);
+        assertThat(versionForNewRuns()).contains(10L);
         assertThat(effects()).containsExactly(Effect.OLDER_VERSION, Effect.RUNS_IN_PROGRESS);
-        assertThat(current.flow(1).orElseThrow().uncheckableStages(NOW)).isEmpty();
+        assertThat(current.flow(1).orElseThrow().uncheckableStages()).isEmpty();
     }
 
     @Test
-    void whenPreviousVersionCannotBeUsedAndNewOneIsNotInEffect_thenAnOlderOneGoesOnUntilThen() throws JsonException {
-        use(
-                published(12, 12).with("previousVersionId", 11).with("effectiveAt", "\"2026-12-25T12:01:00Z\""),
-                newer(11),
-                published(10, 12));
+    void whenPublishedVersionCannotBeUsedAndAnotherOneWaits_thenAnOlderOneGoesOn() throws JsonException {
+        use(published(12, 11).with("nextVersionId", 12), newer(11).with("publishedVersionId", 11), published(10, 11));
 
-        assertThat(versionForNewRuns(NOW)).contains(10L);
-        assertThat(versionForNewRuns(NOW.plusSeconds(60))).contains(12L);
-        assertThat(effects()).containsExactly(Effect.RUNS_IN_PROGRESS);
+        assertThat(versionForNewRuns()).as("never the one that waits").contains(10L);
+        assertThat(effects()).containsExactly(Effect.OLDER_VERSION);
+    }
+
+    /** For example after going back to version 10, which waits because a new instance does not have it yet. */
+    @Test
+    void whenOnlyTheWaitingVersionCouldBeUsed_thenNoRunStarts() throws JsonException {
+        use(newer(12).with("nextVersionId", 10), published(10, 12));
+
+        assertThat(versionForNewRuns()).isEmpty();
+        assertThat(effects()).containsExactly(Effect.UNAVAILABLE);
     }
 
     @Test
     void whenNoVersionCanBeUsed_thenItsStagesAreKnown() throws JsonException {
         use(newer(12).with("toStageKey", "5"));
 
-        assertThat(versionForNewRuns(NOW)).isEmpty();
+        assertThat(versionForNewRuns()).isEmpty();
         assertThat(effects()).containsExactly(Effect.UNAVAILABLE);
-        assertThat(current.flow(1).orElseThrow().uncheckableStages(NOW))
+        assertThat(current.flow(1).orElseThrow().uncheckableStages())
                 .extracting(UncheckableStage::key, UncheckableStage::name)
                 .containsExactly(tuple(CREATE_BOOKING, "Create booking"));
     }
@@ -164,6 +165,10 @@ class ConfigurationCompilerTest {
 
     private static SampleFlow newer(long versionId) {
         return published(versionId, 12).with("requires", "[\"SOMETHING_NEW\"]");
+    }
+
+    private Flow flow() {
+        return current.flow(1).orElseThrow();
     }
 
     private List<Effect> effects() {
@@ -200,7 +205,7 @@ class ConfigurationCompilerTest {
                 .stage("webhook", settings)
                 .stage("confirm")
                 .build());
-        assertThat(versionForNewRuns(NOW)).isEmpty();
+        assertThat(versionForNewRuns()).isEmpty();
         return current.unusableVersions().get(0).problem().text();
     }
 
@@ -212,27 +217,51 @@ class ConfigurationCompilerTest {
     }
 
     @Test
-    void whenNewVersionIsNotInEffectYet_thenNewRunsUseThePreviousOneUntilThen() throws JsonException {
-        Duration clockDifference = Duration.ofMinutes(-3);
-        use(
-                clockDifference,
-                published(10, 11)
-                        .with("effectiveAt", "\"2026-12-25T12:04:00Z\"")
-                        .with("previousVersionId", 10),
-                published(11, 11)
-                        .with("effectiveAt", "\"2026-12-25T12:04:00Z\"")
-                        .with("previousVersionId", 10));
+    void whenVersionWaits_thenNewRunsUseThePublishedOneUntilItStarts() throws JsonException {
+        use(published(11, 10).with("nextVersionId", 11), published(10, 10));
+        assertThat(versionForNewRuns()).contains(10L);
+        assertThat(flow().version(SampleFlow.id(11))).isPresent();
 
-        assertThat(versionForNewRuns(NOW.plusSeconds(59))).contains(10L);
-        assertThat(versionForNewRuns(NOW.plusSeconds(60))).contains(11L);
+        use(published(11, 11).with("previousVersionId", 10), published(10, 11));
+        assertThat(versionForNewRuns()).contains(11L);
     }
 
     @Test
-    void whenFirstVersionIsNotInEffectYet_thenNoRunsStartUntilThen() throws JsonException {
-        use(SampleFlow.of(1, 10).with("effectiveAt", "\"2026-12-25T12:01:00Z\""));
+    void whenPublicationIsCancelled_thenNothingHasChanged() throws JsonException {
+        use(published(11, 10).with("nextVersionId", 11), published(10, 10));
+        use(published(10, 10));
 
-        assertThat(versionForNewRuns(NOW)).isEmpty();
-        assertThat(versionForNewRuns(NOW.plusSeconds(60))).contains(10L);
+        assertThat(versionForNewRuns()).contains(10L);
+        assertThat(flow().version(SampleFlow.id(11))).isEmpty();
+    }
+
+    @Test
+    void whenFirstVersionWaits_thenFlowHasNotStarted() throws JsonException {
+        use(SampleFlow.of(1, 10).with("publishedVersionId", "null").with("nextVersionId", 10));
+
+        assertThat(flow().hasStarted()).isFalse();
+        assertThat(versionForNewRuns()).isEmpty();
+        assertThat(flow().version(SampleFlow.id(10))).isPresent();
+    }
+
+    /** New runs go on as before, so this must not look like a flow without protection. */
+    @Test
+    void whenWaitingVersionCannotBeUsed_thenItOnlyWaits() throws JsonException {
+        use(newer(12).with("publishedVersionId", 10).with("nextVersionId", 12), published(10, 10));
+
+        assertThat(versionForNewRuns()).contains(10L);
+        assertThat(effects()).containsExactly(Effect.WAITING);
+    }
+
+    /** Null would mean that the flow does not run, so nothing would be checked. */
+    @Test
+    void whenPublishedVersionIsMissingInTheAnswer_thenSettingCannotBeRead() throws JsonException {
+        SampleFlow flow = SampleFlow.of(1, 10);
+        use(new SampleFlow(flow.json().replace("\"publishedVersionId\"", "\"published\"")));
+
+        assertThat(current.unreadableSettings())
+                .singleElement()
+                .satisfies(setting -> assertThat(setting.problem()).isEqualTo("publishedVersionId is missing"));
     }
 
     @Test
@@ -240,7 +269,7 @@ class ConfigurationCompilerTest {
         use(published(10, 10));
         use(published(10, 11).with("previousVersionId", 10));
 
-        assertThat(versionForNewRuns(NOW)).isEmpty();
+        assertThat(versionForNewRuns()).isEmpty();
         assertThat(current.flow(1).orElseThrow().version(SampleFlow.id(10))).isPresent();
         assertThat(current.unusableVersions()).isEmpty();
     }
@@ -261,15 +290,11 @@ class ConfigurationCompilerTest {
         return SampleFlow.of(1, versionId).with("publishedVersionId", publishedVersionId);
     }
 
-    private Optional<Long> versionForNewRuns(Instant time) {
-        return current.flow(1).orElseThrow().versionForNewRuns(time).map(FlowVersion::number);
+    private Optional<Long> versionForNewRuns() {
+        return current.flow(1).orElseThrow().versionForNewRuns().map(FlowVersion::number);
     }
 
     private void use(SampleFlow... flowVersions) throws JsonException {
-        use(Duration.ZERO, flowVersions);
-    }
-
-    private void use(Duration clockDifference, SampleFlow... flowVersions) throws JsonException {
-        current = configuration.use(TestConfiguration.settings(null, clockDifference, flowVersions), flowVersions);
+        current = configuration.use(TestConfiguration.settings(null, flowVersions), flowVersions);
     }
 }

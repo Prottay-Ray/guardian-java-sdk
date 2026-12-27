@@ -5,7 +5,6 @@ import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.run.FoundRun;
 import io.github.prottayray.guardian.core.internal.run.Run;
-import io.github.prottayray.guardian.core.internal.run.RunReference;
 
 /**
  * Turns runs into encrypted texts and back, so that nobody can read or change them where they are kept. Texts of one
@@ -25,8 +24,9 @@ public final class RunSeal {
         return cipher.encrypt(codec.write(flowId, run));
     }
 
-    public String seal(long flowId, RunReference reference) {
-        return cipher.encrypt(codec.write(flowId, reference));
+    /** Only refers to the run. */
+    public String sealReference(long flowId, Run run) {
+        return cipher.encrypt(codec.writeReference(flowId, run));
     }
 
     /** Characters of the encrypted text. */

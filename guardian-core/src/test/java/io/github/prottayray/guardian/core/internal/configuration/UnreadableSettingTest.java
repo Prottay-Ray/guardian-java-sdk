@@ -11,7 +11,6 @@ import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -61,7 +60,7 @@ class UnreadableSettingTest {
                 .hasValueSatisfying(flow -> assertThat(flow.enabled()).isFalse());
         assertThat(current().unreadableSettings()).singleElement().satisfies(setting -> {
             assertThat(setting.flowName()).isEqualTo("Flow 1");
-            assertThat(setting.publishedVersionId()).isEqualTo(SampleFlow.id(10));
+            assertThat(setting.versionIds()).containsExactly(SampleFlow.id(10));
             assertThat(setting.problem()).endsWith("enforcementMode has the unknown value STRICT");
             assertThat(setting.usesLastSetting()).isTrue();
         });
@@ -98,7 +97,7 @@ class UnreadableSettingTest {
 
         publish(SampleFlow.of(1, 11).with("enforcementMode", "\"STRICT\""));
 
-        assertThat(flow(1).flatMap(flow -> flow.versionForNewRuns(Instant.now())))
+        assertThat(flow(1).flatMap(flow -> flow.versionForNewRuns()))
                 .hasValueSatisfying(version -> assertThat(version.number()).isEqualTo(10));
         assertThat(flow(1).flatMap(flow -> flow.version(SampleFlow.id(11)))).isPresent();
     }

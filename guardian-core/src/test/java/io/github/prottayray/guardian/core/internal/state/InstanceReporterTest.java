@@ -370,13 +370,13 @@ class InstanceReporterTest {
     }
 
     @Test
-    void whenThereAreTooManyVersions_thenThoseWithProblemsAreSentAndTheBodyIsAccepted() {
+    void whenThereAreTooManyVersions_thenTheFirstOnesAreSentAndTheBodyIsAccepted() {
         List<String> keys = Collections.nCopies(20, new UUID(-1, -1).toString());
         List<InstanceState.Version> versions = IntStream.range(0, 300)
                 .mapToObj(number -> new InstanceState.Version(
                         new UUID(-1, number),
-                        number < 250 ? null : "EXPRESSION_INVALID",
-                        number < 250 ? null : false,
+                        number >= 50 ? null : "EXPRESSION_INVALID",
+                        number >= 50 ? null : false,
                         true,
                         keys,
                         keys))
@@ -387,6 +387,80 @@ class InstanceReporterTest {
         assertThat(state.versions()).hasSize(200);
         assertThat(state.versions().subList(0, 50)).allMatch(version -> version.problem() != null);
         assertThat(state.toJson().getBytes(StandardCharsets.UTF_8)).hasSizeLessThan(LARGEST_BODY);
+    }
+
+    /** The order of guardian-server: it waits for what the report says about the first ones. */
+    @Test
+    void whenThereAreManyVersions_thenWaitingAndPublishedOnesComeFirstAndThenTheNewest() {
+        configuration.publish(
+                flow(1).version(14, 13).waiting(14).stage("book").build().with("previousVersionId", 11),
+                flow(1).version(13, 13).stage("book").build(),
+                flow(1).version(12, 13).stage("book").build(),
+                flow(1).version(11, 13).stage("book").build(),
+                flow(2).version(23, 23).stage("pay").build(),
+                flow(2).version(22, 23).stage("pay").build(),
+                flow(3).version(30, 30).notStarted().stage("rate").build());
+
+        report();
+
+        assertThat(reportedIds()).containsExactly(ids(14, 30, 13, 23, 11, 22, 12));
+    }
+
+    @Test
+    void whenThereAreMoreVersionsThanFitInReport_thenAnOldOneIsLeftOut() {
+        configuration = new TestConfiguration(IntStream.range(0, 201)
+                .mapToObj(number -> flow(1).version(1_000 - number, 999)
+                        .waiting(1_000)
+                        .stage("book")
+                        .build())
+                .toArray(SampleFlow[]::new));
+
+        report();
+
+        assertThat(reportedIds()).hasSize(200).startsWith(ids(1_000, 999)).doesNotContain(ids(800));
+    }
+
+    @Test
+    void whenWaitingVersionCannotBeUsed_thenReportSaysWhy() {
+        configuration.publishWithProblems(
+                flow(1).version(11, 10).waiting(11).stage("book").build().with("requires", "[\"NEW\"]"),
+                flow(1).version(10, 10).stage("book").build(),
+                flow(2).version(20, 20).notStarted().stage("pay").build().with("requires", "[\"NEW\"]"));
+
+        report();
+
+        assertThat(versions(received.get(0)))
+                .extracting(version -> version.get("problem"), version -> version.get("usesOlderVersion"))
+                .containsExactly(tuple("RULE_UNKNOWN", true), tuple("RULE_UNKNOWN", false), tuple(null, null));
+    }
+
+    /** Otherwise the version would start, although this instance does not know what the setting says. */
+    @Test
+    void whenSettingWithWaitingVersionCannotBeRead_thenReportSaysItForBoth() {
+        configuration.publish(flow(1).version(10, 10).stage("book").build());
+        configuration.publishWithProblems(
+                flow(1).version(11, 10).waiting(11).mode("STRICT").stage("book").build(),
+                flow(1).version(10, 10).stage("book").build());
+
+        report();
+
+        assertThat(versions(received.get(0)))
+                .extracting(version -> version.get("flowVersionId"), version -> version.get("problem"))
+                .containsExactly(
+                        tuple(SampleFlow.id(10).toString(), "SETTING_UNREADABLE"),
+                        tuple(SampleFlow.id(11).toString(), "SETTING_UNREADABLE"));
+    }
+
+    private List<String> reportedIds() {
+        return versions(received.get(0)).stream()
+                .map(version -> (String) version.get("flowVersionId"))
+                .toList();
+    }
+
+    private static String[] ids(int... versions) {
+        return IntStream.of(versions)
+                .mapToObj(version -> SampleFlow.id(version).toString())
+                .toArray(String[]::new);
     }
 
     @Test
@@ -400,7 +474,7 @@ class InstanceReporterTest {
 
         assertThat(versions(received.get(0)))
                 .extracting(version -> version.get("problem"), version -> version.get("usesOlderVersion"))
-                .containsExactlyInAnyOrder(tuple("RULE_UNKNOWN", true), tuple("RULE_UNKNOWN", false));
+                .containsExactly(tuple("RULE_UNKNOWN", true), tuple("RULE_UNKNOWN", false), tuple(null, null));
     }
 
     @Test
@@ -442,7 +516,10 @@ class InstanceReporterTest {
     }
 
     private void requestThatFits(String matcher) {
-        current().flows().get(0).matchers().stream()
+        current()
+                .flows()
+                .get(0)
+                .allMatchers()
                 .filter(known -> matcher.equals(known.toString()))
                 .forEach(known -> known.matchMemory().remember());
     }

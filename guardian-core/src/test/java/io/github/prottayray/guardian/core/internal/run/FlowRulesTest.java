@@ -3,6 +3,7 @@ package io.github.prottayray.guardian.core.internal.run;
 import static io.github.prottayray.guardian.fixture.FlowBuilder.flow;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.prottayray.guardian.core.internal.configuration.EnforcementMode;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import java.time.Duration;
 import java.util.Map;
@@ -10,6 +11,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class FlowRulesTest {
 
@@ -202,7 +204,7 @@ class FlowRulesTest {
 
         assertThat(walk.post("export")).contains(Verdict.RUN_NOT_FOUND);
         assertThat(walk.problems())
-                .containsExactly("its run is from the older version 10, in which this request is no later stage");
+                .containsExactly("its run is from version 10, in which this request is no later stage");
         walk.pass("pay");
         assertThat(walk.post("export")).contains(Verdict.RUN_NOT_FOUND);
     }
@@ -273,15 +275,15 @@ class FlowRulesTest {
         walk.pass("other", "book", "pay");
     }
 
-    @Test
-    void whenFlowIsNotInEffectYet_thenItIsIgnored() {
-        Walk walk = new Walk(
-                flow(1).effectiveAt("2026-12-25T12:01:00Z").stage("book").stage("pay"));
+    @ParameterizedTest
+    @EnumSource(EnforcementMode.class)
+    void whenFirstVersionWaits_thenNothingIsChecked(EnforcementMode mode) {
+        Walk walk =
+                new Walk(flow(1).mode(mode.name()).notStarted().stage("book").stage("pay"));
 
-        walk.pass("pay");
-        walk.waitFor(Duration.ofMinutes(1));
-
-        assertThat(walk.post("pay")).contains(Verdict.RUN_NOT_FOUND);
+        walk.pass("pay", "book");
+        assertThat(walk.numberOfResults()).isZero();
+        assertThat(walk.runs).isEmpty();
     }
 
     @Test
