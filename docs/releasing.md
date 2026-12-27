@@ -70,10 +70,10 @@ Versions follow [Semantic Versioning](https://semver.org). [Decision 37](decisio
 
 1. Make sure that CI and the workflow "Vulnerabilities" are green for the newest commit on `main`.
 2. In `CHANGELOG.md`, rename `[Unreleased]` to the version and the date, such as `## [1.0.0] - 2027-01-31`, and add an empty `[Unreleased]` above. Set the version in the examples of `README.md`. For 1.0.0, also remove what README and `SECURITY.md` say about not being published. Commit and push it, and wait for CI.
-3. Tag this commit. The number after `v` becomes the version:
+3. Tag this commit, signed with your key. The number after `v` becomes the version:
 
    ```bash
-   git tag -a v1.0.0 -m "Version 1.0.0"
+   git tag -s v1.0.0 -m "Version 1.0.0"
    ```
 
    ```bash
