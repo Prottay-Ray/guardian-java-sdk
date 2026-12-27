@@ -1072,7 +1072,7 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 
 - Nobody has checked a file that was written by hand. So the test does not start when anything is wrong: an unknown field, a rule that the server checks for the graph, an expression that does not compile, or no stage of this service. In production, a broken version only affects its flow, but a test that silently checks nothing is worse than one that fails.
 - The server checks more, such as names in expressions. A file that works in tests can still be refused when somebody publishes the flow.
-- **The warnings of the server are left out,** such as the one about an earliest time without effect. The test only refuses a file or accepts it. guardian-server shows the warnings to whoever changes the flow, and `flow-check-examples.json` does not have them either.
+- **The warnings of the server are left out,** such as the one about an earliest time without effect. The test only refuses a file or accepts it. guardian-server shows the warnings to whoever changes the flow. Some cases of `flow-check-examples.json` have a list of them, which the tests of this module ignore.
 - Flows are always enforced. The mode belongs to an environment and not to a version.
 - All files of a test are of one project, because a file does not know its project. So flows with `sharesRequests` share their requests there.
 
