@@ -63,6 +63,15 @@ public final class TestConfiguration implements ConfigurationSource {
         }
     }
 
+    /** The settings name these versions, but the server did not deliver those that are new. */
+    public void publishWithoutVersions(SampleFlow... flows) {
+        try {
+            use(settings(null, Duration.ZERO, flows));
+        } catch (JsonException exception) {
+            throw new IllegalArgumentException(exception);
+        }
+    }
+
     Configuration use(DeliveredSettings settings, SampleFlow... flows) throws JsonException {
         for (SampleFlow flow : flows) {
             versions.add(json(flow.version()));
