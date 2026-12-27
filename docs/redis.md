@@ -53,8 +53,8 @@ A payment provider has no cookie of your user. A **lookup** finds the run by a v
 
 | Stage | Setting in the console | Example |
 |---|---|---|
-| *Pay*, a request of the browser | Index parameters. They read the `context` | `{"payment": [context.paymentId]}` |
-| *Payment result*, the webhook | *Found by lookup*, and lookup parameters. They read the `request` | `{"payment": [request.body.paymentId]}` |
+| *Pay*, a request of the browser | *Make the run findable by*, below *Keep the run*. It reads the `context` | `{"payment": [context.paymentId]}` |
+| *Payment result*, the webhook | *Found by lookup*, and then *Look up by*, below *Find the run*. It reads the `request` | `{"payment": [request.body.paymentId]}` |
 
 The handler of *Pay* puts the ID into the context, with `flowContext.put("paymentId", payment.id())`. After the webhook, the browser goes on with the cookie that it already has. The webhook never gets one.
 

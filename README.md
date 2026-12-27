@@ -49,7 +49,7 @@ Two secrets belong in environment variables. Spring reads them without a line in
 
 **All services of a flow need the same key, and every environment needs its own.** The log shows a fingerprint of it at startup, so you can compare services. [This is how you replace it](docs/operation.md#replace-the-key).
 
-Nothing else is needed: Guardian now checks every request that is a stage of a flow. Start a new flow in the mode `MONITOR`. It blocks nothing, and the log says what it would block.
+Nothing else is needed: Guardian now checks every request that is a stage of a flow. Start a new flow in the mode `MONITOR`, which the console calls "Monitor". It blocks nothing, and the log says what it would block.
 
 ### Pass values on
 
@@ -171,7 +171,7 @@ testImplementation("io.github.prottay-ray:guardian-spring-boot-test:1.0.0-SNAPSH
 
 **Tests that are not about Guardian** need nothing else. The application starts without flows, and every request passes.
 
-**Tests of a flow** use a file with its published version, such as `src/test/resources/flows/booking.json`. In the console, "Download for tests" in the menu of the version gives you this file. [The flow file](docs/flow-file.md) has an example and all rules. The user of a test can begin in the middle of a flow:
+**Tests of a flow** use a file with its published version, such as `src/test/resources/flows/booking.json`. In the console, choose "Export as a file" in the menu of the version, and then "Export". [The flow file](docs/flow-file.md) has an example and all rules. The user of a test can begin in the middle of a flow:
 
 ```java
 import static org.assertj.core.api.Assertions.assertThat;
@@ -248,7 +248,7 @@ The cookies then go to every host below `example.com`. **This has a cost:** each
 
 A request can be a stage of several flows, for example when hotels and tours have the same payment page. **Each flow checks it, and one without a run blocks it.** So a user who books a tour would never get past the hotel flow.
 
-Turn on "Shares requests" in the version of **every** flow that has this request. Then a flow without a run gives way when another flow of the same project allows the request. That flow has to be in `ENFORCE`, and its run has to be from an earlier request. Without any run, the request is still blocked.
+Turn on "Share requests with other flows" in the flow settings of **every** flow that has this request, and publish the new versions. Then a flow without a run gives way when another flow of the same project allows the request. That flow has to be in `ENFORCE`, and its run has to be from an earlier request. Without any run, the request is still blocked.
 
 Flows in `MONITOR` never let a request pass for others, so both flows report `would_block` until they are enforced. [How to enforce flows that share a request](docs/operation.md#flows-that-share-a-request) says what to do.
 
@@ -362,7 +362,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 | A flow needs server-side storage, but the application has none | Enforced flows answer the stages that need it with 503. The log has an error that names them and the missing properties |
 | Redis is down, slow or full | Only the stages that need it are affected: enforced flows answer them with 503. After 5 failures in a row, Guardian asks only every 5 seconds, so requests do not wait. Everything else keeps its speed |
 | Redis fails while your code runs | The user gets your response. The stage does not count, and the log has an error. The user can repeat it |
-| A lookup finds more than one run, or index parameters fail | The request is treated as if it had no run. The log says why |
+| A lookup finds more than one run, or the values that make a run findable cannot be read | The request is treated as if it had no run. The log says why |
 | Redis restarts without its data | The users have to start their flows again |
 | A `RunOwnerProvider` throws an exception or returns null | An enforced flow answers 503. All others let the request pass. The log names the provider and the type of the exception, but not its message, because that could contain the user |
 | Guardian itself has a defect | An enforced flow answers 503. All others let the request pass. The log has an error |

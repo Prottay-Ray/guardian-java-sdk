@@ -87,6 +87,8 @@ When the reason is gone, remove the property and restart. Users whose run broke 
 
 The new mode applies with the next refresh, after 30 seconds at most, also to users who are in the middle of the flow.
 
+The console calls the modes "Monitor", "Enforce" and "No checks". The last one is `DISABLED`.
+
 | Change | Who has to start the flow again |
 |---|---|
 | `MONITOR` to `ENFORCE` | Only users whose run broke a rule. Nobody else notices anything |
