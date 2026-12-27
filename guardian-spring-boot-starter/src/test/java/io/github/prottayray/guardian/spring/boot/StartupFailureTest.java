@@ -6,9 +6,12 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
 import io.github.prottayray.guardian.spring.TestApplication;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -148,20 +151,70 @@ class StartupFailureTest {
     }
 
     @Test
-    void whenServerIsDown_thenMessageNamesItsAddress(CapturedOutput output) {
-        startApplication(
-                "guardian.server-url=http://127.0.0.1:1",
-                "guardian.service-name=booking-service",
-                "guardian.credential-id=42",
-                "guardian.credential-secret=" + WRONG_SECRET,
-                "guardian.keys.k1=" + TestApplication.randomKey(),
-                "guardian.configuration.startup-timeout=0s");
+    void whenServerIsDownAndNothingIsSaved_thenMessageNamesTheRemediesAndUncheckedRequestsLast(CapturedOutput output) {
+        startWithoutServer();
 
         assertThat(output)
                 .contains("The connection to http://127.0.0.1:1 failed: nothing accepts connections there")
-                .contains("Check that guardian-server is running, that guardian.server-url is its address")
+                .contains("There are no saved flows either, because this application saves them nowhere")
+                .containsSubsequence(
+                        "Action:",
+                        "Check that guardian-server is running, that guardian.server-url is its address",
+                        "set guardian.configuration.file to a file that is still there after a restart",
+                        "or connect a Redis with guardian.redis.host",
+                        "Only for development: with guardian.configuration.required=false",
+                        "All requests then pass UNCHECKED")
                 .doesNotContain("guardian.server-url uses http")
                 .doesNotContain(WRONG_SECRET);
+    }
+
+    @Test
+    void whenConfiguredFileIsNotThereYet_thenMessageSaysSo(CapturedOutput output, @TempDir Path directory) {
+        Path file = directory.resolve("guardian.json");
+
+        startWithoutServer("guardian.configuration.file=" + file);
+
+        assertThat(output)
+                .contains("guardian.configuration.file is " + file + ", but this file does not exist yet")
+                .contains("Guardian saves the flows as soon as guardian-server has answered once")
+                .contains("Check that " + file + " is still there after a restart")
+                .doesNotContain("saves them nowhere", "set guardian.configuration.file to");
+    }
+
+    @Test
+    void whenConfiguredFileIsDamaged_thenMessagePointsToTheReason(CapturedOutput output, @TempDir Path directory)
+            throws IOException {
+        Path file = Files.writeString(directory.resolve("guardian.json"), "damaged");
+
+        startWithoutServer("guardian.configuration.file=" + file);
+
+        assertThat(output)
+                .contains("The saved configuration in " + file + " cannot be used. ")
+                .contains("guardian.configuration.file is " + file + ", but this file cannot be used")
+                .doesNotContain("does not exist yet");
+    }
+
+    @Test
+    void whenRedisHasNoFlows_thenMessageNamesIt(CapturedOutput output) {
+        startWithoutServer("guardian.redis.url=redis://127.0.0.1:1");
+
+        assertThat(output)
+                .contains("The saved configuration in the Redis of Guardian cannot be used. ")
+                .contains("The Redis of Guardian has none that can be used")
+                .doesNotContain("saves them nowhere", "guardian.configuration.file is");
+    }
+
+    private static void startWithoutServer(String... properties) {
+        startApplication(Stream.concat(
+                        Stream.of(
+                                "guardian.server-url=http://127.0.0.1:1",
+                                "guardian.service-name=booking-service",
+                                "guardian.credential-id=42",
+                                "guardian.credential-secret=" + WRONG_SECRET,
+                                "guardian.keys.k1=" + TestApplication.randomKey(),
+                                "guardian.configuration.startup-timeout=0s"),
+                        Stream.of(properties))
+                .toArray(String[]::new));
     }
 
     @Test

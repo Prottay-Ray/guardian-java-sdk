@@ -11,10 +11,12 @@ final class ConfigurationLifecycle implements SmartLifecycle {
     private static final int BEFORE_WEB_SERVER = DEFAULT_PHASE - 4096;
 
     private final ConfigurationRefresher refresher;
+    private final MissingCopy missingCopy;
     private volatile boolean running;
 
-    ConfigurationLifecycle(ConfigurationRefresher refresher) {
+    ConfigurationLifecycle(ConfigurationRefresher refresher, MissingCopy missingCopy) {
         this.refresher = refresher;
+        this.missingCopy = missingCopy;
     }
 
     @Override
@@ -23,7 +25,7 @@ final class ConfigurationLifecycle implements SmartLifecycle {
             refresher.start();
             running = true;
         } catch (ConfigurationLoadException exception) {
-            throw new ConfigurationStartupException(exception);
+            throw new ConfigurationStartupException(exception, missingCopy);
         }
     }
 

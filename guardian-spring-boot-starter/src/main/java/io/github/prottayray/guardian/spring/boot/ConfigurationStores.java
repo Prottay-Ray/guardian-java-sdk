@@ -31,7 +31,7 @@ final class ConfigurationStores {
         if (places.isEmpty()) {
             LOG.info(
                     "The Guardian configuration is not saved, so this application cannot start while"
-                            + " guardian-server is down or refuses its credential. Set guardian.configuration.file to change this");
+                            + " guardian-server is down or refuses its credential. Set guardian.configuration.file, or connect a Redis with guardian.redis.host, to change this");
         }
         return List.copyOf(places);
     }

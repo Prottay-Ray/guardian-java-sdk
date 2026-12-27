@@ -173,7 +173,7 @@ The saved copy is not secret, but nobody may change what is enforced. It has an 
 
 - **It is loud.** The log has one error with the reason and what to do. The health is `UNKNOWN` with `refreshFailed`, and the metrics count the failures and show the age, as for a running instance whose refresh fails.
 - **What this costs:** an application whose credential was revoked keeps checking requests with old flows, and no change in the console reaches it. To switch off Guardian there, use `guardian.enabled=false`.
-- Without a saved copy, the application still does not start, unless `guardian.configuration.required=false` allows it.
+- Without a saved copy, the application still does not start, unless `guardian.configuration.required=false` allows it. The error names the ways out in the order in which they help: reach guardian-server, give the application a copy for the next time, and only then this property, because with it all requests pass unchecked.
 
 **Why 10 seconds:** a new instance should wait for a short restart of guardian-server, because the saved flows can be old. Waiting longer only delays a deployment. The limit counts from the first attempt, and an attempt that has begun goes on. With the default `request-timeout` of 5 seconds, a server that accepts connections and never answers delays the start for 11 seconds. It can take longer when `request-timeout` is longer, or when guardian-server answers slowly but does answer. Breaking this off would throw away flows that are about to arrive.
 

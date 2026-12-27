@@ -58,7 +58,8 @@ class RefreshConfiguration {
     }
 
     @Bean
-    ConfigurationLifecycle guardianConfigurationLifecycle(ConfigurationRefresher refresher) {
-        return new ConfigurationLifecycle(refresher);
+    ConfigurationLifecycle guardianConfigurationLifecycle(
+            ConfigurationRefresher refresher, GuardianProperties properties) {
+        return new ConfigurationLifecycle(refresher, MissingCopy.of(properties));
     }
 }

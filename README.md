@@ -349,7 +349,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 
 | Situation | What happens |
 |---|---|
-| guardian-server cannot be reached at startup | The application tries again for about 10 seconds. Then it uses the flows that it saved last, and an error in the log says how old they are and what to do. They are in `guardian.configuration.file` and in the Redis of Guardian, and the newest ones count. The log names their environment. With neither, it tries until `startup-timeout`, and does not start |
+| guardian-server cannot be reached at startup | The application tries again for about 10 seconds. Then it uses the flows that it saved last, and an error in the log says how old they are and what to do. They are in `guardian.configuration.file` and in the Redis of Guardian, and the newest ones count. The log names their environment. With neither, it tries until `startup-timeout`, and does not start. The error says what was missing, for example that the file does not exist yet |
 | A new version adds a stage while users are in the middle of the flow | Their runs keep the old version, and its stages still work. The new stage is blocked for them with `FLOW_RUN_NOT_FOUND`, because their run cannot contain it |
 | guardian-server refuses the credential at startup, or its answer cannot be used | The application uses the saved flows at once, with the same error in the log. Changes in the console do not reach it until this is solved. Without saved flows, it does not start |
 | A new instance gets a request of a run with an older version | It loads older versions in the background, up to 10 seconds after the start. Until then, an enforced flow answers such a request with 503, and Guardian loads the version at once |

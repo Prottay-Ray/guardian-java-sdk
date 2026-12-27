@@ -9,9 +9,9 @@ final class ConfigurationLoadFailureAnalyzer extends AbstractFailureAnalyzer<Con
     protected FailureAnalysis analyze(Throwable rootFailure, ConfigurationStartupException cause) {
         return new FailureAnalysis(
                 cause.getMessage(),
-                cause.getReason().advice()
-                        + " For development without guardian-server, set guardian.configuration.required=false."
-                        + " Requests are then not checked until a configuration can be loaded.",
+                cause.advice()
+                        + "\n\nOnly for development: with guardian.configuration.required=false, the application starts"
+                        + " without flows. All requests then pass UNCHECKED until flows can be loaded.",
                 cause);
     }
 }

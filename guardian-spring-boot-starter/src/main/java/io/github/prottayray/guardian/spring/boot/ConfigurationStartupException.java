@@ -7,14 +7,18 @@ final class ConfigurationStartupException extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
 
-    private final ConfigurationLoadException.Reason reason;
+    private final String advice;
 
-    ConfigurationStartupException(ConfigurationLoadException cause) {
-        super("The first Guardian configuration cannot be loaded. " + cause.getMessage(), cause);
-        this.reason = cause.getReason();
+    ConfigurationStartupException(ConfigurationLoadException cause, MissingCopy missingCopy) {
+        super(
+                "The first Guardian configuration cannot be loaded. " + cause.getMessage() + "\n\n"
+                        + missingCopy.description(),
+                cause);
+        this.advice = cause.getReason().advice() + "\n\n" + missingCopy.advice();
     }
 
-    ConfigurationLoadException.Reason getReason() {
-        return reason;
+    /** What an operator can do, the best first. */
+    String advice() {
+        return advice;
     }
 }
