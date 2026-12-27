@@ -156,6 +156,12 @@ The log has every reason for which requests are refused. When there are many, it
 Flow "Pay for a booking" (12) blocked a request for stage "Pay" of version 7: it cannot follow stage "Book"
 ```
 
+In `MONITOR`, the same line says `would block` instead of `blocked`, and the request passes:
+
+```text
+Flow "Pay for a booking" (12) would block a request for stage "Pay": the request has no cookie of this flow
+```
+
 **The version is the one of the run,** which can be older than the published one: a run keeps the version that it started with. So look at this version in the console when you want to know which rule was meant. There is no version when the request has no run.
 
 When a request check fails, the log names the part that failed. The parts are what `&&` joins:

@@ -6,6 +6,8 @@ A flow file contains one version of a flow as JSON. Tests use it instead of guar
 
 You can also write the file by hand. The names of the fields are those of the API of guardian-server.
 
+**Take it to guardian-console:** choose "Import" next to "New flow". The flow opens in the editor, and nothing is saved before you do it there. The services of the file have to be in the project. Files written by hand work too, whatever text their stages have as `stageKey`.
+
 ## Example
 
 ```json
@@ -76,24 +78,61 @@ A field that is not listed here is an error, so a misspelled name cannot go unno
 | `service` | Yes | The **name** of the service, as in `guardian.service-name`. At least one stage must belong to your application |
 | `type` | No, `API` | Always `API` |
 | `storagePolicy` | Except on last stages | `CLIENT` or `SERVER`. A last stage can only have `SERVER`, and then it counts exactly once |
-| `ttlMs` | Except on last stages | How long the next stage can take. At most 24 hours with `CLIENT`, and 30 days with `SERVER` |
+| `ttlMs` | Except on last stages | How long the next stage can take. At most 24 hours with `CLIENT`, and 30 days with `SERVER`. No stage renews them: while a run is in the cookie, all stages together have 24 hours |
 | `contextWhitelist` | No | The names of the values to keep. Without it, all are kept. `[]` keeps none |
 | `identifier.requestMatcher` | Yes | Which requests are this stage |
 | `identifier.resolutionPolicy` | Yes | `INITIALIZE` on the first stage. On all others `COOKIE_ONLY`, `IDENTIFIER_ONLY` or `COOKIE_OR_IDENTIFIER` |
 | `identifier.lookupParams` | With the last two | By which values of the request to find the run |
 | `identifier.indexParams` | No | By which values of the context the run can be found. Needs `SERVER` |
 | `validator.delayMinMs`, `.delayMaxMs` | No | How long after the stage before. Without `delayMaxMs`, there is no maximum. When the stage before has `CLIENT`, [5 seconds are tolerated](decisions.md#24-stage-ttl) |
-| `validator.repeatMin`, `.repeatMax` | No | How often the stage happens. In a `validator` without `repeatMax`, this is once, or any number of times when the stage has a connector to itself |
-| `validator.requestValidator`, `.responseValidator` | No | The checks |
+| `validator.repeatMin`, `.repeatMax` | No | How often the stage happens. In a `validator` without `repeatMax`, this is once, or any number of times when the stage has a connector to itself. Such a stage always needs a `validator`, which can be `{}` |
+| `validator.requestValidator`, `.responseValidator` | No | The checks. A stage only counts when the response check passes. Without one, the status has to be below 400, so a user can repeat a request that failed |
 
 A connector has `fromStageKey` and `toStageKey`.
+
+## Expressions
+
+Expressions are in [CEL](https://cel.dev). They read what Spring gives to your handler:
+
+| Value | What it is |
+|---|---|
+| `request.method`, `request.path` | Such as `POST` and `/trips/7/payment`, without the context path and the query |
+| `request.segments` | The path as a list of texts. For `/trips/7/payment`, `request.segments[1]` is `"7"` |
+| `request.query`, `request.headers` | Texts by their name. The names of headers are in lower case |
+| `request.body` | The JSON or the form. Without a body, it is an empty map |
+| `response.statusCode`, `response.headers`, `response.body` | Only in `responseValidator` |
+| `context` | What `FlowContext` keeps. Only in checks and `indexParams` |
+
+**A path with an ID** needs a matcher that fits this path and no longer one:
+
+```text
+request.method == 'POST' && request.path.matches('^/trips/[^/]+/payment$')
+```
+
+**Compare the ID with the one of the run,** or a user can start with trip 1 and pay for trip 77. A part of a path is always a text, so turn a number into one:
+
+```text
+request.segments[1] == string(context.tripId)
+```
+
+**Find a run without its cookie** with groups of values that have the same name on both sides. The stage before keeps the value in `indexParams` and needs `SERVER`, and the later stage looks for it in `lookupParams`:
+
+```json
+"indexParams": "{'payment': [context.paymentId]}"
+```
+
+```json
+"lookupParams": "{'payment': [request.body.paymentId]}"
+```
+
+[Let a webhook find its run](redis.md#let-a-webhook-find-its-run) says which values are safe. [Decision 6](decisions.md#6-values-in-expressions) has the exact rules for all values.
 
 ## What is checked
 
 The test does not start when a file is not valid, and the message says why. These rules hold, as in guardian-server:
 
 - There is exactly one first stage and at least one last stage, and every other stage is on a way between them.
-- A stage that can happen more than once has a connector to itself, and only such a stage.
+- A stage that can happen more than once has a connector to itself, and only such a stage. So a last stage happens once, because nothing follows it.
 - The fields above fit together, and all expressions compile.
 
 guardian-server checks more when somebody publishes a flow, for example whether an expression reads a field that no request has. So a file that works in a test can still be refused there.

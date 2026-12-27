@@ -27,6 +27,23 @@ Most applications need nothing more than the [README](../README.md) says. This p
 - **Repeated requests.** With client-side storage, a client can send an older state again and so repeat a stage. It cannot skip one. [Server-side storage](redis.md) prevents this.
 - **Let every request matcher begin with the method and the path,** such as `request.method == 'POST' && request.path.startsWith('/bookings/')`. Guardian then rules out most of them [without running the expression](operation.md#what-it-costs).
 
+## Which processes fit a flow
+
+Ask these questions before you draw one:
+
+| Question | If the answer is yes |
+|---|---|
+| Is there more than 24 hours between two requests? | The stage before needs [server-side storage](redis.md). With a cookie, all requests together have 24 hours at most, and no request renews them |
+| Does the whole process take more than 30 days? | It does not fit into one flow. Leave the late requests out |
+| Does another device, a colleague or another system send a later request? | It does not have the cookie. It has to [find the run by a value](redis.md#let-a-webhook-find-its-run), which needs server-side storage. Guardian then does not check who sends the request |
+| Can one user go through it twice at the same time, for example in two tabs? | Only the run that began last goes on through the cookie. Starting again replaces the one before |
+| Can the last request come again, such as a download or a printout? | The last stage ends the run, so it works only once. Let the flow end one request earlier, and let your code check the rest |
+| Must a request count exactly once? | It needs [server-side storage](redis.md#choose-who-keeps-a-run). With a cookie, a client can send an older state again |
+
+**Server-side storage on the first stage** lets everybody who can call it take room in your Redis. Only choose it when not everybody can, or when you limit how often one client can call it. [What it costs](https://github.com/Prottay-Ray/guardian/blob/main/docs/production.md) is in the guide for production.
+
+If you are not sure, start in `MONITOR`. The flow then blocks nothing, and the log says which requests do not fit.
+
 ## Behind a proxy
 
 `server.forward-headers-strategy` can have any value. Guardian uses neither the host nor the scheme of a request, and its cookies are `Secure` whatever the proxy says. `X-Forwarded-Prefix` does not change what matchers see.

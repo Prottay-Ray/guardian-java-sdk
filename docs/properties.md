@@ -1,5 +1,7 @@
 # Properties
 
+Every property can also come from an environment variable, such as `GUARDIAN_CREDENTIAL_ID` for `guardian.credential-id`. The two secrets always should.
+
 | Property | Default | Purpose |
 |---|---|---|
 | `guardian.server-url` | required | Base URL of guardian-server |

@@ -6,9 +6,20 @@ Your tests need no guardian-server, no keys and no Redis. Add one dependency:
 testImplementation("io.github.prottay-ray:guardian-spring-boot-test:1.0.0-SNAPSHOT")
 ```
 
-**Tests that are not about Guardian** need nothing else. The application starts without flows, and every request passes.
+With Maven:
 
-**Tests of a flow** use a file with its published version, such as `src/test/resources/flows/booking.json`. In the console, choose "Export as a file" in the menu of the version, and then "Export". [The flow file](flow-file.md) has an example and all rules. The user of a test can begin in the middle of a flow:
+```xml
+<dependency>
+    <groupId>io.github.prottay-ray</groupId>
+    <artifactId>guardian-spring-boot-test</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <scope>test</scope>
+</dependency>
+```
+
+**Tests that are not about Guardian** need nothing else, also those with `@WebMvcTest`. The application starts without flows, and every request passes.
+
+**Tests of a flow** use a file with its published version, such as `src/test/resources/flows/booking.json`. In the console, choose "Export as a file" in the menu of the version, and then "Export". If the flow is not in the console yet, [write the file by hand](flow-file.md#example). The user of a test can begin in the middle of a flow:
 
 ```java
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,6 +72,6 @@ class PaymentTest {
 - **Several flows:** list all files in `@GuardianFlows`, and say which one you mean with `user.in("Booking")`. They count as flows of one project.
 - **When an assertion fails,** the message says where the run is, and why Guardian refused the last request.
 
-These are the real filter, rules, expressions and encryption, and server-side storage runs the real scripts in memory. All flows are enforced. What the tests do not show is how your application behaves when Redis fails. For lookups, use other values in each test, because tests of one application context share the runs.
+These are the real filter, rules, expressions and encryption, and server-side storage runs the real scripts in memory. All flows are enforced, so the log says `blocked` where it says [`would block`](operation.md#log) in `MONITOR`. What the tests do not show is how your application behaves when Redis fails. For lookups, send the request without a cookie, and use other values in each test, because tests of one application context share the runs.
 
 A production application cannot use any of this by accident: only the test framework of Spring reads it, and no property switches it on. [Decision 35](decisions.md#35-tests-without-guardian-server) explains the choices.
