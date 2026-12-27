@@ -872,7 +872,7 @@ Guardian must never be the reason why an application is down. The table in secti
 - **A new connection** also when Redis answers `READONLY`. After a failover, the old master is often a replica that still answers. The connection to it stays open, but no run could be saved until somebody restarts the application.
 - **A start without Redis works.** The application waits about 2 seconds for the first connection and then starts with a warning. Guardian tries again every 5 seconds.
 - One script does everything before the handler and one everything after it, so a request waits a few times and not for every step.
-- **Every key expires,** and it is written together with its expiry. A run is stored only after the handler succeeded.
+- **Every key of a run expires,** and it is written together with its expiry. Only [the saved configuration](redis.md#what-is-in-redis) stays. A run is stored only after the handler succeeded.
 
 **Expressions.** A limit for the number of loops is not enough. Measured with CEL 0.16.0 on one computer:
 

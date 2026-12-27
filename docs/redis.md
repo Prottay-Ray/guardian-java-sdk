@@ -36,6 +36,20 @@ Add `+select` for another database than 0. Lettuce also tells Redis its name and
 
 Use a Redis that is separate from the one of guardian-server and from the one of your application.
 
+## What is in Redis
+
+| Key | What it is for | When it expires |
+|---|---|---|
+| `guardian:{environment}:{audience}:run:{run ID}` | The run after a stage with server-side storage, encrypted | 5 seconds after the time that the stage gives the next one, and about 30 days after the start of the run at the latest. It is deleted at once when the run ends or moves to the cookie |
+| `guardian:{environment}:{audience}:lock:{run ID}` | Only one request at a time has the run | After 30 seconds. It is renewed while your code runs, for one hour at most. After the stage, it stays for 5 seconds |
+| `guardian:{environment}:{audience}:visit:{run ID}` | How often the run moved to Redis, so that an old cookie cannot bring it back. Only for flows that use both kinds of storage | When no cookie from before can be used any more, or with the run, whichever is later |
+| `guardian:{environment}:{audience}:index:{hash}` | The IDs of the runs that a lookup finds by one value. The value itself is not readable | With the last run that has the value |
+| `guardian:configuration:{service}/{audience}` | The last flows, one for each service and audience. They are signed, but not encrypted | **Never** |
+
+`{environment}` is the ID of the environment. `{audience}` is empty when the application has none, as in `guardian:1::run:...`. While a request has a run, its keys do not expire.
+
+**The saved configuration does not expire on purpose.** An application has to be able to start from it when guardian-server is down, also after a long outage. It is replaced after every change, so it does not pile up. When you remove a service for good, you can delete its key.
+
 ## What it promises, and what it does not
 
 - A stage counts exactly once in a run when the stage itself, or every stage before it, has server-side storage. This is also true for a last stage: only a marker is stored, that the run has ended. When a stage leads to several stages and all of them have server-side storage, only one of them can be taken. Of two requests at the same time, one gets `FLOW_RUN_BUSY`.
