@@ -20,7 +20,7 @@ record SentRunCheck(
         StageMatcher.Matches matches =
                 version == null ? new StageMatcher.Matches(List.of(), null) : matcher.find(version);
         if (matches.error() != null) {
-            return NewRuns.matcherFailed(flow, matches.error());
+            return NewRuns.matcherFailed(flow, matches.error()).map(result -> result.ofVersion(version.number()));
         }
         List<Stage> candidates = matches.stages().stream()
                 .filter(stage -> stage.findsRunFromClient() || stage.startsRun() && version.hasPredecessor(stage))

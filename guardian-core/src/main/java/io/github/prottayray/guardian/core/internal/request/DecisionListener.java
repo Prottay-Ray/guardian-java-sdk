@@ -1,9 +1,9 @@
 package io.github.prottayray.guardian.core.internal.request;
 
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
-import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.Rule;
+import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -21,10 +21,10 @@ public interface DecisionListener {
      *
      * @param failed why the stage does not count, null when it is done
      */
-    default void handled(Flow flow, Stage stage, @Nullable Rule failed) {}
+    default void handled(Flow flow, StageExecution execution, @Nullable Rule failed) {}
 
     /** The application handled a stage, but its run could not be saved. */
-    default void unsaved(Flow flow, Stage stage) {}
+    default void unsaved(Flow flow, StageExecution execution) {}
 
     /** Tells several listeners. One that throws an exception harms neither the request nor the others. */
     static DecisionListener all(List<DecisionListener> listeners) {

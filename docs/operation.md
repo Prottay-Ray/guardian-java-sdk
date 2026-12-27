@@ -18,7 +18,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 | Which keys does this instance accept, and which one does it use? | `guardian_keys` has the value 1 for each key, with the labels `key_id`, `fingerprint` and `active`. [Compare them when you replace a key](#replace-the-key) |
 | Did a `FlowRefusalListener` miss something? | `guardian_refusals_dropped_total` |
 
-These are the names in Prometheus. In Micrometer, they have dots, such as `guardian.requests`. Flows are in the labels `flow` and `flow_id`, and stages in `stage`. No label contains a value of a request, a user or a run.
+These are the names in Prometheus. In Micrometer, they have dots, such as `guardian.requests`. Flows are in the labels `flow` and `flow_id`, stages in `stage`, and versions in `version`. No label contains a value of a request, a user or a run.
 
 The label `reason` of `guardian_requests_total`:
 
@@ -46,6 +46,31 @@ guardian_unusable_versions > 0
 guardian_unreadable_settings > 0
 increase(guardian_stages_total{result="not_saved"}[10m]) > 0
 ```
+
+### Traffic of each version
+
+`guardian_requests_total` and `guardian_stages_total` have the label `version`, with the number that the console shows, such as `7`:
+
+| The request | `version` |
+|---|---|
+| Has a run | The version of the run, which can be older than the published one |
+| Starts a run, or has none that it can continue | The version that new runs use |
+| Has a run whose version nobody knows, or comes while this application can use no version. For example, a version is not loaded yet, or Redis does not answer | `unknown` |
+
+This shows how many requests per second each version of a flow gets, over all instances:
+
+```text
+sum by (flow, flow_id, version) (rate(guardian_requests_total[5m]))
+```
+
+After a publication, the new version rises and the old one falls to nothing, once its last runs have ended. This shows whether a new version blocks a larger part of its requests than the one before:
+
+```text
+sum by (flow, flow_id, version) (rate(guardian_requests_total{result=~"blocked|would_block"}[5m]))
+  / sum by (flow, flow_id, version) (rate(guardian_requests_total[5m]))
+```
+
+**A series only exists after its first request, and goes away with its version:** when no run can have the version any more, or when the flow is renamed or no longer runs here. [What the series cost](#series-of-the-metrics) says how many there can be.
 
 ### When a version cannot be used
 
@@ -264,6 +289,19 @@ The flows themselves need little memory:
 Measured with `./gradlew measureMemory` and Java 17. Guardian only keeps versions that a run can still have, at most 31 days after they were replaced.
 
 **Let every request matcher begin with the method and the path,** such as `request.method == 'POST' && request.path.startsWith('/bookings/')`. Guardian then rules out most of them without running the expression. It understands `==`, `startsWith` and `endsWith` with a fixed text, and `==` with a part of `request.segments` or their number, joined with `&&` and `||`. Any other matcher, for example with `matches`, costs about 0.002 ms for every request of the application.
+
+### Series of the metrics
+
+Each instance has its own series. A stage of a version has two when all goes well, `allowed` and `done`, and one more for each other result and reason that happens. Only versions that had requests count:
+
+| 50 flows with 15 stages | Series |
+|---|---|
+| One version of each flow has requests | 1,500 |
+| 20 versions of each flow had requests at every stage | 30,000 |
+
+30,000 series need 18 MB of memory in the application, and Prometheus loads 3.6 MB in 0.06 s. They make no request slower. This many are rare: 20 versions are only there at once when somebody publishes the flow 20 times in a month.
+
+When they are too many for your Prometheus, take the label `version` away from these two metrics with a `MeterFilter` of Micrometer. All versions then share a counter.
 
 ### Start and refresh
 

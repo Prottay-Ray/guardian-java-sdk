@@ -31,7 +31,8 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
         try {
             return result == null ? Optional.empty() : Optional.of(locks.lock(result));
         } catch (RunLockException exception) {
-            return Optional.of(StageLocks.cannotLock(flow, exception, result.stage()));
+            return Optional.of(StageLocks.cannotLock(flow, exception, result.stage()))
+                    .map(refused -> decided(flow, refused));
         }
     }
 
@@ -43,7 +44,7 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
         }
         StageMatcher.Matches matches = matcher.find(version);
         if (matches.error() != null) {
-            return matcherFailed(flow, matches.error());
+            return matcherFailed(flow, matches.error()).map(refused -> decided(flow, refused));
         }
         return matches.stages().stream()
                 .filter(Stage::startsRun)
@@ -74,7 +75,8 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
                 ? uncheckable(flow)
                 : matcher.find(version).stages().stream()
                         .findFirst()
-                        .map(stage -> FlowResult.missingRun(flow, problem, stage, isShared));
+                        .map(stage -> FlowResult.missingRun(flow, problem, stage, isShared)
+                                .forNewRuns(version));
     }
 
     /** Empty when the request is no stage, as far as this instance knows. */
@@ -84,6 +86,10 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
             return matcherFailed(flow, found.error());
         }
         return Optional.ofNullable(found.stage()).map(stage -> FlowResult.uncheckable(flow, stage));
+    }
+
+    private FlowResult decided(Flow flow, FlowResult result) {
+        return flow.versionForNewRuns(now).map(result::forNewRuns).orElse(result);
     }
 
     static Optional<FlowResult> matcherFailed(Flow flow, ExpressionException error) {

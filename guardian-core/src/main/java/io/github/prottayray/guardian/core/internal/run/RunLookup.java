@@ -75,7 +75,8 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
             return runCheck.newRuns()
                     .start(flow)
                     .or(() -> Optional.of(
-                            FlowResult.withoutRun(flow, Verdict.LOOKUP_REFUSED, NewRuns.matcherProblem(error), null)));
+                            FlowResult.withoutRun(flow, Verdict.LOOKUP_REFUSED, NewRuns.matcherProblem(error), null)
+                                    .ofVersion(version.number())));
         }
         StageCandidates candidates = runCheck.candidates(version, run, lock, true);
         List<Stage> stages = answered.stream().map(Question::stage).toList();

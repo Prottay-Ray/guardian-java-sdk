@@ -1,9 +1,9 @@
 package io.github.prottayray.guardian.spring.internal;
 
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
-import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.request.DecisionListener;
 import io.github.prottayray.guardian.core.internal.run.Rule;
+import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import io.github.prottayray.guardian.core.internal.state.InstanceReporter;
 import org.jspecify.annotations.Nullable;
 
@@ -18,10 +18,10 @@ public final class StageReports implements DecisionListener {
     }
 
     @Override
-    public void handled(Flow flow, Stage stage, @Nullable Rule failed) {
+    public void handled(Flow flow, StageExecution execution, @Nullable Rule failed) {
         InstanceReporter known = reporter;
         if (failed == null && known != null) {
-            known.stageDone(stage);
+            known.stageDone(execution.stage());
         }
     }
 }

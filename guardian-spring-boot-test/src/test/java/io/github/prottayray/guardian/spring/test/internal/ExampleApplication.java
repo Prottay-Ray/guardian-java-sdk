@@ -5,7 +5,6 @@ import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRe
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationSource;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.NamedStage;
-import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.core.internal.request.DecisionListener;
@@ -13,6 +12,7 @@ import io.github.prottayray.guardian.core.internal.request.FlowGuard;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.Rule;
+import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import io.github.prottayray.guardian.spring.FlowContext;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletResponse;
@@ -97,8 +97,8 @@ final class ExampleApplication implements AutoCloseable, DecisionListener {
     }
 
     @Override
-    public void handled(Flow flow, Stage stage, @Nullable Rule failed) {
-        hear(failed == null ? "DONE" : "NOT_DONE", stage, failed);
+    public void handled(Flow flow, StageExecution execution, @Nullable Rule failed) {
+        hear(failed == null ? "DONE" : "NOT_DONE", execution.stage(), failed);
     }
 
     private void hear(String what, @Nullable NamedStage stage, @Nullable Rule rule) {

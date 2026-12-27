@@ -105,7 +105,7 @@ public final class GuardedRequest {
                 if (failed == null) {
                     done.put(run, storage.moveOn(run.flowId(), run.execution(), run.values(), clock, log));
                 } else {
-                    listener.handled(run.flow(), run.execution().stage(), failed);
+                    listener.handled(run.flow(), run.execution(), failed);
                 }
             } catch (RunLockException exception) {
                 log.write(
@@ -114,7 +114,7 @@ public final class GuardedRequest {
                         "The run could not be saved after " + run.name() + ": " + exception.getMessage()
                                 + ". The user got the response of the application, and the run is still where it was"
                                 + " before");
-                listener.unsaved(run.flow(), run.execution().stage());
+                listener.unsaved(run.flow(), run.execution());
             } catch (RuntimeException exception) {
                 reportUnsaved(run, exception);
             }
@@ -131,10 +131,10 @@ public final class GuardedRequest {
             List<CookieChange> changes = storage.cookies().fit(request.cookies(), wanted, log);
             done.forEach((run, change) -> {
                 if (change.isEmpty() || changes.contains(change.get())) {
-                    listener.handled(run.flow(), run.execution().stage(), null);
+                    listener.handled(run.flow(), run.execution(), null);
                 } else {
                     // The cookie was too large, so the browser does not get it.
-                    listener.unsaved(run.flow(), run.execution().stage());
+                    listener.unsaved(run.flow(), run.execution());
                 }
             });
             return changes;
@@ -147,8 +147,7 @@ public final class GuardedRequest {
     /** Leaves all runs where they are, because the handler failed. Has no effect after {@link #complete}. */
     public void abandon() {
         if (context.close()) {
-            context.runs()
-                    .forEach(run -> listener.handled(run.flow(), run.execution().stage(), Rule.RESPONSE_STATUS));
+            context.runs().forEach(run -> listener.handled(run.flow(), run.execution(), Rule.RESPONSE_STATUS));
         }
         context.runs().forEach(run -> run.execution().release());
     }
@@ -158,7 +157,7 @@ public final class GuardedRequest {
                 LOG,
                 "The run could not be saved after " + run.name() + ", so the user has to start the flow again",
                 exception);
-        listener.unsaved(run.flow(), run.execution().stage());
+        listener.unsaved(run.flow(), run.execution());
     }
 
     private @Nullable Rule findProblem(RunContext run, int status, Map<String, ?> response) {

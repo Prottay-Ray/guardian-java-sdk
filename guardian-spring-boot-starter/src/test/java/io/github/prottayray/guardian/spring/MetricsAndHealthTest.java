@@ -104,6 +104,51 @@ class MetricsAndHealthTest {
         }
     }
 
+    /** The traffic of each version, and nothing of versions that no run can have any more. */
+    @Test
+    void whenNewVersionIsPublished_thenTrafficIsCountedForEachVersionUntilItIsGone() {
+        SampleFlow oldAlone = bookingFlow().version(10, 10).build();
+        SampleFlow old = bookingFlow().version(10, 11).build();
+        SampleFlow current = bookingFlow().version(11, 11).build();
+        try (TestApplication application = TestApplication.start(
+                List.of(oldAlone), Monitoring.with("guardian.configuration.refresh-interval=1s"))) {
+            Monitoring monitoring = new Monitoring(application);
+            Browser before = application.newBrowser();
+            before.post("/bookings");
+
+            application.publish(List.of(old, current));
+            Monitoring.waitUntil(() -> {
+                application.newBrowser().post("/payments");
+                return versionMetric(monitoring, REQUESTS, 11, "payments", "blocked") != null;
+            });
+            before.post("/payments");
+            application.newBrowser().post("/bookings");
+
+            assertThat(versionMetric(monitoring, REQUESTS, 10, "payments", "allowed"))
+                    .isEqualTo(1);
+            assertThat(versionMetric(monitoring, STAGES, 10, "payments", "done"))
+                    .isEqualTo(1);
+
+            application.publish(List.of(current));
+
+            Monitoring.waitUntil(
+                    () -> monitoring.metrics().stream().noneMatch(line -> line.contains("version=\"10\"")));
+            assertThat(versionMetric(monitoring, REQUESTS, 11, "bookings", "allowed"))
+                    .isEqualTo(1);
+            assertThat(versionMetric(monitoring, STAGES, 11, "bookings", "done"))
+                    .isEqualTo(1);
+        }
+    }
+
+    private static FlowBuilder bookingFlow() {
+        return flow(1).stage("bookings").stage("payments");
+    }
+
+    private static Double versionMetric(Monitoring monitoring, String name, int version, String stage, String result) {
+        return monitoring.metric(
+                name, "version=\"" + version + "\"", "stage=\"" + stage + "\"", "result=\"" + result + "\"");
+    }
+
     /** Somebody who replaces the key compares these lines of all instances after each step. */
     @Test
     void whenKeyIsReplaced_thenMetricShowsWhichKeysAreAcceptedAndWhichIsActive(CapturedOutput output) {
@@ -275,6 +320,7 @@ class MetricsAndHealthTest {
             assertThat(monitoring.metric(
                             REQUESTS,
                             "flow=\"Flow 2\"",
+                            "version=\"unknown\"",
                             "stage=\"status\"",
                             "reason=\"unavailable\"",
                             "result=\"blocked\""))

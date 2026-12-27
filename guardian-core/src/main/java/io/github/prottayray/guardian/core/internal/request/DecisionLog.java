@@ -23,7 +23,7 @@ public final class DecisionLog implements DecisionListener {
     @Override
     public void refused(FlowResult result) {
         String request = describe(result);
-        Long version = result.versionNumber();
+        Long version = result.versionOfRun();
         Problem problem = result.problem();
         log.write(
                 LOG,

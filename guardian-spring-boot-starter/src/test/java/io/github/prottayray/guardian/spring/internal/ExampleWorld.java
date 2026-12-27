@@ -107,8 +107,8 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
     }
 
     @Override
-    public void handled(Flow flow, Stage stage, Rule failed) {
-        hear(failed == null ? "DONE" : "NOT_DONE", stage, failed);
+    public void handled(Flow flow, StageExecution execution, Rule failed) {
+        hear(failed == null ? "DONE" : "NOT_DONE", execution.stage(), failed);
     }
 
     private void hear(String what, NamedStage stage, Rule rule) {

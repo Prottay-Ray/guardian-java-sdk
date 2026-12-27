@@ -9,7 +9,6 @@ import ch.qos.logback.core.read.ListAppender;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationFormat;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationStore;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
-import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.configuration.TestConfiguration;
 import io.github.prottayray.guardian.core.internal.cookie.CookieChange;
 import io.github.prottayray.guardian.core.internal.cookie.CookieSettings;
@@ -23,6 +22,7 @@ import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.Rule;
 import io.github.prottayray.guardian.core.internal.run.RunStore;
+import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.lang.reflect.Proxy;
@@ -79,13 +79,16 @@ class DecisionListenerTest {
         }
 
         @Override
-        public void handled(Flow flow, Stage stage, Rule failed) {
-            heard.add(failed == null ? "done " + stage.name() : "not done " + stage.name() + " " + failed);
+        public void handled(Flow flow, StageExecution execution, Rule failed) {
+            heard.add(
+                    failed == null
+                            ? "done " + execution.stage().name()
+                            : "not done " + execution.stage().name() + " " + failed);
         }
 
         @Override
-        public void unsaved(Flow flow, Stage stage) {
-            heard.add("unsaved " + stage.name());
+        public void unsaved(Flow flow, StageExecution execution) {
+            heard.add("unsaved " + execution.stage().name());
         }
     }
 

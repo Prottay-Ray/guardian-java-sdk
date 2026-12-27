@@ -2,6 +2,7 @@ package io.github.prottayray.guardian.core.internal.run;
 
 import io.github.prottayray.guardian.core.internal.configuration.EnforcementMode;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
+import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
 import io.github.prottayray.guardian.core.internal.configuration.NamedStage;
 import io.github.prottayray.guardian.core.internal.configuration.UncheckableStage;
 import org.jspecify.annotations.Nullable;
@@ -11,7 +12,8 @@ import org.jspecify.annotations.Nullable;
  *
  * @param problem what is wrong. Null when the request is allowed
  * @param stage the stage that the request is, null when this is not certain
- * @param versionNumber the number of the version of its run, null when there is no run or nobody knows its version
+ * @param version null when nobody knows the version of its run, or when there is no run and this instance can use no
+ *     version for new ones
  * @param execution null when the request changes no run
  * @param isShared whether another flow can allow the request instead, because this one has no run for it and shares its
  *     requests
@@ -21,7 +23,7 @@ public record FlowResult(
         Verdict verdict,
         @Nullable Problem problem,
         @Nullable NamedStage stage,
-        @Nullable Long versionNumber,
+        @Nullable DecidingVersion version,
         @Nullable StageExecution execution,
         boolean isShared) {
 
@@ -31,14 +33,20 @@ public record FlowResult(
                 Verdict.ALLOWED,
                 null,
                 execution.stage(),
-                execution.version().number(),
+                new DecidingVersion(execution.version().number(), true),
                 execution,
                 false);
     }
 
     static FlowResult broken(Flow flow, Verdict verdict, Problem problem, StageExecution execution) {
         return new FlowResult(
-                flow, verdict, problem, execution.stage(), execution.version().number(), execution.deviating(), false);
+                flow,
+                verdict,
+                problem,
+                execution.stage(),
+                new DecidingVersion(execution.version().number(), true),
+                execution.deviating(),
+                false);
     }
 
     /** Without an execution, because no run can follow what happens. */
@@ -81,9 +89,26 @@ public record FlowResult(
 
     /** Adds the version of the run, when this result does not know one. */
     FlowResult ofVersion(long number) {
-        return versionNumber != null
-                ? this
-                : new FlowResult(flow, verdict, problem, stage, number, execution, isShared);
+        return versionOfRun() != null ? this : with(new DecidingVersion(number, true));
+    }
+
+    /** Says that the version for new runs decided, because the request has no run that it can continue. */
+    FlowResult forNewRuns(FlowVersion newRuns) {
+        return with(new DecidingVersion(newRuns.number(), false));
+    }
+
+    private FlowResult with(DecidingVersion newVersion) {
+        return new FlowResult(flow, verdict, problem, stage, newVersion, execution, isShared);
+    }
+
+    /** The number of the version of the run, null when there is no run or nobody knows its version. */
+    public @Nullable Long versionOfRun() {
+        return version != null && version.isOfRun() ? version.number() : null;
+    }
+
+    /** The number of the version whose rules decided, null when no version did. */
+    public @Nullable Long versionNumber() {
+        return version == null ? null : version.number();
     }
 
     /** Whether loading the flows again at once can help. */
@@ -95,18 +120,12 @@ public record FlowResult(
     FlowResult withoutHints() {
         return execution == null || !execution.isLookedUp() || verdict == Verdict.ALLOWED
                 ? this
-                : new FlowResult(flow, Verdict.LOOKUP_REFUSED, problem, stage, versionNumber, execution, false);
+                : new FlowResult(flow, Verdict.LOOKUP_REFUSED, problem, stage, version, execution, false);
     }
 
     FlowResult with(RunLock lock) {
         return new FlowResult(
-                flow,
-                verdict,
-                problem,
-                stage,
-                versionNumber,
-                execution == null ? null : execution.with(lock),
-                isShared);
+                flow, verdict, problem, stage, version, execution == null ? null : execution.with(lock), isShared);
     }
 
     /** The lock of the run, null when it has none. */

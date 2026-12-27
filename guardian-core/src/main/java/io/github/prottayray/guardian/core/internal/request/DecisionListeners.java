@@ -1,9 +1,9 @@
 package io.github.prottayray.guardian.core.internal.request;
 
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
-import io.github.prottayray.guardian.core.internal.configuration.Stage;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.Rule;
+import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -34,13 +34,13 @@ final class DecisionListeners implements DecisionListener {
     }
 
     @Override
-    public void handled(Flow flow, Stage stage, @Nullable Rule failed) {
-        tellAll(listener -> listener.handled(flow, stage, failed));
+    public void handled(Flow flow, StageExecution execution, @Nullable Rule failed) {
+        tellAll(listener -> listener.handled(flow, execution, failed));
     }
 
     @Override
-    public void unsaved(Flow flow, Stage stage) {
-        tellAll(listener -> listener.unsaved(flow, stage));
+    public void unsaved(Flow flow, StageExecution execution) {
+        tellAll(listener -> listener.unsaved(flow, execution));
     }
 
     // For example when the application has a filter for metrics that fails.

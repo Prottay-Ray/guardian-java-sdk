@@ -30,7 +30,10 @@ public final class StateMetrics {
         this.registry = registry;
     }
 
-    /** Shows how old the configuration is, how refreshing goes, and which versions cannot be used. */
+    /**
+     * Shows how old the configuration is, how refreshing goes, and which versions cannot be used. Forgets what was
+     * counted for versions that are gone.
+     */
     public void show(ConfigurationRefresher refresher) {
         RefreshHistory history = refresher.history();
         TimeGauge.builder("guardian.configuration.age", history, TimeUnit.SECONDS, StateMetrics::age)
@@ -49,6 +52,7 @@ public final class StateMetrics {
         refresher.tell(configuration -> {
             showUnusable(unusable, configuration);
             showUnreadable(unreadable, configuration);
+            DecisionMetrics.keepOnly(configuration, registry);
         });
     }
 
@@ -71,7 +75,7 @@ public final class StateMetrics {
                 configuration.unusableVersions().stream()
                         .map(version -> MultiGauge.Row.of(
                                 FlowTags.of(version.flowId(), version.flowName())
-                                        .and("version", Long.toString(version.versionNumber()))
+                                        .and(FlowTags.VERSION, Long.toString(version.versionNumber()))
                                         .and("mode", modeOf(version), "effect", nameOf(version.effect())),
                                 1))
                         .toList(),

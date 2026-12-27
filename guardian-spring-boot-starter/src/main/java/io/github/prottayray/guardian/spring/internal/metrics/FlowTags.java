@@ -5,10 +5,14 @@ import io.micrometer.core.instrument.Tags;
 /** How metrics name a flow. */
 final class FlowTags {
 
+    static final String FLOW = "flow";
+    static final String FLOW_ID = "flow.id";
+    static final String VERSION = "version";
+
     private FlowTags() {}
 
     // Two flows can have the same name, and a name can change.
     static Tags of(long id, String name) {
-        return Tags.of("flow", name, "flow.id", Long.toString(id));
+        return Tags.of(FLOW, name, FLOW_ID, Long.toString(id));
     }
 }
