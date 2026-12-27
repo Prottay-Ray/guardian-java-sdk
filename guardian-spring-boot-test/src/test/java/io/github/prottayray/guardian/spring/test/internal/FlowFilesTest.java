@@ -50,6 +50,7 @@ class FlowFilesTest {
             "formatVersion": 1,            |                                   | formatVersion
             "ttlMs": 600000                | "ttl": 600000                     | unknown fields [ttl]
             "repeatMin": 2                 | "repeats": 2                      | unknown fields [repeats]
+            "name": "Open"                 | "name": "Open", "type": "API"     | Stage "Open" has the unknown fields [type]
             "name": "Open"                 | "name": "Try code"                | Several stages have the name "Try code"
             "stageKey": "open"             | "stageKey": "try"                 | Several stages have the stageKey "try"
             "toStageKey": "open"           | "toStageKey": "closed"            | names the stageKey "closed"

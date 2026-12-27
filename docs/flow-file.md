@@ -22,7 +22,6 @@ You can also write the file by hand. The names of the fields are those of the AP
       "stageKey": "10000000-0000-4000-8000-000000000001",
       "name": "Create booking",
       "service": "booking-service",
-      "type": "API",
       "storagePolicy": "CLIENT",
       "ttlMs": 1800000,
       "contextWhitelist": ["bookingId", "price"],
@@ -35,7 +34,6 @@ You can also write the file by hand. The names of the fields are those of the AP
       "stageKey": "10000000-0000-4000-8000-000000000002",
       "name": "Pay",
       "service": "payment-service",
-      "type": "API",
       "identifier": {
         "requestMatcher": "request.method == 'POST' && request.path == '/payments'",
         "resolutionPolicy": "COOKIE_ONLY"
@@ -76,7 +74,6 @@ A field that is not listed here is an error, so a misspelled name cannot go unno
 | `stageKey` | Yes | Names the stage in the connectors. In an exported file it is a UUID. By hand, any text works that no other stage has |
 | `name` | Yes | The name of the stage. Tests use it, so no other stage of the flow can have it. guardian-server refuses such a version too, and does not distinguish between `Pay` and `pay` |
 | `service` | Yes | The **name** of the service, as in `guardian.service-name`. At least one stage must belong to your application |
-| `type` | No, `API` | Always `API` |
 | `storagePolicy` | Except on last stages | `CLIENT` or `SERVER`. A last stage can only have `SERVER`, and then it counts exactly once |
 | `ttlMs` | Except on last stages | How long the next stage can take. At most 24 hours with `CLIENT`, and 30 days with `SERVER`. No stage renews them: while a run is in the cookie, all stages together have 24 hours |
 | `contextWhitelist` | No | The names of the values to keep. Without it, all are kept. `[]` keeps none |

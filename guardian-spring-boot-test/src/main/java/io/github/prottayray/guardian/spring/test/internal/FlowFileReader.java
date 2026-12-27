@@ -23,15 +23,7 @@ final class FlowFileReader {
     private static final Set<String> FLOW = Set.of(
             "formatVersion", NAME, "version", "contextPropagationEnabled", "sharesRequests", "stages", "connectors");
     private static final Set<String> STAGE = Set.of(
-            "stageKey",
-            NAME,
-            "service",
-            "type",
-            "storagePolicy",
-            "ttlMs",
-            "contextWhitelist",
-            "identifier",
-            "validator");
+            "stageKey", NAME, "service", "storagePolicy", "ttlMs", "contextWhitelist", "identifier", "validator");
     private static final Set<String> IDENTIFIER =
             Set.of("requestMatcher", "resolutionPolicy", "lookupParams", "indexParams");
     private static final Set<String> VALIDATOR =
@@ -73,10 +65,6 @@ final class FlowFileReader {
         String name = stage.required(NAME, JsonType.TEXT);
         String place = "Stage \"" + name + "\"";
         requireKnown(stage, place, STAGE);
-        String type = stage.optional("type", JsonType.TEXT).orElse("API");
-        if (!"API".equals(type)) {
-            throw new JsonException(place + " has the unknown type " + type);
-        }
         Optional<JsonObject> validator = stage.optional("validator", JsonType.OBJECT);
         boolean repeats = connectors.contains(new FileConnector(key, key));
         return new FileStage(
