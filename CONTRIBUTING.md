@@ -70,6 +70,11 @@ The build needs Java 17, and Docker for the tests with a real Redis. `GUARDIAN_T
 | ArchUnit | Dependencies between packages, the public API and test names | `ArchitectureTest` in each module |
 | `javac` | Compiler warnings | `-Xlint:all -Werror` |
 
+CI also checks the links between the documents. Run it after you move or rename a heading:
+
+```bash
+python3 .github/check_links.py
+```
 
 Fix findings rather than suppressing them. A suppression needs a comment with its reason.
 
