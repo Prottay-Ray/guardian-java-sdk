@@ -60,6 +60,37 @@ You draw the flow once in [guardian-console](https://github.com/Prottay-Ray/guar
 
 ## Quick start
 
+### With your AI agent
+
+Open the folder of your service, and give this to Claude Code, Codex, Cursor or another agent that can run commands there:
+
+```text
+Connect the Spring Boot service in this folder to Guardian, which makes sure that requests
+arrive in the right order: https://github.com/Prottay-Ray/guardian-java-sdk
+
+1. Check that the service has Java 17 or later, Spring Boot 3.5 or 4, and Spring MVC, not
+   WebFlux. If not, say so and stop. Clone the repository next to this folder. Read its
+   README.md, and applications.md, context.md, flow-file.md and testing.md in docs. Then read
+   docs/connect-a-service.md of https://github.com/Prottay-Ray/guardian.
+2. Look at the endpoints and propose one flow: its stages, the time for each, the values that
+   later requests need, what it would block, and whether it needs a Redis. List the files you
+   want to change. Then stop, ask me, and go on with the next steps only after I agree.
+3. Add the dependencies and the settings, and the code that keeps the values. Never ask for,
+   print or save a secret. Do not stop or change anything that already runs here.
+4. Write the flow as a flow file, and tests for the right order, a wrong order and the ID of
+   somebody else. They need no Guardian server and no secret. Run all tests of the service.
+5. Show me the results, and what only I can do: set up the Redis if the flow needs one, create
+   the service and its credential in the console, import the flow file there as a new flow, set
+   the address of the server, the credential ID and the two secrets as environment variables,
+   finalize the flow, and publish it in Monitor, which blocks nothing. Show the line in the log
+   that then says what Guardian would block. Say how the service starts until then. Never
+   publish, and never switch a flow to Enforce.
+```
+
+The tests show that the flow works before you have set up anything. What is left for you takes a few minutes in the console.
+
+### By hand
+
 You need an application with Spring MVC, and a guardian-server. [This guide](https://github.com/Prottay-Ray/guardian/blob/main/docs/quickstart.md) starts one on your computer, and [this one](https://github.com/Prottay-Ray/guardian/blob/main/docs/connect-a-service.md) goes from an empty application to a blocked request in ten minutes.
 
 **1. Install the SDK.** It is not published yet, so install it into your local Maven repository first. Run this in a copy of this repository:

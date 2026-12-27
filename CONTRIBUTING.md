@@ -141,5 +141,6 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 
 - Commits do one thing each. The message says what changed for the reader and why, in plain English.
 - The README is the front page, and stays short. Rules, tables and longer examples belong in `docs/`. Other repositories link to the headings there, so keep their words.
+- The prompt in the README is for AI agents that know nothing about Guardian. After a change to it, or to a document that it names, give it to a fresh agent in a small service, and see that it gets through without guessing. Correct the document rather than making the prompt longer.
 - The banners in `docs/images/` are drawn by [a script of guardian](https://github.com/Prottay-Ray/guardian/blob/main/CONTRIBUTING.md#banners). Do not edit them here.
 - A document changes in the same commit as the code it describes. A changed decision goes to `docs/decisions.md` first. What matters to users also goes to the Unreleased section of [CHANGELOG.md](CHANGELOG.md).
