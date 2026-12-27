@@ -33,13 +33,13 @@ class TestController {
         this.flowContext = flowContext;
     }
 
-    @PostMapping({"/bookings", "/monitored-bookings", "/disabled-bookings"})
+    @PostMapping({"/bookings", "/monitored-bookings", "/context-only-bookings"})
     Map<String, Object> book() {
         flowContext.put(BOOKING_ID, 42);
         return Map.of("id", 42);
     }
 
-    @PostMapping({"/payments", "/monitored-payments", "/disabled-payments"})
+    @PostMapping({"/payments", "/monitored-payments", "/context-only-payments"})
     Map<String, Object> pay(@RequestBody(required = false) Map<String, Object> payment) {
         return Map.of(
                 "paid", flowContext.get(BOOKING_ID, Long.class).orElse(0L),

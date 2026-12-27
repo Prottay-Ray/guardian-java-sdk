@@ -403,7 +403,7 @@ class LookupTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"MONITOR", "DISABLED"})
+    @ValueSource(strings = {"MONITOR", "CONTEXT_ONLY"})
     void whenAnotherMatcherFailsAndFlowIsNotEnforced_thenRequestPassesAndTheRunStays(String mode) {
         use(paymentsWithRefund().mode(mode));
         Map<String, String> browser = pay("p-1");

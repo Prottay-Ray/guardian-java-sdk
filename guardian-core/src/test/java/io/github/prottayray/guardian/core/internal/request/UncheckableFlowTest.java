@@ -68,9 +68,9 @@ class UncheckableFlowTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void whenFlowChecksNothing_thenRequestsPassInSilence(boolean isDisabled) {
+    void whenFlowChecksNothing_thenRequestsPassInSilence(boolean isContextOnly) {
         FlowBuilder flow = flow(1).stage("book").stage("pay");
-        configuration.publishWithProblems(unusable(isDisabled ? flow.mode("DISABLED") : flow.switchedOff()));
+        configuration.publishWithProblems(unusable(isContextOnly ? flow.mode("CONTEXT_ONLY") : flow.switchedOff()));
 
         send("book");
 

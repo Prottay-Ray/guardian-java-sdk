@@ -35,7 +35,7 @@ public final class DecisionMetrics implements DecisionListener {
 
     @Override
     public void allowed(FlowResult result) {
-        boolean isChecked = result.flow().enforcementMode() != EnforcementMode.DISABLED;
+        boolean isChecked = result.flow().enforcementMode() != EnforcementMode.CONTEXT_ONLY;
         requests.withTags(tags(result.flow(), result.stage())
                         .and(RESULT, isChecked ? "allowed" : "not_checked", REASON, "none"))
                 .increment();

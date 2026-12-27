@@ -126,7 +126,7 @@ class RunsInRedisTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"MONITOR", "DISABLED"})
+    @ValueSource(strings = {"MONITOR", "CONTEXT_ONLY"})
     void whenLastStageStoresItsEndButIsNotEnforced_thenRedisNeverBlocksRequests(String mode) {
         use(flow(1).mode(mode).stage("book").stage("pay", SERVER));
         pass("book");
@@ -305,7 +305,7 @@ class RunsInRedisTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"MONITOR", "DISABLED"})
+    @ValueSource(strings = {"MONITOR", "CONTEXT_ONLY"})
     void whenFlowIsNotEnforced_thenRedisNeverBlocksRequests(String mode) {
         use(flow(1).mode(mode).stage("book", SERVER).stage("pay", SERVER).stage("confirm"));
         world.redis.isDown = true;

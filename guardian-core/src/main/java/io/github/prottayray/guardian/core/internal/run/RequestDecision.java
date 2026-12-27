@@ -34,7 +34,7 @@ public record RequestDecision(List<FlowResult> results) {
     public List<FlowResult> problems() {
         return results.stream()
                 .filter(result -> result.verdict() != Verdict.ALLOWED)
-                .filter(result -> result.flow().enforcementMode() != EnforcementMode.DISABLED)
+                .filter(result -> result.flow().enforcementMode() != EnforcementMode.CONTEXT_ONLY)
                 .filter(result -> results.stream().noneMatch(other -> other.standsInFor(result)))
                 .toList();
     }

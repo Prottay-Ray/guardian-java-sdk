@@ -19,7 +19,7 @@ public enum RefusalReason {
      */
     OWNER,
     /**
-     * The flow is enforced now, but its run broke a rule in {@code MONITOR}, or moved on in {@code DISABLED}, where
+     * The flow is enforced now, but its run broke a rule in {@code MONITOR}, or moved on in {@code CONTEXT_ONLY}, where
      * nothing is checked. The user has to start the flow again.
      */
     BEFORE_ENFORCE,

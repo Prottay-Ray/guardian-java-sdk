@@ -92,7 +92,7 @@ final class ConfigurationReport {
     }
 
     private static String consequenceOf(UnusableVersion unusable) {
-        if (!unusable.enabled() || unusable.enforcementMode() == EnforcementMode.DISABLED) {
+        if (!unusable.enabled() || unusable.enforcementMode() == EnforcementMode.CONTEXT_ONLY) {
             return "The flow checks nothing at the moment, so this changes nothing yet";
         }
         boolean isEnforced = unusable.enforcementMode() == EnforcementMode.ENFORCE;

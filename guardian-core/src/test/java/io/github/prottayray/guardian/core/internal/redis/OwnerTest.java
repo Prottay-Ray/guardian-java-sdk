@@ -225,7 +225,7 @@ class OwnerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"MONITOR, CLIENT", "MONITOR, SERVER", "DISABLED, CLIENT", "DISABLED, SERVER"})
+    @CsvSource({"MONITOR, CLIENT", "MONITOR, SERVER", "CONTEXT_ONLY, CLIENT", "CONTEXT_ONLY, SERVER"})
     void whenFlowIsNotEnforced_thenAnotherUserPassesButSeesAndChangesNothing(String mode, String storage) {
         use(booking(storage).mode(mode));
         pass(ALICE, "book");
@@ -288,7 +288,7 @@ class OwnerTest {
         use(booking("CLIENT").mode("MONITOR"));
         assertThat(send(instance, broken, NO_COOKIES, "book", Map.of()).blockedWith())
                 .isEmpty();
-        use(booking("CLIENT").mode("DISABLED"));
+        use(booking("CLIENT").mode("CONTEXT_ONLY"));
         assertThat(instance.check(request(broken, NO_COOKIES, "book", Map.of())))
                 .isEmpty();
         assertThat(messages())

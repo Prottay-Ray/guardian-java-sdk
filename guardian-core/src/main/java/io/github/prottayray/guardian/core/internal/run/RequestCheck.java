@@ -49,7 +49,7 @@ public final class RequestCheck {
         // Before anything else, so that the time of the answer does not show whether there is a run.
         String unknown = owners.identifyCaller(flow);
         if (unknown != null) {
-            return flow.enforcementMode() == EnforcementMode.DISABLED
+            return flow.enforcementMode() == EnforcementMode.CONTEXT_ONLY
                     ? Optional.empty()
                     : Optional.of(FlowResult.unavailable(flow, unknown));
         }

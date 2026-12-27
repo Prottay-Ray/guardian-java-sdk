@@ -49,7 +49,7 @@ class RedisTest {
                     .build(),
             // The run leaves Redis with the stage.
             flow(3).sharingRequests()
-                    .stage("disabled-bookings", "storagePolicy", "SERVER")
+                    .stage("context-only-bookings", "storagePolicy", "SERVER")
                     .stage("slow-exports")
                     .stage("echo")
                     .build(),
@@ -122,7 +122,7 @@ class RedisTest {
             strings = {
                 "bookings slow-payments",
                 "status?status=200&state=x slow-refunds",
-                "disabled-bookings slow-exports",
+                "context-only-bookings slow-exports",
                 "carts slow-checkouts",
                 "carts slow-checkouts slow-cancellations"
             })

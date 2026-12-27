@@ -31,7 +31,7 @@ import org.slf4j.LoggerFactory;
 class ModeChangeTest {
 
     private static final String[] STORAGES = {"CLIENT", "SERVER"};
-    private static final String[] MODES = {"ENFORCE", "MONITOR", "DISABLED"};
+    private static final String[] MODES = {"ENFORCE", "MONITOR", "CONTEXT_ONLY"};
     private static final int SEARCHED_FLOWS = 300;
     private static final int REQUESTS_PER_FLOW = 60;
 
@@ -68,11 +68,11 @@ class ModeChangeTest {
         "MONITOR, CLIENT, CLIENT, SERVER",
         "MONITOR, SERVER, CLIENT, SERVER",
         "MONITOR, SERVER, SERVER, SERVER",
-        "DISABLED, CLIENT, CLIENT, CLIENT",
-        "DISABLED, CLIENT, SERVER, CLIENT",
-        "DISABLED, CLIENT, CLIENT, SERVER",
-        "DISABLED, SERVER, CLIENT, SERVER",
-        "DISABLED, SERVER, SERVER, SERVER"
+        "CONTEXT_ONLY, CLIENT, CLIENT, CLIENT",
+        "CONTEXT_ONLY, CLIENT, SERVER, CLIENT",
+        "CONTEXT_ONLY, CLIENT, CLIENT, SERVER",
+        "CONTEXT_ONLY, SERVER, CLIENT, SERVER",
+        "CONTEXT_ONLY, SERVER, SERVER, SERVER"
     })
     void whenTooLittleWasPaidBeforeEnforce_thenRunIsBlockedUntilTheUserStartsAgain(
             String mode, String book, String pay, String check) {
@@ -115,7 +115,7 @@ class ModeChangeTest {
     void whenNothingWasChecked_thenRunIsBlockedAlthoughItKeptTheRules() {
         use(payment("ENFORCE", "CLIENT", "CLIENT", "CLIENT"));
         pass("book", 40);
-        world.publish(payment("DISABLED", "CLIENT", "CLIENT", "CLIENT"));
+        world.publish(payment("CONTEXT_ONLY", "CLIENT", "CLIENT", "CLIENT"));
         pass("pay", 40);
         world.publish(payment("MONITOR", "CLIENT", "CLIENT", "CLIENT"));
         pass("check", 40);
@@ -125,17 +125,17 @@ class ModeChangeTest {
     }
 
     @Test
-    void whenRunOnlyWaitedInDisabled_thenItGoesOn() {
+    void whenRunOnlyWaitedInContextOnly_thenItGoesOn() {
         use(payment("ENFORCE", "CLIENT", "SERVER", "CLIENT"));
         pass("book", 40);
-        world.publish(payment("DISABLED", "CLIENT", "SERVER", "CLIENT"));
+        world.publish(payment("CONTEXT_ONLY", "CLIENT", "SERVER", "CLIENT"));
         world.publish(payment("ENFORCE", "CLIENT", "SERVER", "CLIENT"));
 
         pass("pay", 40);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"MONITOR", "DISABLED"})
+    @ValueSource(strings = {"MONITOR", "CONTEXT_ONLY"})
     void whenLookupFindsMarkedRun_thenItLooksLikeNoRun(String mode) {
         use(webhook(mode));
         GuardedRequest payment = send("pay", Map.of("amount", 1));
@@ -194,7 +194,7 @@ class ModeChangeTest {
 
     @Test
     void whenFirstStageRepeats_thenItStartsCleanRunInsteadOfGoingOnWithMarkedOne() {
-        FlowBuilder repeating = flow(1).mode("DISABLED")
+        FlowBuilder repeating = flow(1).mode("CONTEXT_ONLY")
                 .stage("book", "repeatMax", "null")
                 .connect(1, 1)
                 .stage("confirm");
@@ -271,7 +271,7 @@ class ModeChangeTest {
             assertThat(wasClean).isTrue();
             accepted++;
         }
-        request.context().put("clean", wasClean && !"DISABLED".equals(mode) && world.refused.isEmpty());
+        request.context().put("clean", wasClean && !"CONTEXT_ONLY".equals(mode) && world.refused.isEmpty());
         return Optional.of(World.succeed(request, browser));
     }
 

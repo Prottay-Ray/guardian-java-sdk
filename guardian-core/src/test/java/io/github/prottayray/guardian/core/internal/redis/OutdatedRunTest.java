@@ -117,7 +117,7 @@ class OutdatedRunTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"MONITOR", "DISABLED"})
+    @ValueSource(strings = {"MONITOR", "CONTEXT_ONLY"})
     void whenFlowIsNotEnforced_thenRequestPassesWithoutRun(String mode) {
         use(flow(1).mode(mode).stage("book").stage("pay", SERVER));
         pass("book", "pay");
@@ -125,7 +125,7 @@ class OutdatedRunTest {
         GuardedRequest again =
                 instance.check(request(Caller.notAsked(), old, "pay", Map.of())).orElse(null);
 
-        if ("DISABLED".equals(mode)) {
+        if ("CONTEXT_ONLY".equals(mode)) {
             assertThat(world.refused).isEmpty();
         } else {
             assertThat(world.refused).extracting(FlowResult::verdict).containsExactly(Verdict.RUN_OUTDATED);

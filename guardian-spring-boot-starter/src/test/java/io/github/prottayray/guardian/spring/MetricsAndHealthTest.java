@@ -41,9 +41,9 @@ class MetricsAndHealthTest {
                     .stage("monitored-bookings")
                     .stage("monitored-payments")
                     .build(),
-            flow(3).mode("DISABLED")
-                    .stage("disabled-bookings")
-                    .stage("disabled-payments")
+            flow(3).mode("CONTEXT_ONLY")
+                    .stage("context-only-bookings")
+                    .stage("context-only-payments")
                     .build());
 
     private static final List<SampleFlow> FLOWS_IN_REDIS = List.of(
@@ -62,7 +62,7 @@ class MetricsAndHealthTest {
             user.post("/payments", "{\"id\": 2}");
             user.post("/payments", "{\"id\": 1}");
             user.post("/monitored-payments");
-            user.post("/disabled-bookings");
+            user.post("/context-only-bookings");
 
             Monitoring monitoring = new Monitoring(application);
             assertRequests(monitoring, "payments", "blocked", "no_run");
@@ -70,7 +70,7 @@ class MetricsAndHealthTest {
             assertRequests(monitoring, "payments", "allowed", "none");
             assertRequests(monitoring, "status", "blocked", "order");
             assertRequests(monitoring, "monitored-payments", "would_block", "no_run");
-            assertRequests(monitoring, "disabled-bookings", "not_checked", "none");
+            assertRequests(monitoring, "context-only-bookings", "not_checked", "none");
             assertThat(monitoring.metric(REQUESTS, "flow=\"Flow 2\"", "flow_id=\"2\""))
                     .isEqualTo(1);
         }
@@ -242,13 +242,15 @@ class MetricsAndHealthTest {
                 flow(3).version(30, 30)
                         .mode("MONITOR")
                         .stage("monitored-bookings", "requestMatcher", "nonsense(")
-                        .build());
+                        .build(),
+                unusable(flow(4).version(40, 40).mode("CONTEXT_ONLY").stage("context-only-bookings")));
         try (TestApplication application = TestApplication.start(flows, Monitoring.PROPERTIES)) {
             Monitoring monitoring = new Monitoring(application);
 
             requireEffect(monitoring, 1, "enforce", "older_version");
             requireEffect(monitoring, 2, "enforce", "unavailable");
             requireEffect(monitoring, 3, "monitor", "unprotected");
+            requireEffect(monitoring, 4, "context_only", "unavailable");
             assertThat(monitoring.get("health/guardian").body())
                     .contains(
                             UNKNOWN,

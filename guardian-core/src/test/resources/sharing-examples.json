@@ -80,10 +80,10 @@
       ]
     },
     {
-      "name": "a flow with DISABLED does not count",
+      "name": "a flow with CONTEXT_ONLY does not count",
       "flows": [
         {"id": 1, "sharesRequests": true, "stages": [{"name": "hotel"}, {"name": "pay"}]},
-        {"id": 2, "enforcementMode": "DISABLED", "stages": [{"name": "tour"}, {"name": "pay"}]}
+        {"id": 2, "enforcementMode": "CONTEXT_ONLY", "stages": [{"name": "tour"}, {"name": "pay"}]}
       ],
       "steps": [
         {"stage": "tour", "blockedReason": null, "reported": []},

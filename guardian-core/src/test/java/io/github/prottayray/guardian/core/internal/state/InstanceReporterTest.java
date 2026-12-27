@@ -427,7 +427,7 @@ class InstanceReporterTest {
     void whenServiceMonitorsFlow_thenEachOfItsVersionsSaysSo() {
         configuration = new TestConfiguration(Set.of(1L));
         configuration.publish(
-                flow(1).mode("DISABLED").stage("book").build(),
+                flow(1).mode("CONTEXT_ONLY").stage("book").build(),
                 flow(2).stage("pay").build());
 
         report();

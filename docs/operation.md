@@ -6,7 +6,7 @@ With the actuator of Spring Boot, Guardian adds its metrics and health to those 
 
 | Question | Metric |
 |---|---|
-| How many requests does a flow let through, block, or would it block, and why? | `guardian_requests_total`, with the result `allowed`, `blocked`, `would_block` in `MONITOR`, or `not_checked` in `DISABLED` |
+| How many requests does a flow let through, block, or would it block, and why? | `guardian_requests_total`, with the result `allowed`, `blocked`, `would_block` in `MONITOR`, or `not_checked` in `CONTEXT_ONLY` |
 | Do stages succeed, and are their runs saved? | `guardian_stages_total`, with the result `done`, `not_done` when the application failed, or `not_saved` |
 | How much time does Guardian add? | `guardian_overhead_seconds`, with the step `match` for requests of no flow, `check` before your code and `save` after it. The time of your code is not in it, nor the time that a client takes to send the body |
 | Does Redis answer, and how fast? | `guardian_redis_calls_seconds`, with the result `succeeded` or `failed` |
@@ -27,7 +27,7 @@ The label `reason` of `guardian_requests_total`:
 | `no_run` | The user has not started the flow, or the run has expired |
 | `outdated` | The client sent an older state of a run with server-side storage, which has moved on since then or ended. Mostly a step was sent again after it was done |
 | `owner` | The run belongs to another user, or to a user while nobody is signed in |
-| `before_enforce` | The flow is enforced now, but its run broke a rule in `MONITOR`, or moved on in `DISABLED`. The user has to start again |
+| `before_enforce` | The flow is enforced now, but its run broke a rule in `MONITOR`, or moved on in `CONTEXT_ONLY`. The user has to start again |
 | `order`, `repetition` | The stage cannot come now, or not this often |
 | `too_early`, `too_late` | The time since the stage before |
 | `request_check` | The request check failed |
@@ -49,7 +49,7 @@ increase(guardian_stages_total{result="not_saved"}[10m]) > 0
 
 ### When a version cannot be used
 
-This mostly means that the version needs a newer SDK. `guardian_unusable_versions` has two labels that say how urgent it is. `mode` is `enforce`, `monitor`, `disabled`, or `off` for a flow that is switched off, and `effect` is one of these:
+This mostly means that the version needs a newer SDK. `guardian_unusable_versions` has two labels that say how urgent it is. `mode` is `enforce`, `monitor`, `context_only`, or `off` for a flow that is switched off, and `effect` is one of these:
 
 | `effect` | What happens to requests |
 |---|---|
@@ -87,17 +87,17 @@ When the reason is gone, remove the property and restart. Users whose run broke 
 
 The new mode applies with the next refresh, after 30 seconds at most, also to users who are in the middle of the flow.
 
-The console calls the modes "Monitor", "Enforce" and "No checks". The last one is `DISABLED`.
+The console calls the modes "Monitor", "Enforce" and "No checks". The last one is `CONTEXT_ONLY`.
 
 | Change | Who has to start the flow again |
 |---|---|
 | `MONITOR` to `ENFORCE` | Only users whose run broke a rule. Nobody else notices anything |
-| `DISABLED` to `ENFORCE` | Everybody who did a stage in `DISABLED`, because Guardian checked nothing there |
-| To `MONITOR` or `DISABLED` | Nobody |
+| `CONTEXT_ONLY` to `ENFORCE` | Everybody who did a stage in `CONTEXT_ONLY`, because Guardian checked nothing there |
+| To `MONITOR` or `CONTEXT_ONLY` | Nobody |
 
 Without this, somebody could pay too little before the change, and confirm after it. Blocked requests of these runs have the reason `before_enforce`. They end when the users start again, or when their runs expire.
 
-1. **From `DISABLED`, change to `MONITOR` first.** Wait until the runs from before have ended. This takes as long as your flow usually does.
+1. **From `CONTEXT_ONLY`, change to `MONITOR` first.** Wait until the runs from before have ended. This takes as long as your flow usually does.
 2. **In `MONITOR`, look at `guardian_requests_total` with the result `would_block`.** These requests would fail. Correct the flow or the application until only those are left that should fail.
 3. **Change to `ENFORCE`,** and look at `blocked`.
 

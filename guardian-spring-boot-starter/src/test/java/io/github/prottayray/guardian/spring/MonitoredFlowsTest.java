@@ -17,7 +17,7 @@ class MonitoredFlowsTest {
     private static final List<SampleFlow> FLOWS = List.of(
             flow(1).stage("bookings").stage("payments").build(),
             flow(2).stage("monitored-bookings").stage("status").build(),
-            flow(3).mode("DISABLED").stage("disabled-bookings").build());
+            flow(3).mode("CONTEXT_ONLY").stage("context-only-bookings").build());
 
     @Test
     void whenFlowIsMonitoredHere_thenItReportsAndBlocksNothing(CapturedOutput output) {

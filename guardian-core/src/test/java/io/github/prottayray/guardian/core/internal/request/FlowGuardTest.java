@@ -112,7 +112,7 @@ class FlowGuardTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"MONITOR", "DISABLED"})
+    @ValueSource(strings = {"MONITOR", "CONTEXT_ONLY"})
     void whenFlowIsNotEnforced_thenContextNeverThrows(String mode) {
         use(flow(1).mode(mode).stage("book").stage("pay"));
         RequestContext context = send("book").context();

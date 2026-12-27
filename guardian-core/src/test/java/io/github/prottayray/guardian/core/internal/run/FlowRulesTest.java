@@ -339,7 +339,7 @@ class FlowRulesTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"ENFORCE, true, 1", "MONITOR, false, 1", "DISABLED, false, 0"})
+    @CsvSource({"ENFORCE, true, 1", "MONITOR, false, 1", "CONTEXT_ONLY, false, 0"})
     void whenMatcherFails_thenOnlyEnforcedFlowBlocks(String mode, boolean blocked, int problems) {
         Walk walk = new Walk(flow(1).mode(mode)
                 .stage("book", "requestMatcher", "request.body.id == 1")
@@ -377,7 +377,7 @@ class FlowRulesTest {
 
     @Test
     void whenFlowOnlyCarriesContext_thenNothingIsChecked() {
-        Walk walk = new Walk(flow(1).mode("DISABLED")
+        Walk walk = new Walk(flow(1).mode("CONTEXT_ONLY")
                 .stage("book")
                 .stage("pay", "requestValidator", "false", "delayMinMs", "60000")
                 .stage("confirm"));

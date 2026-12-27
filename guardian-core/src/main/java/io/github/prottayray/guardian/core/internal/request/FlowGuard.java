@@ -82,7 +82,7 @@ public final class FlowGuard {
                     LOG,
                     "Checking a request against flow \"" + flow.name() + "\" (" + flow.id() + ") failed",
                     exception);
-            return flow.enforcementMode() == EnforcementMode.DISABLED
+            return flow.enforcementMode() == EnforcementMode.CONTEXT_ONLY
                     ? Optional.empty()
                     : Optional.of(FlowResult.unavailable(flow, "Guardian has a defect"));
         }

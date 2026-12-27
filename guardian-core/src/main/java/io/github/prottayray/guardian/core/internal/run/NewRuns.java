@@ -87,7 +87,7 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
     }
 
     static Optional<FlowResult> matcherFailed(Flow flow, ExpressionException error) {
-        return flow.enforcementMode() == EnforcementMode.DISABLED
+        return flow.enforcementMode() == EnforcementMode.CONTEXT_ONLY
                 ? Optional.empty()
                 : Optional.of(FlowResult.withoutRun(flow, StageCheck.verdictFor(error), matcherProblem(error), null));
     }

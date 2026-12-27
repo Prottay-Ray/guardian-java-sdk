@@ -39,7 +39,9 @@ class RedisFailureTest {
                     .stage("refunds", "storagePolicy", "SERVER")
                     .stage("receipts")
                     .build(),
-            flow(2).stage("disabled-bookings").stage("disabled-payments").build(),
+            flow(2).stage("context-only-bookings")
+                    .stage("context-only-payments")
+                    .build(),
             flow(3).mode("MONITOR")
                     .stage("monitored-bookings", "storagePolicy", "SERVER")
                     .stage("monitored-payments")
@@ -117,8 +119,8 @@ class RedisFailureTest {
         for (int round = 0; round < 50; round++) {
             for (String path : List.of(
                     "/stream",
-                    "/disabled-bookings",
-                    "/disabled-payments",
+                    "/context-only-bookings",
+                    "/context-only-payments",
                     "/bookings",
                     "/monitored-bookings",
                     "/monitored-payments")) {

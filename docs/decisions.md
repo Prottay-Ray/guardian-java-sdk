@@ -209,7 +209,7 @@ A broken version is reported once, with an error in the log that names the flow,
 | Not even that, for at least one stage | Do not start | Pass for this stage, because blocking all requests of the application would be worse. For all other stages 503 | `unprotected` |
 | New runs do not need the version | Use the right one | Only a run that already has it gets 503 | `runs_in_progress` |
 
-- In `MONITOR` these requests pass and are reported, as everything else. In `DISABLED` and for a flow that is switched off, nothing happens.
+- In `MONITOR` these requests pass and are reported, as everything else. In `CONTEXT_ONLY` and for a flow that is switched off, nothing happens.
 - Such a flow never leaves a request to another one, because nobody knows whether the version shares its requests.
 - When a stage is new in the version that cannot be used, and an older version goes on, its requests pass, because the older version does not know this stage. Only a run that another service started with the new version gets 503.
 - These answers do not make Guardian ask guardian-server at once, because only a newer SDK or another version helps.
@@ -364,7 +364,7 @@ CEL reports an error when a request lacks a value that the expression reads.
 | A lookup | The one of the run. The answer is the one for a missing run, unless the version for new runs has the same problem ([decision 30](#30-lookups)) |
 | Nowhere, or a new run starts | The one for new runs |
 
-A matcher that fails only in another version changes nothing. Otherwise a mistake that a new version corrects would block requests until the last run of the old version has ended. In `DISABLED`, the flow is left out for such a request, and its run stays where it is.
+A matcher that fails only in another version changes nothing. Otherwise a mistake that a new version corrects would block requests until the last run of the old version has ended. In `CONTEXT_ONLY`, the flow is left out for such a request, and its run stays where it is.
 
 A matcher cannot block unrelated requests as long as it also tests the method or path: CEL evaluates `false && <error>` to `false`, in either order. A matcher that reads only the body can block them.
 
@@ -383,9 +383,9 @@ The enforcement mode belongs to the environment, and context propagation to the 
 |---|---|---|---|
 | `ENFORCE` | Yes | Yes | Only when everything passes |
 | `MONITOR` | Yes | No | Always, to the stage that really happened |
-| `DISABLED` (context only) | No | No | Always, to the stage that really happened |
+| `CONTEXT_ONLY` | No | No | Always, to the stage that really happened |
 
-**In `MONITOR` and `DISABLED`, Guardian never changes the response, also not when Guardian itself fails.** No request is blocked or answered with an error because of a missing Redis, a broken version, an unreadable cookie or a value that does not fit. A slow Redis can delay a request by the short limits of [decision 28](#28-failures-and-load), and not at all while Guardian pauses.
+**In `MONITOR` and `CONTEXT_ONLY`, Guardian never changes the response, also not when Guardian itself fails.** No request is blocked or answered with an error because of a missing Redis, a broken version, an unreadable cookie or a value that does not fit. A slow Redis can delay a request by the short limits of [decision 28](#28-failures-and-load), and not at all while Guardian pauses.
 
 **Agreed:** in `MONITOR`, record on the run that it deviated, and report each violation once. When no run or more than one is found, report it and change nothing.
 
@@ -395,12 +395,12 @@ An old cookie never brings a run back into Redis, also not in these modes. It is
 
 A mode can change while runs are in progress, and it applies to them at once.
 
-**Changed: `ENFORCE` blocks a run that broke a rule in `MONITOR`, or moved on in `DISABLED`.** Before, only its next step was checked. A review paid 1 instead of 40 in `MONITOR`, and confirmed the booking after the change to `ENFORCE`.
+**Changed: `ENFORCE` blocks a run that broke a rule in `MONITOR`, or moved on in `CONTEXT_ONLY`.** Before, only its next step was checked. A review paid 1 instead of 40 in `MONITOR`, and confirmed the booking after the change to `ENFORCE`.
 
-- **The run has a mark,** in the cookie and in Redis. It gets one when a stage counts that `ENFORCE` would have blocked, and with every stage that counts in `DISABLED`, because nobody checked it. No later stage, storage or mode removes it.
+- **The run has a mark,** in the cookie and in Redis. It gets one when a stage counts that `ENFORCE` would have blocked, and with every stage that counts in `CONTEXT_ONLY`, because nobody checked it. No later stage, storage or mode removes it.
 - **It is a violation with its own reason, `before_enforce`,** in the log, the metrics and for a `FlowRefusalListener`. So an operator can tell these users from those who break a rule now. The client gets `FLOW_VIOLATION`, or `FLOW_RUN_NOT_FOUND` when a lookup found the run.
-- **A new start gives a run without a mark.** In `MONITOR` and `DISABLED`, a first stage that has a connector from the stage before goes on with the old run, and with its mark.
-- **A run that kept all rules in `MONITOR` goes on.** So `MONITOR` before `ENFORCE` is the way that disturbs the fewest users. After `DISABLED`, everybody in the middle of the flow has to start again.
+- **A new start gives a run without a mark.** In `MONITOR` and `CONTEXT_ONLY`, a first stage that has a connector from the stage before goes on with the old run, and with its mark.
+- **A run that kept all rules in `MONITOR` goes on.** So `MONITOR` before `ENFORCE` is the way that disturbs the fewest users. After `CONTEXT_ONLY`, everybody in the middle of the flow has to start again.
 - **A value that does not fit also gives a mark.** In `MONITOR`, `put` leaves it out instead of failing, and the run keeps the older value, such as an earlier price. In `ENFORCE` the handler would have failed.
 - **In `MONITOR`, the mark is not reported again.** Each violation is reported once, as above. So `would_block` does not count the later requests of these runs.
 
@@ -432,7 +432,7 @@ A request can be a stage of several flows, such as `POST /payments` of a hotel f
   - The version that new runs use now has `sharesRequests`.
   - Another flow **stands in** for it. This flow is of the same project, is on, is in `ENFORCE`, allows the request, and has a run from **before** this request, found by the cookie or a lookup.
 - **Starting a run does not count,** because anybody can start one. Two flows that both share and both have no run block together, so they can never excuse each other.
-- **Only a flow in `ENFORCE` stands in.** Otherwise anybody could walk through a flow that nothing checks to get past one that is checked. So publishing a flow in `MONITOR` or `DISABLED` never changes whether a request is blocked.
+- **Only a flow in `ENFORCE` stands in.** Otherwise anybody could walk through a flow that nothing checks to get past one that is checked. So publishing a flow in `MONITOR` or `CONTEXT_ONLY` never changes whether a request is blocked.
 - **The flow that stands in does not need `sharesRequests`.** The setting says what a flow gives up, not what it takes.
 - **The project counts, not the name.** People who can change one flow of a project can change the others too. When a flow moves to another project, this counts from the next refresh on.
 
@@ -440,7 +440,7 @@ A request can be a stage of several flows, such as `POST /payments` of a hotel f
 |---|---|---|
 | Shares, no run | Same project, `ENFORCE`, has a run from before and allows | Passes |
 | Shares, no run | The same, but of another project | Blocked |
-| Shares, no run | The same, but `MONITOR`, `DISABLED` or off | Blocked |
+| Shares, no run | The same, but `MONITOR`, `CONTEXT_ONLY` or off | Blocked |
 | Shares, no run | Has no run either, or starts one with this request | Blocked |
 | Shares, no run | Has a run, but does not allow the request | Blocked |
 | Does not share, no run | Anything | Blocked |
@@ -503,7 +503,7 @@ long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
 - `get` returns a value when all runs of the request agree on it, and fails when they differ. `runs()` gives access to each run.
 - Allowed values are text, booleans, numbers, lists and maps with text keys. Anything else fails at `put`. A whitelist entry names a top-level key.
 - A value that does not fit is refused, see [decision 20](#20-context-too-large).
-- In `MONITOR` and `DISABLED`, `put` never throws. A value that is not allowed or does not fit is left out, and an error in the log says so.
+- In `MONITOR` and `CONTEXT_ONLY`, `put` never throws. A value that is not allowed or does not fit is left out, and an error in the log says so.
 - For a request that no flow covers, `put` has no effect and `get` returns nothing, so the same code works without Guardian.
 - It works on the request thread. Other threads do not see it.
 - `put` fails after the response is on its way, because the value could not be kept any more.
@@ -628,7 +628,7 @@ So after a payment, the run should stay in `SERVER`. *Verify payment* → `CLIEN
 - Only values on the whitelist count. When several flows apply, the value has to fit into each.
 - The message names the flow, the stage, the size of each key, the limit, and what to do: shorten the whitelist, store an ID instead of the data, or use `SERVER`. It never contains a value.
 - `put` belongs before an irreversible step such as a payment, because the exception ends the handler. The documentation says so.
-- In `MONITOR` and `DISABLED` nothing is thrown ([decision 13](#13-context-in-application-code)).
+- In `MONITOR` and `CONTEXT_ONLY` nothing is thrown ([decision 13](#13-context-in-application-code)).
 
 **All cookies together:** a web server refuses a request whose headers are too long, before any filter runs. Tomcat does so from 8 KB. Every request of that user then fails, and Guardian cannot repair it. A flow that has to be started again is bad, but an application that a user cannot reach any more is far worse. Two limits therefore apply before a cookie is set:
 
@@ -723,7 +723,7 @@ The rules are the same for both, and for both storages:
 - **A lookup never gives a run to anybody,** because an index match is not authentication. Otherwise somebody who guesses a value could take the run away from its user.
 - **A webhook has no user,** so a lookup without one is allowed. A signed-in user who finds the run of somebody else gets the same as for no run. Lookups exist for systems without a user. A user who has the value of another one either guessed it or received it from them, and neither makes it their run. A webhook that signs in as a technical user counts as another user, so its application needs a `RunOwnerProvider` that returns nobody for it.
 - **"No run" is the whole answer.** The client gets `FLOW_RUN_NOT_FOUND`, also while a request of the owner is being handled. When the request is the first stage, it starts a new run. Metrics, listeners and the log have the reason `OWNER`, and never the name.
-- **It holds in every mode.** The owner decides which run a request belongs to, not whether a stage may follow. So in `MONITOR` and `DISABLED` too, a request of B does not see the context of A and does not move the run. It is never blocked.
+- **It holds in every mode.** The owner decides which run a request belongs to, not whether a stage may follow. So in `MONITOR` and `CONTEXT_ONLY` too, a request of B does not see the context of A and does not move the run. It is never blocked.
 - **Two users at the same moment:** a run in Redis is locked while its stage is handled, and it is saved with its owner under this lock. The second request is refused as busy, and afterwards it finds a run that belongs to somebody else. With `CLIENT` both have a copy of the cookie, and each copy gets its own owner.
 - **Signing out** makes the run unreachable until the same user signs in again.
 - When the application cannot say who sent a request, because its provider fails, the flow cannot be checked. That is `UNAVAILABLE`, and not "nobody".
@@ -924,7 +924,7 @@ The most expensive expressions that we found, each with a body of 256 KiB, on on
 | Failing conversions, as in the last row, cost more than their length | All loops of an expression together have at most 10,000 rounds |
 | Building the values from JSON, before the expression runs | The body has at most 256 KiB |
 
-**A defect in Guardian:** the filter catches every unexpected exception of its own, and never one of the application. In `MONITOR` and `DISABLED` the request continues, and `MONITOR` reports that it would have been blocked. In `ENFORCE` it is answered with 503, only when it belongs to a stage. Once the handler has run, its response is returned in every mode.
+**A defect in Guardian:** the filter catches every unexpected exception of its own, and never one of the application. In `MONITOR` and `CONTEXT_ONLY` the request continues, and `MONITOR` reports that it would have been blocked. In `ENFORCE` it is answered with 503, only when it belongs to a stage. Once the handler has run, its response is returned in every mode.
 
 ### 29. Coming back from another site
 
@@ -1003,7 +1003,7 @@ A stage with a lookup that stores the run with `CLIENT` contradicts this, becaus
 - **Labels only have values from a limited set:** the name and ID of a flow, the name of a stage, and fixed words. The name is there for people, and the ID because two flows can have the same name. The key of a stage is left out: it is a UUID that tells people nothing, and no two stages of a version have the same name.
 - **`guardian_requests_total` counts what each flow says.** A request that belongs to two flows counts twice. When the first allows it and the second blocks it, both are right about their flow. A flow that leaves the request to another one says nothing ([decision 10](#10-one-request-several-flows)), as in the log.
 - **The reason is the real one, also for a lookup.** The client never sees it, see [decision 30](#30-lookups).
-- **`DISABLED` is `not_checked`.** "Allowed" would claim that somebody looked.
+- **`CONTEXT_ONLY` is `not_checked`.** "Allowed" would claim that somebody looked.
 - **`guardian_overhead_seconds` has the steps before and after the handler separately.** They run at different times and sometimes in different threads. Waiting for the client to send the body is left out, because the application would wait for it too. Waiting for Redis is part of it.
 - **The age of the configuration is infinite when there is none,** so that an alert for an old configuration also covers a missing one.
 - **`guardian_redis_paused` stays 1 until a request gets an answer from Redis again.** Between the attempts, Guardian does not know whether Redis is back.
@@ -1186,7 +1186,7 @@ A flow can have stages in services of several teams, and only the managers of it
 
 **Agreed:** `guardian.monitored-flows=12,15` lets this application only monitor the flows with these IDs, after a restart.
 
-- **It never makes anything stricter.** `ENFORCE` counts as `MONITOR`. `MONITOR`, `DISABLED` and a flow that is switched off stay as they are.
+- **It never makes anything stricter.** `ENFORCE` counts as `MONITOR`. `MONITOR`, `CONTEXT_ONLY` and a flow that is switched off stay as they are.
 - **It is the real `MONITOR`** ([decision 8](#8-monitor-and-context-only-modes)). Problems are reported as `would_block`, runs move on, and one that breaks a rule gets the mark. When the property is removed, `ENFORCE` blocks these runs with `before_enforce`.
 - **Only this application changes.** Other services of the flow go on enforcing it. They also block runs that broke a rule here, because they see the mark. When a whole flow has to stop blocking, set the property in all of its services, or change the mode in the console.
 - **The ID and not the name,** because a name can change, and two flows can have the same one. Every message about a refused request has it after the name of the flow.

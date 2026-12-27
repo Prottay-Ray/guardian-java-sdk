@@ -38,9 +38,9 @@ class ProtectedApplicationTest {
                         .stage("monitored-bookings")
                         .stage("monitored-payments", "requestValidator", SAME_BOOKING)
                         .build(),
-                flow(3).mode("DISABLED")
-                        .stage("disabled-bookings")
-                        .stage("disabled-payments", "requestValidator", SAME_BOOKING)
+                flow(3).mode("CONTEXT_ONLY")
+                        .stage("context-only-bookings")
+                        .stage("context-only-payments", "requestValidator", SAME_BOOKING)
                         .build(),
                 flow(4).stage("huge-context").stage("payments-4").build(),
                 flow(5).mode("MONITOR")
@@ -111,7 +111,7 @@ class ProtectedApplicationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"monitored", "disabled"})
+    @ValueSource(strings = {"monitored", "context-only"})
     void whenFlowIsNotEnforced_thenContextIsStillCarried(String mode) {
         browser.post("/" + mode + "-bookings");
 

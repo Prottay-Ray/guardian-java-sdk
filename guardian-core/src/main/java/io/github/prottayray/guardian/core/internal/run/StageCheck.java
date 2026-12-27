@@ -14,7 +14,7 @@ final class StageCheck {
     private static final String CHECK_FAILED = "its request check failed";
     private static final Problem BEFORE_ENFORCE = new Problem(
             Rule.BEFORE_ENFORCE,
-            "before the flow was enforced, its run broke a rule in MONITOR or moved on in DISABLED, where nothing is"
+            "before the flow was enforced, its run broke a rule in MONITOR or moved on in CONTEXT_ONLY, where nothing is"
                     + " checked. The user has to start the flow again");
 
     private final Map<String, ?> request;
@@ -26,7 +26,7 @@ final class StageCheck {
     }
 
     FlowResult check(Flow flow, StageExecution execution) {
-        if (flow.enforcementMode() == EnforcementMode.DISABLED) {
+        if (flow.enforcementMode() == EnforcementMode.CONTEXT_ONLY) {
             // Nobody knows whether this request keeps the rules, so the run must not count when they are enforced.
             return FlowResult.allowed(flow, execution.deviating());
         }

@@ -51,7 +51,7 @@ For everybody who has to decide whether Guardian is safe enough. Tests send all 
 | Change a cookie, or use one of another flow, environment or audience | It counts as no cookie |
 | Send several cookies with the same name | The first one counts |
 | Send an old cookie again | With client-side storage, a stage can be repeated until the run expires, but never skipped. With server-side storage, it counts once ([decision 27](decisions.md#27-old-cookies)) |
-| Break a rule while the flow is in `MONITOR` or `DISABLED`, and go on in `ENFORCE` | The run is blocked, and has to start again ([decision 8](decisions.md#8-monitor-and-context-only-modes)) |
+| Break a rule while the flow is in `MONITOR` or `CONTEXT_ONLY`, and go on in `ENFORCE` | The run is blocked, and has to start again ([decision 8](decisions.md#8-monitor-and-context-only-modes)) |
 | Start another flow that has the same request | The first flow still blocks it. Only a flow that somebody has set to share its requests gives way, and only to a run from before, of an enforced flow of the same project ([decision 10](decisions.md#10-one-request-several-flows)) |
 | Use the cookie of somebody else | Works, unless [runs belong to their users](users.md) |
 | Send many requests at the same time | With server-side storage, one of them gets the run. With client-side storage, all of them can pass |
@@ -102,7 +102,7 @@ environment       id, name, type DEVELOPMENT | STAGING | PRODUCTION
 audienceId        null when the request had none
 flows[]
   id, projectId, name, enabled   a flow can move to another project
-  enforcementMode     DISABLED | MONITOR | ENFORCE
+  enforcementMode     CONTEXT_ONLY | MONITOR | ENFORCE
   publishedVersionId  for new runs from effectiveAt on
   effectiveAt
   previousVersionId   for new runs until then. Null when there was none
