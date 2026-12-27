@@ -132,7 +132,7 @@ class FlowRulesTest {
     }
 
     @Test
-    void whenRunStartsInCookie_thenNobodyCanGuessItsId() {
+    void whenRunStartsInCookie_thenNobodyCanGuessItsId() throws RunLockException {
         Walk walk = new Walk(flow(1).stage("book").stage("pay"));
 
         RunIds.requireRandom(() -> walk.pass("book").runs.get(1L).id());

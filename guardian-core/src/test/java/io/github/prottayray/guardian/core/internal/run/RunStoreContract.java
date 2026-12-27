@@ -69,7 +69,7 @@ public abstract class RunStoreContract {
     }
 
     @Test
-    void whenRunStartsInStore_thenNobodyCanGuessItsId() {
+    void whenRunStartsInStore_thenNobodyCanGuessItsId() throws RunLockException {
         RunIds.requireRandom(() -> {
             RunLock lock = store.start(FLOW);
             lock.release();
