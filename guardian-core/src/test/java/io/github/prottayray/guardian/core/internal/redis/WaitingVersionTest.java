@@ -17,6 +17,7 @@ import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -143,6 +144,27 @@ class WaitingVersionTest {
                 })));
 
         assertThat(request).isEmpty();
+    }
+
+    /** The cookie only says where the run is, but it has to tell a version that comes later from one that is gone. */
+    @Test
+    void whenRunInRedisHasUnknownVersion_thenTimeSaysWhetherItIsOnlyNew() {
+        startOnlyInFirst(flowWithStore(), flowWithStore());
+        Map<String, String> cookies = pass(first, NOBODY, "book");
+        TestConfiguration without =
+                new TestConfiguration(flowWithStore().version(1, 1).build());
+        FlowGuard third = world.newInstance(without);
+
+        without.askedAt = Instant.ofEpochMilli(world.milliseconds());
+        assertThat(blockedWith(third, cookies, "pay")).contains(Verdict.UNAVAILABLE);
+        assertThat(without.askedForRefresh).hasValue(1);
+
+        without.askedAt = without.askedAt.plusSeconds(6);
+        assertThat(blockedWith(third, cookies, "pay")).contains(Verdict.RUN_NOT_FOUND);
+    }
+
+    private static FlowBuilder flowWithStore() {
+        return flow(1).stage("book", "storagePolicy", "SERVER").stage("pay");
     }
 
     private static FlowBuilder withWebhook() {

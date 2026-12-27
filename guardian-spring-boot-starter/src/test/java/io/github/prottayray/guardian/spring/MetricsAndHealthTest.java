@@ -306,6 +306,26 @@ class MetricsAndHealthTest {
     }
 
     @Test
+    void whenVersionThatWaitsCannotBeUsed_thenMetricAndHealthSaySoAndRequestsPass() {
+        List<SampleFlow> flows = List.of(
+                unusable(flow(1).version(11, 10).waiting(11).stage("bookings").stage("payments")),
+                flow(1).version(10, 10).waiting(11).stage("bookings").build(),
+                unusable(flow(2).version(20, 20).notStarted().stage("monitored-bookings")));
+        try (TestApplication application = TestApplication.start(flows, Monitoring.PROPERTIES)) {
+            Monitoring monitoring = new Monitoring(application);
+            Browser user = application.newBrowser();
+
+            requireEffect(monitoring, 1, "enforce", "waiting");
+            requireEffect(monitoring, 2, "enforce", "waiting");
+            assertThat(monitoring.get("health/guardian").body())
+                    .contains("version 11 of flow \\\"Flow 1\\\" (1): WAITING");
+            for (String path : List.of("/bookings", "/payments", "/monitored-bookings")) {
+                assertThat(user.post(path).statusCode()).as(path).isEqualTo(200);
+            }
+        }
+    }
+
+    @Test
     void whenNoVersionCanBeUsed_thenOnlyEnforcedFlowRefusesRequests() {
         List<SampleFlow> flows = List.of(
                 unusable(flow(2).stage("status")),
