@@ -1,10 +1,27 @@
-# guardian-java-sdk
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.svg">
+    <img src="docs/images/banner-light.svg" alt="Guardian Java SDK. A payment after a booking reaches your code. A payment without a booking is blocked.">
+  </picture>
+</h1>
 
-A library for Spring Boot services that makes sure requests arrive in the right order, such as *create booking → pay → confirm*. It also carries values, such as a booking ID, from one request to the next.
+<p align="center">
+  <a href="https://github.com/Prottay-Ray/guardian-java-sdk/actions/workflows/ci.yml"><img src="https://github.com/Prottay-Ray/guardian-java-sdk/actions/workflows/ci.yml/badge.svg?branch=main" alt="State of CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-2457d6" alt="License: Apache 2.0"></a>
+  <img src="https://img.shields.io/badge/Java-17%2B-0b7a66" alt="Needs Java 17 or later">
+  <img src="https://img.shields.io/badge/Spring_Boot-3.5_%7C_4-0b7a66" alt="Works with Spring Boot 3.5 and 4">
+</p>
 
-[![CI](https://github.com/Prottay-Ray/guardian-java-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/Prottay-Ray/guardian-java-sdk/actions/workflows/ci.yml)
-[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
-[![Java 17 or later](https://img.shields.io/badge/Java-17%2B-blue)](#versions-and-status)
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/context.md">Pass values on</a> ·
+  <a href="docs/testing.md">Test your application</a> ·
+  <a href="docs/properties.md">Properties</a> ·
+  <a href="docs/operation.md">Production</a> ·
+  <a href="docs/troubleshooting.md">When something goes wrong</a>
+</p>
+
+**A library for Spring Boot services that makes sure requests arrive in the right order, such as *create booking → pay → confirm*, and carries values, such as a booking ID, from one request to the next.**
 
 ```mermaid
 sequenceDiagram
@@ -28,12 +45,18 @@ You draw the flow once in [guardian-console](https://github.com/Prottay-Ray/guar
 
 ## What it does
 
-- **Keeps the order.** Each request of a flow is checked before your code runs: its place, its time limits, how often it may come, and your own conditions
-- **Carries values.** What one request stores, a later one can read, also in another service. The user cannot read or change it
-- **Works without a database.** The state of a user in a flow, the **run**, is encrypted in a cookie. Use your own Redis for steps that must count exactly once
-- **Never waits for guardian-server.** No request does, because the flows are already in your service
-- **Can only watch at first.** A new flow can log what it would block, and block nothing
-- **Is easy to test.** Your tests need no guardian-server, no keys and no Redis
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Keeps the order</b><br>Guardian checks each request of a flow before your code runs: its place, its time limits, how often it may come, and your own conditions.</td>
+    <td width="33%" valign="top"><b>Carries values</b><br>What one request stores, a later one can read, also in another service. The user cannot read or change it.</td>
+    <td width="33%" valign="top"><b>Works without a database</b><br>The state of a user in a flow, the <b>run</b>, is encrypted in a cookie. Use your own Redis for steps that must count exactly once.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Never waits for guardian-server</b><br>No request does, because the flows are already in your service.</td>
+    <td valign="top"><b>Can only watch at first</b><br>A new flow can log what it would block, and block nothing.</td>
+    <td valign="top"><b>Is easy to test</b><br>Your tests need no guardian-server, no keys and no Redis.</td>
+  </tr>
+</table>
 
 ## Quick start
 
@@ -51,7 +74,7 @@ You need an application with Spring MVC, and a guardian-server. [This guide](htt
 implementation("io.github.prottay-ray:guardian-spring-boot-starter:1.0.0-SNAPSHOT")
 ```
 
-With Maven:
+With Maven, which looks into the local repository by itself:
 
 ```xml
 <dependency>
@@ -71,7 +94,7 @@ guardian.server-url=https://guardian.example.com
 guardian.credential-id=42
 ```
 
-Two secrets belong in environment variables. Spring reads them without a line in a file:
+Every property can also be an environment variable, such as `GUARDIAN_CREDENTIAL_ID`. The two secrets always belong there:
 
 | Variable | Value |
 |---|---|
@@ -79,6 +102,8 @@ Two secrets belong in environment variables. Spring reads them without a line in
 | `GUARDIAN_KEYS_K1` | A key that protects the cookies. Create it with `openssl rand -base64 32` |
 
 **All services of a flow need the same key, and every environment needs its own.** The log shows a fingerprint of it at startup, so you can compare services. [This is how you replace it](docs/operation.md#replace-the-key).
+
+Without guardian-server and these values, the application does not start. To start it before you have them, set the environment variable `GUARDIAN_ENABLED=false`. Nothing is checked then.
 
 Nothing else is needed: Guardian now checks every request that is a stage of a flow. Start a new flow in the mode `MONITOR`, which the console calls "Monitor". It blocks nothing, and the log says what it would block.
 
@@ -141,7 +166,7 @@ A client that pays without a booking never reaches your code. It gets the status
 |---|---|
 | Java | 17 or later |
 | Spring Boot | 3.5 or 4, as a Servlet application. We recommend Spring Boot 4, because 3.5 [no longer gets free security updates](SECURITY.md) |
-| guardian-server | The same version as the SDK, or a newer one |
+| guardian-server | The same version as the SDK, or a newer one with the same major version |
 | Redis | 6.2 or later, only for [server-side storage](docs/redis.md) |
 
 **Not in version 1:** WebFlux (an application that uses it does not start with Guardian, and says why), stages that are not HTTP requests, parallel branches that wait for each other, Redis Cluster, several cookies, API keys, and a guarantee that business logic runs exactly once.
