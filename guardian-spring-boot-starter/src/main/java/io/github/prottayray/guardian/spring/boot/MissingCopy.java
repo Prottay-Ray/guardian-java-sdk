@@ -23,18 +23,18 @@ record MissingCopy(@Nullable Path file, boolean hasRedis) {
         if (file == null && !hasRedis) {
             return "There are no saved flows either, because this application saves them nowhere.";
         }
-        StringBuilder text = new StringBuilder("There are no saved flows either.");
-        if (file != null) {
-            text.append(" guardian.configuration.file is ").append(file);
-            text.append(
-                    Files.exists(file)
-                            ? ", but this file cannot be used. A warning in the log says why."
-                            : ", but this file does not exist yet.");
-        }
-        if (hasRedis) {
-            text.append(" The Redis of Guardian has none that can be used. If it cannot be read, the log says why.");
-        }
-        return text.toString();
+        return "There are no saved flows either."
+                + (file == null ? "" : describe(file))
+                + (hasRedis
+                        ? " The Redis of Guardian has none that can be used. If it cannot be read, the log says why."
+                        : "");
+    }
+
+    private static String describe(Path file) {
+        return " guardian.configuration.file is " + file
+                + (Files.exists(file)
+                        ? ", but this file cannot be used. A warning in the log says why."
+                        : ", but this file does not exist yet.");
     }
 
     /** What to do so that the next start does not need guardian-server. */
