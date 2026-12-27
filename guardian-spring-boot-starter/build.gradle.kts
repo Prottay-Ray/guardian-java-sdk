@@ -46,7 +46,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-web")
     // Applications that Guardian cannot protect. With both, Spring Boot starts a Servlet application.
     // This one only has to be there. No version for Spring Boot 3.5 is without known vulnerabilities.
-    testImplementation("org.springframework:spring-webflux:7.0.9") { isTransitive = false }
+    testImplementation("org.springframework:spring-webflux:7.1.1") { isTransitive = false }
     testImplementation("io.lettuce:lettuce-core")
     testImplementation(libs.micrometer.prometheus)
     // Old enough to break CEL, if it were not part of guardian-core under other package names.
@@ -61,8 +61,9 @@ dependencies {
             compileOnly("io.netty:$library")
             testImplementation("io.netty:$library")
         }
-        compileOnly("io.projectreactor:reactor-core:3.8.7")
-        testImplementation("io.projectreactor:reactor-core:3.8.7")
+        // The closest to its own 3.7, which has no version without known vulnerabilities.
+        compileOnly("io.projectreactor:reactor-core:3.8.10")
+        testImplementation("io.projectreactor:reactor-core:3.8.10")
         testImplementation("org.apache.logging.log4j:log4j-api:2.26.1")
         testImplementation("org.apache.tomcat.embed:tomcat-embed-core:10.1.63")
     }

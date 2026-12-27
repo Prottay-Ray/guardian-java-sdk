@@ -54,7 +54,8 @@ dependencies {
         for (library in listOf("netty-codec:4.1.137.Final", "netty-handler:4.1.137.Final")) {
             testImplementation("io.netty:$library")
         }
-        testImplementation("io.projectreactor:reactor-core:3.8.7")
+        // The closest to its own 3.7, which has no version without known vulnerabilities.
+        testImplementation("io.projectreactor:reactor-core:3.8.10")
         testImplementation("org.apache.logging.log4j:log4j-api:2.26.1")
         testImplementation("org.apache.tomcat.embed:tomcat-embed-core:10.1.63")
     }

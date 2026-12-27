@@ -23,6 +23,11 @@ updates:
       - dependency-name: "org.apache.logging.log4j:log4j-api"
       - dependency-name: "org.apache.tomcat.embed:*"
       - dependency-name: "org.codehaus.plexus:plexus-utils"
+      # Newer minor versions of these do not belong to Spring Boot 3.5, which we raise them for.
+      - dependency-name: "io.netty:*"
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: "io.projectreactor:*"
+        update-types: [version-update:semver-major, version-update:semver-minor]
       # One key in the catalog for each supported major version.
       - dependency-name: "org.springframework.boot:*"
         update-types: [version-update:semver-major]
