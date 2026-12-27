@@ -37,7 +37,7 @@ The SDK loads its configuration in the background. It never calls guardian-serve
 
 ## What holds against an attacker
 
-For everybody who has to decide whether Guardian is safe enough. Tests send all of these requests to a real server, with Spring Boot 3.5 and 4: `PathAttackTest`, `BodyAttackTest`, `LoadAttackTest`, `RunCookiesTest` and `OldCookieSearchTest`.
+For everybody who has to decide whether Guardian is safe enough. Tests send all of these requests to a real server, with Spring Boot 3.5 and 4: `PathAttackTest`, `PathVariableAttackTest`, `BodyAttackTest`, `LoadAttackTest`, `RunCookiesTest` and `OldCookieSearchTest`.
 
 ### Getting around a flow
 
@@ -60,6 +60,7 @@ For everybody who has to decide whether Guardian is safe enough. Tests send all 
 
 - **A second way to the same handler.** Guardian checks requests of clients, not forwards inside the application. Do not forward to a path that the client chooses. A handler that accepts every method, or paths in capital letters, needs a matcher that does the same.
 - **A handler that reads values differently.** `request.getParameter("action")` returns the first of several values, and `request.query.action` has all of them. A matcher with `request.query.action == 'pay'` misses `action=pay&action=x`. Tell stages apart by the path, and check fields in the `requestValidator`, where a mismatch blocks the request.
+- **A matcher that is narrower than its handler.** Spring reads `+7` and `0x7` as numbers too, so a request with them passes a matcher with `[0-9]+` unchecked. [Write `[^/]+` for a part that changes](applications.md#a-part-of-a-path-that-changes).
 - **Requests that are answered before Guardian,** by a filter with an order below -50.
 
 ### Bringing the application down

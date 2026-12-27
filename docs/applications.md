@@ -44,6 +44,28 @@ Ask these questions before you draw one:
 
 If you are not sure, start in `MONITOR`. The flow then blocks nothing, and the log says which requests do not fit.
 
+## A part of a path that changes
+
+Write `{}` for it in the console, and `[^/]+` in an expression. **A narrower pattern leaves a way around the flow,** because Guardian leaves requests alone that fit no stage:
+
+```text
+request.path.matches('^/rentals/[0-9]+/deposit$')   // POST /rentals/+7/deposit is not checked
+request.path.matches('^/rentals/[^/]+/deposit$')    // every ID is checked
+```
+
+Spring reads many texts as the number 7 for a `@PathVariable long id`, not only `7`. Each of these reaches the handler:
+
+| Spelling | In the address |
+|---|---|
+| With a sign | `+7`, and `-7` as minus 7 |
+| Hexadecimal | `0x7`, `0X7`, `-0x7`, `%237` (which is `#7`), `-%237`, and `+0x7` with Spring Boot 4 |
+| With white space anywhere, which Spring removes | `%207`, `7%20`, `%097`, `7%0A`, `%E2%80%837`, and `1%202` as 12 |
+| Digits of other scripts | `%D9%A7`, `%EF%BC%97` |
+
+A UUID has other spellings too: in capital letters, `a-0-0-0-1` without the zeros, and with white space. For a `String`, every text reaches the handler.
+
+With `[^/]+`, Guardian blocks all of them when the stage before is missing. A request check such as `request.segments[1] == string(context.rentalId)` compares texts, so it only lets the usual spelling pass.
+
 ## Behind a proxy
 
 `server.forward-headers-strategy` can have any value. Guardian uses neither the host nor the scheme of a request, and its cookies are `Secure` whatever the proxy says. `X-Forwarded-Prefix` does not change what matchers see.

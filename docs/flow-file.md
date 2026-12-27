@@ -103,7 +103,7 @@ Expressions are in [CEL](https://cel.dev). They read what Spring gives to your h
 | `response.statusCode`, `response.headers`, `response.body` | Only in `responseValidator` |
 | `context` | What `FlowContext` keeps. Only in checks and `indexParams` |
 
-**A path with an ID** needs a matcher that fits this path and no longer one:
+**A path with an ID** needs `[^/]+` for the ID, which is what the console writes for `{}`. Never write `[0-9]+`: [Spring also reads `+7` or `0x7` as a number](applications.md#a-part-of-a-path-that-changes), and such a request would fit no stage:
 
 ```text
 request.method == 'POST' && request.path.matches('^/trips/[^/]+/payment$')
