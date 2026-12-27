@@ -106,6 +106,8 @@ Expressions are in [CEL](https://cel.dev). They read what Spring gives to your h
 request.method == 'POST' && request.path.matches('^/trips/[^/]+/payment$')
 ```
 
+**A check fails when a value is missing,** for example when the body has no `amount`. The request is then blocked.
+
 **Compare the ID with the one of the run,** or a user can start with trip 1 and pay for trip 77. A part of a path is always a text, so turn a number into one:
 
 ```text

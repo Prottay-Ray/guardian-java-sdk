@@ -66,6 +66,7 @@ class PaymentTest {
 ```
 
 - **Send `user.cookie()` with every request of the user.** It always stays the same, so you never have to take cookies from a response. A request without it comes from somebody else, such as a webhook. With a real port, send `user.cookieHeader()` as the header `Cookie`.
+- **A refused request** mostly gets the status 409, or 503 when Guardian cannot check it. [The answer has a code](blocked-requests.md), such as `FLOW_VIOLATION` for a failed check.
 - **To walk through a flow,** send one request after the other with the same user.
 - **Several services:** the stage in `after` can belong to another service. So the test of one service begins where the one before it stops.
 - **Time:** `user.letTimePass(Duration.ofMinutes(31))` tests cooldowns, limits and expiry without waiting. It makes the run of this user older, so tests can run in parallel.
