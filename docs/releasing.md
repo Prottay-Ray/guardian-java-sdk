@@ -22,7 +22,7 @@ Maven Central wants every file signed. Create the key on your own computer:
 gpg --quick-generate-key "guardian-java-sdk releases <your address>" rsa4096 sign 3y
 ```
 
-- The address becomes public. Use one that may be public.
+- **Create a new key with only one address, and one that may be public.** Do not use a key that you already have. A key shows every address that was ever added to it, also those that you revoked, so it can make a private address or the one of your work public. Nobody can remove it from the key servers again.
 - Choose a long password, and keep it in your password manager.
 - Use this command as it is. It creates a key without subkeys, because Maven Central cannot check signatures of subkeys.
 
