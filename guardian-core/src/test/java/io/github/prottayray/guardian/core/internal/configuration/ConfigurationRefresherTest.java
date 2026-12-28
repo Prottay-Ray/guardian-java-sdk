@@ -301,7 +301,7 @@ class ConfigurationRefresherTest {
 
         server.publish(SampleFlow.of(1, 10));
         loader.load();
-        assertThat(loader.hasToConfirm()).isFalse();
+        assertThat(loader.hasToConfirm()).isTrue();
 
         server.publish(waiting);
         loader.load();
@@ -955,8 +955,7 @@ class ConfigurationRefresherTest {
                 Connections.clientOf(server),
                 List.of(),
                 new RefreshSettings(Duration.ofHours(1), Duration.ofSeconds(5), true, false, Set.of()),
-                Clock.systemUTC(),
-                () -> -1L);
+                new Timing(Clock.systemUTC(), () -> -1L, Timing::newExecutor));
     }
 
     private static ConfigurationStore file(Path path) {

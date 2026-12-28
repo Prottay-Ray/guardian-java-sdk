@@ -184,6 +184,7 @@ The saved copy is not secret, but nobody may change what is enforced. It has an 
 **Agreed:**
 
 - Ask for changes every 30 seconds, minus a random part of up to a fifth, using `If-None-Match`. The first time is at a random moment in the first 10 seconds. Each instance keeps its own pause of 24 to 30 seconds, counted from the end of the last refresh, so instances that started together do not stay together. The same holds after an outage of guardian-server: every instance goes on in its own rhythm. When many hanging requests get their answer at the same moment, the next ones are spread over 6 seconds.
+- Two things make an instance ask earlier: a [version that waits](#5-new-versions-across-services), and a change that guardian-server should know this instance has. After a change, the instance asks once more within a second, with the new `If-None-Match`. So the console shows within seconds who has a new mode, a flow that was switched on or off, or an older version that somebody went back to. The start of an application alone is no reason, because many instances can start together.
 - The answers are packed with gzip, because expressions and IDs repeat a lot. The unpacked answer may have 64 MB at most, so a wrong or evil answer cannot fill the memory of the application. 100 versions have about 0.3 MB.
 - Load the settings of all flows first, and then only the versions that this instance does not have. A version never changes. See [below](#which-versions-are-loaded-when).
 - When a refresh fails, keep the last valid configuration without a time limit. Report its age in health and metrics.
@@ -283,12 +284,13 @@ A flow can span services. If service A starts a run on version 2 before service 
 **What an instance does for a version that waits:**
 
 1. It loads the version with the next refresh, and reports whether it can use it ([decision 39](#39-what-an-instance-reports)).
-2. It asks once more within 2 seconds, with the new `If-None-Match`. This tells the server that the version is there. Without it, every start would take one more interval. The pause is random, because all instances can get here at the same moment. It happens once for each change of the settings, so a proxy that removes the header causes no loop.
-3. The server starts the version, and each instance sees that with its next refresh. **A request whose run already has the version makes it refresh earlier,** within 5 seconds, because such a run proves that the version has started somewhere.
+2. It asks once more within a second, with the new `If-None-Match`. This tells the server that the version is there. Without it, every start would take one more interval. The pause is random, because all instances can get here at the same moment. It happens once for each change of the settings, so a proxy that removes the header causes no loop.
+3. It then asks every 3 to 5 seconds, until the version starts or for 5 minutes. See [below](#asking-more-often-while-a-version-waits).
+4. The server starts the version, and each instance sees that with its next refresh. It asks once more within a second, so that the server knows it too. **A request whose run already has the version makes an instance refresh within 5 seconds,** also when it no longer asks often, because such a run proves that the version has started somewhere.
 
 **A version that waits changes nothing for requests.** Its stages are not looked at, it never causes a 503, and when this application cannot use it, the log only has a warning. Only a run that already has the version is checked with it, because another instance has started that run.
 
-**Instances switch up to 30 seconds apart.** They do not have to agree on a moment:
+**Instances switch up to 5 seconds apart,** and up to 30 seconds when the version has waited for more than 5 minutes, or when guardian-server does not answer in between. They do not have to agree on a moment:
 
 | A request in this time | What happens |
 |---|---|
@@ -307,9 +309,42 @@ A flow can span services. If service A starts a run on version 2 before service 
 
 **Changed:** before, new runs used a version 60 seconds after it was published, on every instance at the same moment. An instance that could not reach guardian-server in this minute did not have the version, and nobody noticed. And everybody else always waited for a minute, although all instances have a version after about 30 seconds.
 
-**How long it takes:** 18 to 28 seconds from the publication to the start, in 9 publications with a real guardian-server and two instances. The refresh interval was 30 seconds. Up to 23 seconds later, both instances used the version. None of 33,000 requests of users who did everything right failed, although they changed between the instances at every step.
+**How long it takes,** with a real guardian-server, two instances and a refresh interval of 30 seconds. Each time is the median of 10 publications, and the longest one:
+
+| | Before | Now |
+|---|---|---|
+| From the publication to the start | 24, at most 30 seconds | 23, at most 28 |
+| From the start until both instances check with the version | 15, at most 25 | 2.6, at most 4.8 |
+| From then until the server knows it | 23, at most 27 | 0.5, at most 1.1 |
+| From the publication until both instances check | 38, at most 53 | 26, at most 31 |
+
+"Before" is the time before an instance [asked more often](#asking-more-often-while-a-version-waits). The first row is nearly all of the time now: until every instance has noticed the publication with its usual refresh. None of 164,000 requests of users who did everything right failed, although they changed between the instances at every step.
 
 **Cost:** one instance that cannot use a version stops its start for all others. The console names it, and somebody decides. Going back to an older version is not affected, because every instance reports that it still has it.
+
+#### Asking more often while a version waits
+
+**Changed:** before, an instance noticed the start of a version with its usual refresh, up to 30 seconds later, and the server heard of it after 30 more. Somebody who tried a request when the console said "started" found that nothing was blocked, and thought that Guardian was broken.
+
+| Rule | Reason |
+|---|---|
+| A pause of 3 to 5 seconds, a new random one each time | guardian-server looks every 2 seconds whether a version can start. Shorter pauses would save little time. The random part keeps many instances apart, also when all of them see the version at the same moment |
+| For 5 minutes, counted from when this instance first saw the version | After that, guardian-server also looks less often, and mostly somebody has to do something. A change to another flow does not start the time again. A newer version does, and so does the same one after its publication was cancelled |
+| Only for a version that this instance can use | The others do not start before the application or the version changes |
+| Not after a refresh or a report that failed | A server that is away or has too much to do gets the usual 24 to 30 seconds. The next refresh that succeeds makes the instance ask often again |
+| Never more than one early refresh is planned, and every refresh replaces it | Otherwise the reasons for a refresh would add up |
+
+**What it costs guardian-server,** with 200 instances of one service:
+
+| | Requests a second |
+|---|---|
+| Nothing waits | 7 |
+| A version waits | 57, nearly all of them without a change and without content |
+| The seconds after its start, when every instance loads the new settings and confirms them | About 80 |
+
+guardian-server has no limit for the number of requests of an SDK. It refuses them when they waited 2 seconds for a thread, and by its own measurements, one server with a single CPU answers 600 in a second. With many more instances, the pauses get longer by themselves, because a refused request counts as one that failed.
+
+**Rejected:** a request that guardian-server only answers when something changes. Every instance would hold a connection and a thread there. **Rejected:** asking more often all the time. It would find a publication earlier, but cost seven times as many requests on every day without one.
 
 #### The first version of a flow
 

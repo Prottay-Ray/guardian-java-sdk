@@ -8,13 +8,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.SplittableRandom;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
-import java.util.random.RandomGenerator;
+import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,13 +25,13 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private static final Logger LOG = LoggerFactory.getLogger(ConfigurationRefresher.class);
     private static final Duration EARLY_REFRESH_PAUSE = Duration.ofSeconds(5);
     // Many instances can have a reason for one more refresh at the same moment.
-    private static final Duration LONGEST_PAUSE_TO_CONFIRM = Duration.ofSeconds(2);
     private static final Duration LONGEST_PAUSE_AFTER_START = Duration.ofSeconds(5);
 
     private final ConfigurationLoader loader;
     private final RefreshSettings settings;
     private final Clock clock;
-    private final RefreshThread thread = new RefreshThread();
+    private final RefreshThread thread;
+    private final QuickRefreshes quickRefreshes;
 
     // After a restart, the last load of the time before may still be ending.
     private final Lock loading = new ReentrantLock();
@@ -40,9 +39,8 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private final RefreshHistory history = new RefreshHistory();
     private final FailureReport report;
     private final FirstLoad firstLoad;
-    private final RandomGenerator random;
     private final AtomicReference<String> startedElsewhere = new AtomicReference<>("");
-    private volatile Consumer<Configuration> reporter = configuration -> {};
+    private volatile Predicate<Configuration> reporter = configuration -> true;
 
     /**
      * Creates the refresher. Nothing is loaded before {@link #start()}.
@@ -51,24 +49,19 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
      */
     public ConfigurationRefresher(
             ConfigurationDelivery delivery, List<ConfigurationStore> stores, RefreshSettings settings, Clock clock) {
-        // Not Random, whose first numbers are alike when the seeds are, as with instances that start at the same
-        // moment.
-        this(delivery, stores, settings, clock, new SplittableRandom());
+        this(delivery, stores, settings, Timing.of(clock));
     }
 
     ConfigurationRefresher(
-            ConfigurationDelivery delivery,
-            List<ConfigurationStore> stores,
-            RefreshSettings settings,
-            Clock clock,
-            RandomGenerator random) {
+            ConfigurationDelivery delivery, List<ConfigurationStore> stores, RefreshSettings settings, Timing timing) {
         this.loader = new ConfigurationLoader(
-                delivery, stores, settings.hasServerSideStorage(), settings.monitoredFlows(), clock);
+                delivery, stores, settings.hasServerSideStorage(), settings.monitoredFlows(), timing.clock());
         this.settings = settings;
-        this.clock = clock;
-        this.random = random;
+        this.clock = timing.clock();
+        this.thread = new RefreshThread(timing);
+        this.quickRefreshes = new QuickRefreshes(settings.hasServerSideStorage(), timing.random());
         this.report = new FailureReport(settings.interval());
-        this.firstLoad = new FirstLoad(loader, history, report, clock, random, Thread::sleep);
+        this.firstLoad = new FirstLoad(loader, history, report, clock, timing.random(), Thread::sleep);
     }
 
     @Override
@@ -89,8 +82,11 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     /**
      * Runs something after every successful refresh, in the same thread. No request waits for that thread. Call it before
      * {@link #start()}.
+     *
+     * @param task returns false when guardian-server did not take what it sent. Then the next refresh comes at the usual
+     *     time
      */
-    public void afterRefresh(Consumer<Configuration> task) {
+    public void afterRefresh(Predicate<Configuration> task) {
         reporter = task;
     }
 
@@ -138,7 +134,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         } finally {
             loading.unlock();
         }
-        thread.start(this::refresh, RefreshTimes.of(settings.interval(), random));
+        thread.start(this::refresh, settings.interval());
     }
 
     @Override
@@ -152,15 +148,18 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private void refresh() {
         loading.lock();
         try {
+            // This one does the same. When it fails, guardian-server gets the usual time to recover.
+            thread.cancelExtra();
             Instant begin = clock.instant();
             loader.load();
             loader.loadOlderVersions();
             history.succeeded(begin, clock.instant());
             report.refreshSucceeded();
-            loader.current().ifPresent(reporter);
-            if (loader.hasToConfirm()) {
-                thread.executeWithin(this::refresh, LONGEST_PAUSE_TO_CONFIRM);
-            }
+            loader.current()
+                    .filter(reporter)
+                    .flatMap(configuration ->
+                            quickRefreshes.pauseAfter(configuration, loader.hasToConfirm(), clock.instant()))
+                    .ifPresent(pause -> thread.executeExtra(this::refresh, pause));
         } catch (ConfigurationLoadException exception) {
             if (thread.isRunning()) {
                 history.failed(exception.getReason());

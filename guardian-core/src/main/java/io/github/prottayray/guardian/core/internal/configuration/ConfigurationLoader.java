@@ -33,6 +33,8 @@ final class ConfigurationLoader {
     private boolean isFromServer;
     // The settings for which guardian-server knows, or gets told, that this instance has all versions.
     private String confirmedSnapshotId = "";
+    // Not at the start, when many instances can keep guardian-server busy, and nobody has changed anything.
+    private boolean hasChanged;
 
     ConfigurationLoader(
             ConfigurationDelivery delivery,
@@ -104,12 +106,12 @@ final class ConfigurationLoader {
 
     /**
      * Whether to ask once more at once. guardian-server only learns from the next request that this instance has all
-     * versions, and one of them waits for that. True only once for the same settings, because a proxy can keep them from
-     * ever being confirmed.
+     * versions or a new mode. A version waits for that, and so does whoever changed something. True only once for the
+     * same settings, because a proxy can keep them from ever being confirmed.
      */
     boolean hasToConfirm() {
         FlowSettings used = settings;
-        if (used == null || !used.hasWaitingVersion() || !versions.hasAll(used.allVersions())) {
+        if (used == null || !(hasChanged || used.hasWaitingVersion()) || !versions.hasAll(used.allVersions())) {
             return false;
         }
         String snapshotId = used.delivered().snapshotId();
@@ -135,6 +137,7 @@ final class ConfigurationLoader {
             if (settings == null || !settings.delivered().snapshotId().equals(delivered.snapshotId())) {
                 // Also when the same settings come back later, for example after a publication was cancelled.
                 confirmedSnapshotId = "";
+                hasChanged = settings != null;
             }
             // When new runs would have none, an older one can go on. One that is missing comes with the next refresh.
             versions.load(delivery, versions.insteadOfUnusable(loaded.flows()));

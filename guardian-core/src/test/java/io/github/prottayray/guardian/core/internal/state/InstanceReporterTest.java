@@ -244,6 +244,22 @@ class InstanceReporterTest {
     }
 
     @Test
+    void whenReportDoesNotArrive_thenReporterSaysSoUntilOneDoes() {
+        assertThat(reporter.report(current())).isTrue();
+        clock.pass(Duration.ofMinutes(5));
+        failure = Optional.of(Reason.UNAVAILABLE);
+        for (int i = 0; i < 5; i++) {
+            assertThat(reporter.report(current())).isFalse();
+        }
+
+        failure = Optional.empty();
+        clock.pass(Duration.ofMinutes(5));
+
+        assertThat(reporter.report(current())).isTrue();
+        assertThat(reporter.report(current())).as("nothing to send").isTrue();
+    }
+
+    @Test
     void whenReportDoesNotArrive_thenItIsSentAgainWithAllStagesAndLoggedOnce() {
         stage("book").requestMatcher().matchMemory().remember();
         failure = Optional.of(Reason.UNREACHABLE);

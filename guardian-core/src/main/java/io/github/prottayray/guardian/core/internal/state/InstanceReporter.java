@@ -62,10 +62,12 @@ public final class InstanceReporter {
     /**
      * Sends a report when something changed, when a stage had its first request, or when the last report is old. Only one
      * thread may call it.
+     *
+     * @return false when guardian-server did not take the last one that it was sent
      */
     // A defect here must not end the refreshes of the flows.
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
-    public void report(Configuration configuration) {
+    public boolean report(Configuration configuration) {
         try {
             Instant now = clock.instant();
             matches.collect(configuration);
@@ -85,6 +87,7 @@ public final class InstanceReporter {
             }
             hasFailed = true;
         }
+        return failedAttempts == 0;
     }
 
     private boolean isNeeded(InstanceState state, Instant now) {
