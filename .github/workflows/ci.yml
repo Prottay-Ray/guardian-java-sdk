@@ -4,41 +4,103 @@ on:
   pull_request:
   push:
     branches: [main]
+  # From release.yml, so that a release checks the same.
+  workflow_call:
+    inputs:
+      fresh:
+        description: Take nothing from a cache, because another run could have put something into it
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A fixed name, because "github.workflow" is the name of the release when that calls this.
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  check:
+  code:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Check the links between the documents
         run: python3 .github/check_links.py
+      - name: Check the scripts
+        run: shellcheck .github/scripts/*.sh
+      - name: Check the workflows
+        uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+      - name: Sign a small bundle, and upload it to a server in this job
+        run: .github/scripts/test-release.sh
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          # The last one is the default.
-          java-version: |
-            25
-            17
-          cache: gradle
-      - name: Run all checks, and the tests with Spring Boot 3.5 and 4
-        run: ./gradlew build
-      - name: Run the tests with the newest Java that has long-term support
-        run: ./gradlew test boot4Test -PtestJavaVersion=25 -Porg.gradle.java.installations.fromEnv=JAVA_HOME_25_X64
-      - name: Keep the test reports of a failed build
+          java-version: 17
+          cache: ${{ !inputs.fresh && 'gradle' || '' }}
+      - name: Compile everything and check the code, without the tests
+        run: ./gradlew build --exclude-task test --exclude-task boot4Test
+      - name: Keep the reports of a failed check
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports
+          name: reports-code
           path: "*/build/reports"
           retention-days: 7
+
+  test:
+    # By far the slowest check, so one job for each combination.
+    name: test (Java ${{ matrix.java }}, Spring Boot ${{ matrix.boot.version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest that the SDK supports, and the newest with long-term support.
+        java: [17, 25]
+        boot:
+          # Also runs the tests of the core, which know no Spring.
+          - { version: "3.5", task: test }
+          - { version: "4", task: boot4Test }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          # The last one is the default. It compiles the code, whatever runs the tests.
+          java-version: |
+            ${{ matrix.java }}
+            17
+          cache: ${{ !inputs.fresh && 'gradle' || '' }}
+      - name: Run the tests
+        run: >-
+          ./gradlew ${{ matrix.boot.task }} -PtestJavaVersion=${{ matrix.java }}
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_${{ matrix.java }}_X64
+      - name: Keep the reports of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-java-${{ matrix.java }}-boot-${{ matrix.boot.version }}
+          path: "*/build/reports"
+          retention-days: 7
+
+  # The rules for main ask only for this one, so they stay the same when a job above gets another name.
+  all-checks:
+    name: all checks
+    if: always()
+    needs: [code, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check that every job was successful
+        run: |
+          echo "$RESULTS"
+          jq --exit-status 'all(.[]; .result == "success")' <<<"$RESULTS" >/dev/null
+        env:
+          RESULTS: ${{ toJSON(needs) }}
