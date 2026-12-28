@@ -14,11 +14,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.slf4j.LoggerFactory;
 
-/**
+/*
  * Searches through many random flows for an order of requests in which a stage next to Redis counts twice. Decision 27
  * explains the rules. The real scripts run, only without a real Redis.
  *
- * <p>For a longer search: {@code ./gradlew :guardian-core:test --tests '*OldCookieSearchTest' -PsearchFlows=20000}
+ * For a longer search: ./gradlew :guardian-core:test --tests '*OldCookieSearchTest' -PsearchFlows=20000
  */
 class OldCookieSearchTest {
 
@@ -45,7 +45,7 @@ class OldCookieSearchTest {
         assertThat(counted).isGreaterThan(FLOWS * ATTACKS_PER_FLOW);
     }
 
-    /** Without these, a search that finds nothing would say nothing. */
+    // Without these, a search that finds nothing would say nothing.
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', textBlock = """
                     the visit number is not compared | (redis.call('GET', KEYS[3]) or '0') ~= ARGV | nil == ARGV

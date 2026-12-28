@@ -19,7 +19,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 
-/** An application hears about refused requests, and nothing that it does with them harms a request. */
 @ExtendWith(OutputCaptureExtension.class)
 class FlowRefusalTest {
 

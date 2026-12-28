@@ -59,7 +59,7 @@ class ArchitectureTest {
                 .check(PRODUCTION_CODE);
     }
 
-    /** Another store or another way to keep runs with the client must not change the rules. */
+    // Another store or another way to keep runs with the client must not change the rules.
     @Test
     void whenRulesAreChecked_thenTheyDoNotKnowWhereRunsAre() {
         noClasses()
@@ -78,7 +78,7 @@ class ArchitectureTest {
                 .check(PRODUCTION_CODE);
     }
 
-    /** Everything that Guardian does at one moment has to use the same time, and tests have to choose it. */
+    // Everything that Guardian does at one moment has to use the same time, and tests have to choose it.
     @Test
     void whenTimeIsNeeded_thenItComesFromTheClockOfTheApplication() {
         noClasses()
@@ -91,7 +91,7 @@ class ArchitectureTest {
                 .check(PRODUCTION_CODE);
     }
 
-    /** Only the pauses between refreshes can use numbers that somebody could guess. */
+    // Only the pauses between refreshes can use numbers that somebody could guess.
     @Test
     void whenSomethingIsRandom_thenItComesFromSecureSource() {
         noClasses()

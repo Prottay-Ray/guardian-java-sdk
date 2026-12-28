@@ -65,7 +65,7 @@ class KeyRingTest {
                 .withMessage(problem);
     }
 
-    /** A space and a tilde are the first and the last printable character. */
+    // A space and a tilde are the first and the last printable character.
     @ParameterizedTest
     @CsvSource({"20, false", "7e, false", "1f, true", "7f, true", "80, true", "ff, true"})
     void whenAllBytesArePrintable_thenKeyIsRefused(String lastByte, boolean isAccepted) {

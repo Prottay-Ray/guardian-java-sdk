@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/**
+/*
  * A client sends a state of its run from before a stage that is already done. Only the answer tells this apart from a
  * request without a run. Whatever else happens is the same for both.
  */
@@ -34,7 +34,7 @@ class OutdatedRunTest {
     private World world;
     private FlowGuard instance;
     private Map<String, String> browser = new HashMap<>();
-    /** The cookies from before the last stage that {@link #pass} did. */
+    // The cookies from before the last stage that pass did.
     private Map<String, String> old = Map.of();
 
     @Test
@@ -136,7 +136,7 @@ class OutdatedRunTest {
         }
     }
 
-    /** Otherwise somebody could use an old state of their own run to find out which values exist. */
+    // Otherwise somebody could use an old state of their own run to find out which values exist.
     @ParameterizedTest
     @ValueSource(strings = {"p-2", "unknown"})
     void whenLookupOfAnotherFlowIsRefused_thenAnswerDoesNotShowWhetherItFoundRun(String guess) {

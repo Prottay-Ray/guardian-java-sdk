@@ -13,7 +13,7 @@ import java.util.Map;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** The vectors are a copy of {@code src/test/resources/hmac-vectors.json} in guardian-server. */
+// The vectors are a copy of hmac-vectors.json in guardian-server.
 class RequestSignerTest {
 
     @ParameterizedTest

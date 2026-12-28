@@ -13,13 +13,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Both services of the example. A property says which one the application is. */
+// Both services of the example. A property says which one the application is.
 @SpringBootConfiguration(proxyBeanMethods = false)
 @EnableAutoConfiguration
 @Import(Shop.Requests.class)
 class Shop {
 
-    /** The module for tests has one too, which must not get in the way. */
+    // The module for tests has one too, which must not get in the way.
     @Bean
     InstantSource shopTime() {
         return InstantSource.system();

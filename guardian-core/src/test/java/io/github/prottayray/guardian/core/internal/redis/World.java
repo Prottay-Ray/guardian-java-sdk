@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** Instances of an application that share one Redis, and the time in which they live. */
+// Instances of an application that share one Redis, and the time in which they live.
 final class World {
 
     private static final long START = Instant.parse("2026-12-25T12:00:00Z").toEpochMilli();
@@ -39,7 +39,7 @@ final class World {
 
     final InMemoryRedis redis = new InMemoryRedis(this::milliseconds);
     final TestConfiguration configuration;
-    /** What flows refused, or would refuse. */
+    // What flows refused, or would refuse.
     final List<FlowResult> refused = new ArrayList<>();
 
     private final LimitedLog log = new LimitedLog();
@@ -62,7 +62,7 @@ final class World {
         return START + passed;
     }
 
-    /** Lets time pass, while the instances renew the locks of their requests. */
+    // The instances renew the locks of their requests meanwhile.
     void waitFor(Duration duration) {
         long end = passed + duration.toMillis();
         while (passed < end) {
@@ -71,7 +71,7 @@ final class World {
         }
     }
 
-    /** Lets time pass while the instances hang, so that they renew nothing. */
+    // The instances hang, so they renew nothing.
     void hangFor(Duration duration) {
         passed += duration.toMillis();
     }
@@ -80,12 +80,11 @@ final class World {
         return newInstance(Duration.ZERO);
     }
 
-    /** Starts an instance that has not heard of the same changes as the others. */
+    // It has not heard of the same changes as the others.
     FlowGuard newInstance(TestConfiguration known) {
         return newInstance(known, Duration.ZERO);
     }
 
-    /** Starts an instance whose clock differs from the one of Redis. */
     FlowGuard newInstance(Duration clockDifference) {
         return newInstance(configuration, clockDifference);
     }
@@ -100,14 +99,13 @@ final class World {
                 log);
     }
 
-    /** What each instance has of its own. The rest is in Redis. */
+    // What each instance has of its own. The rest is in Redis.
     RunStores newStores() {
         PausingScripts scripts =
                 new PausingScripts(redis, () -> Duration.ofMillis(passed).toNanos());
         return scope -> new RedisRunStore(scripts, renewal, KEYS, scope);
     }
 
-    /** Sends a request with these cookies. */
     static Optional<GuardedRequest> send(FlowGuard instance, Map<String, String> cookies, String stage) {
         return instance.check(new IncomingRequest(
                 Map.of("method", "POST", "path", "/" + stage, "body", Map.of()),
@@ -115,7 +113,7 @@ final class World {
                 Caller.notAsked()));
     }
 
-    /** The cookies after a successful response. */
+    // Returns the cookies after a successful response.
     static Map<String, String> succeed(GuardedRequest request, Map<String, String> cookies) {
         Map<String, String> changed = new HashMap<>(cookies);
         List<CookieChange> changes = request.complete(200, Map.of());

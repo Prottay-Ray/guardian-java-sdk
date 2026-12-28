@@ -16,7 +16,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Runs {@link LoadedApplication} in a process of its own. */
 final class ApplicationProcess implements AutoCloseable {
 
     private static final Duration LONGEST_START = Duration.ofMinutes(1);
@@ -30,11 +29,7 @@ final class ApplicationProcess implements AutoCloseable {
         this.port = port;
     }
 
-    /**
-     * Starts the application and waits until it answers.
-     *
-     * @param log where its output goes
-     */
+    // Waits until the application answers. Its output goes to the log.
     static ApplicationProcess start(String serverUrl, File log, List<String> properties)
             throws IOException, InterruptedException {
         int port = freePort();
@@ -93,7 +88,7 @@ final class ApplicationProcess implements AutoCloseable {
         return port;
     }
 
-    /** What the process uses. The numbers are those of {@link LoadedApplication}. */
+    // The numbers are those of LoadedApplication.
     Map<String, Long> usage(boolean collectGarbage) throws IOException {
         try (Connection connection = new Connection(port)) {
             Matcher matcher = NUMBER.matcher(connection

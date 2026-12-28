@@ -22,7 +22,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
-/** Two places with saved flows, such as a file and Redis. */
 class ConfigurationBackupTest {
 
     private static final Instant NOW = Instant.parse("2026-12-25T12:00:00Z");

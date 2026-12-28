@@ -15,7 +15,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-/** Runs tasks in the thread of the test when their time comes. Time only passes in {@link #pass}, so no test waits. */
+// In the thread of the test, when their time comes. Time only passes in pass(), so no test waits.
 final class ManualExecutor extends ScheduledThreadPoolExecutor {
 
     private final List<Task> tasks = new ArrayList<>();

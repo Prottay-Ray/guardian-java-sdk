@@ -27,7 +27,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Applications that stop, start again, share a process, or use virtual threads. */
 class LifecycleTest {
 
     private static final String KEY = "guardian.keys.k1=" + TestApplication.randomKey();
@@ -67,9 +66,11 @@ class LifecycleTest {
             CompletableFuture<HttpResponse<String>> payment =
                     CompletableFuture.supplyAsync(() -> user.post("/long-payments"), OWN_THREAD);
             hasBegun.await();
-            // Tomcat sends the end of a response after it counts the request as done. It can stop in between, and then
-            // the response is lost, with or without Guardian. Another request keeps it running until the payment is
-            // there.
+            /*
+             * Tomcat sends the end of a response after it counts the request as done. It can stop in between, and then
+             * the response is lost, with or without Guardian. Another request keeps it running until the payment is
+             * there.
+             */
             Browser visitor = stopping.newBrowser();
             CompletableFuture<Void> visit = CompletableFuture.runAsync(() -> visitor.post("/visits"), OWN_THREAD);
             VISITOR_IS_THERE.await();

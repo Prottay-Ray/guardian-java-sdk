@@ -16,7 +16,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
-/** A payment needs a booking. */
+// A payment needs a booking.
 @ExtendWith(OutputCaptureExtension.class)
 class ProtectedApplicationTest {
 

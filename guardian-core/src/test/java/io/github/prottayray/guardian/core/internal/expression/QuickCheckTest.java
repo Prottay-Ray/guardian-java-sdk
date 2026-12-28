@@ -7,7 +7,7 @@ import java.util.Map;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The request is always {@code POST /pay/42} with a body that has an ID. */
+// The request is always POST /pay/42 with a body that has an ID.
 class QuickCheckTest {
 
     private static final Map<String, Object> REQUEST =

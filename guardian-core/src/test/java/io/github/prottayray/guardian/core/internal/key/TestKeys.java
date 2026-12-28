@@ -5,7 +5,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Random keys, because the SDK refuses fixed ones that are easy to guess. */
+// Random keys, because the SDK refuses fixed ones that are easy to guess.
 public final class TestKeys {
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -22,7 +22,7 @@ public final class TestKeys {
         }
     }
 
-    /** A key ring with a random key for each ID. The first one is active. */
+    // The first key is active.
     public static KeyRing ring(String... ids) {
         Map<String, MasterKey> keys = new HashMap<>();
         for (String id : ids) {

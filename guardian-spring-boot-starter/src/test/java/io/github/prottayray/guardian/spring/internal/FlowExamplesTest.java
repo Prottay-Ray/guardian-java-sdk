@@ -32,9 +32,9 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Sends the requests of {@code flow-examples.json} to a real server with the real filter. Only the clock, Redis and
- * the choice of the flow belong to the test.
+/*
+ * Sends the requests of flow-examples.json to a real server with the real filter. Only the clock, Redis and the choice
+ * of the flow belong to the test.
  */
 class FlowExamplesTest {
 

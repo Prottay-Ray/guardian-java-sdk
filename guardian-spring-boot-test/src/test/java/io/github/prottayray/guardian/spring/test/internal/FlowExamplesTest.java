@@ -31,9 +31,9 @@ import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.DefaultResourceLoader;
 
-/**
- * Sends the requests of {@code flow-examples.json} as a test user, with flows from files. A run in memory and a run in a
- * real Redis have to give the same results.
+/*
+ * Sends the requests of flow-examples.json as a test user, with flows from files. A run in memory and a run in a real
+ * Redis have to give the same results.
  */
 class FlowExamplesTest {
 
@@ -118,7 +118,7 @@ class FlowExamplesTest {
         return (String) FILE.cases().get(number - 1).get("name");
     }
 
-    /** Everything else has nothing to do with Redis. */
+    // Everything else has nothing to do with Redis.
     private static boolean usesRedis(int number) {
         return list(map(FILE.cases().get(number - 1).get("flow")).get("stages")).stream()
                 .anyMatch(stage -> "SERVER".equals(stage.get("storagePolicy")));

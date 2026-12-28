@@ -24,7 +24,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Somebody writes the path of a stage in every other way, to reach its handler without the stage before it. */
+// Somebody writes the path of a stage in every other way, to reach its handler without the stage before it.
 class PathAttackTest {
 
     private static final String REACHED = "the handler was reached";
@@ -159,7 +159,7 @@ class PathAttackTest {
         }
     }
 
-    /** Uses the path that the server has made simpler, unlike Spring. */
+    // Uses the path that the server has made simpler, unlike Spring.
     static class PlainServlet extends HttpServlet {
 
         private static final long serialVersionUID = 1;

@@ -24,7 +24,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
 
-/** Sends the requests of {@code sharing-examples.json}, which says when flows leave a request to each other. */
+// sharing-examples.json says when flows leave a request to each other.
 class SharingExamplesTest {
 
     @TestFactory

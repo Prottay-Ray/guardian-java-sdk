@@ -16,9 +16,9 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/**
- * Real configurations lead to exactly the reports in the examples of the contract. The whole JSON is compared, so a field
- * that is null or false is not the same as a missing one.
+/*
+ * Real configurations lead to exactly the reports in the examples of the contract. The whole JSON is compared, so a
+ * field that is null or false is not the same as a missing one.
  */
 class ReportedExamplesTest {
 
@@ -67,7 +67,7 @@ class ReportedExamplesTest {
         assertThat(reportWith(Map.of(20, SECOND))).isEqualTo(example("The instance cannot read"));
     }
 
-    /** Sends a report, with the IDs of the example instead of those of the test. */
+    // With the IDs of the example instead of those of the test.
     private Object reportWith(Map<Integer, String> ids) throws Exception {
         List<String> sent = new ArrayList<>();
         new InstanceReporter(sent::add, "REDIS", Optional::empty, Clock.systemUTC())

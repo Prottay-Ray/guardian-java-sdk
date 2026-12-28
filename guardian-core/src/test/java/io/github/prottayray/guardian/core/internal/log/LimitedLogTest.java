@@ -79,7 +79,7 @@ class LimitedLogTest {
                 .satisfies(line -> assertThat(line.getThrowableProxy()).isNotNull());
     }
 
-    /** As if a kind contained something that a client can choose. */
+    // As if a kind contained something that a client can choose.
     @Test
     void whenThereAreTooManyKinds_thenLogAndMemoryStayLimitedAnyway() {
         for (int i = 0; i < 10 * LimitedLog.MAX_KINDS; i++) {

@@ -13,9 +13,9 @@ import java.util.Set;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
-/**
- * Compares an application with and without Guardian under load, over real connections. Run it with
- * {@code ./gradlew measureLoad}. {@code docs/operation.md} has the results.
+/*
+ * Compares an application with and without Guardian under load, over real connections. Run it with ./gradlew
+ * measureLoad. docs/operation.md has the results.
  */
 public final class LoadCost {
 
@@ -36,7 +36,7 @@ public final class LoadCost {
 
     private LoadCost() {}
 
-    /** Starts the measurement. The arguments are more properties for both applications. */
+    // The arguments are more properties for both applications.
     public static void main(String... arguments) throws IOException, InterruptedException {
         try (RedisServer redis = RedisServer.start();
                 FakeGuardianServer server = FakeGuardianServer.start()) {
@@ -97,7 +97,6 @@ public final class LoadCost {
         return bytes / KILOBYTE / KILOBYTE;
     }
 
-    /** All rounds of one application together. */
     private static final class Total {
 
         private final Map<String, Long> used = new LinkedHashMap<>();

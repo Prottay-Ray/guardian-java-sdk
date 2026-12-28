@@ -7,7 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.stream.Collectors;
 
-/** The real scripts in memory, so that tests can decide about the time. */
+// The real scripts in memory, so that tests can decide about the time.
 class RedisRunStoreTest extends RunStoreContract {
 
     @Override

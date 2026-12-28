@@ -8,12 +8,12 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-/**
+/*
  * A flow of three to five stages with random storage, times and connectors. Each stage leads at least to the next one,
  * and no stage leads to the first one.
  *
- * @param onServerSide whether the run is in Redis after each stage, and for the last one, whether Redis has its end
- * @param minutes how long the next stage can take
+ * onServerSide: whether the run is in Redis after each stage, and for the last one, whether Redis has its end
+ * minutes: how long the next stage can take
  */
 record RandomFlow(List<Boolean> onServerSide, List<Integer> minutes, List<List<Integer>> successors) {
 

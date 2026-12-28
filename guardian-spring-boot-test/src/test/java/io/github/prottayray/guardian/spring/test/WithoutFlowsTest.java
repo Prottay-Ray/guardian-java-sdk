@@ -14,7 +14,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** A test that knows nothing about Guardian, in an application that is set up for production. */
+// A test that knows nothing about Guardian, in an application that is set up for production.
 @SpringBootTest(
         classes = Shop.class,
         properties = {

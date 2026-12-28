@@ -27,7 +27,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 
-/** Runs that belong to a user. Decision 23 has the rules. */
+// Decision 23 has the rules.
 class OwnerTest {
 
     private static final String ALICE = "alice@example.com";
@@ -39,7 +39,7 @@ class OwnerTest {
     private final ListAppender<ILoggingEvent> lines = new ListAppender<>();
     private World world;
     private FlowGuard instance;
-    /** The cookies of the browser in which the flow started. Everybody in these tests can steal them. */
+    // The cookies of the browser in which the flow started. Everybody in these tests can steal them.
     private Map<String, String> cookies = new HashMap<>();
 
     @BeforeEach
@@ -164,7 +164,7 @@ class OwnerTest {
         pass(ALICE, "confirm");
     }
 
-    /** The order that a race can have. RedisTest lets two users really send at the same moment. */
+    // The order that a race can have. RedisTest lets two users really send at the same moment.
     @Test
     void whenTwoUsersWantTheSameRun_thenOnlyTheFirstOneGetsIt() {
         use(booking("SERVER"));
@@ -360,7 +360,6 @@ class OwnerTest {
                 caller);
     }
 
-    /** Sends requests that all have to pass. */
     private void pass(String user, String... stages) {
         for (String stage : stages) {
             GuardedRequest request = send(user, cookies, stage);

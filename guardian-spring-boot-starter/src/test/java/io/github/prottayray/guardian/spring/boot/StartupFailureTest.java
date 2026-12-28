@@ -18,7 +18,6 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Configuration;
 
-/** What somebody reads in the log when the application does not start. */
 @ExtendWith(OutputCaptureExtension.class)
 class StartupFailureTest {
 

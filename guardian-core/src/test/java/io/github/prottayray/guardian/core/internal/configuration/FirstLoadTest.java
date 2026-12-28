@@ -24,7 +24,7 @@ import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
-/** No test waits: time only passes when Guardian sleeps. All random numbers come from fixed seeds. */
+// No test waits: time only passes when Guardian sleeps. All random numbers come from fixed seeds.
 class FirstLoadTest {
 
     private static final int INSTANCES = 3_000;
@@ -59,7 +59,7 @@ class FirstLoadTest {
         assertThat(attemptsOf(new SplittableRandom(1), Duration.ZERO)).containsExactly(0L);
     }
 
-    /** When one instance asks a server that is always busy, in milliseconds after its start. */
+    // In milliseconds after its start, when one instance asks a server that is always busy.
     private static List<Long> attemptsOf(RandomGenerator random, Duration timeout) {
         SleepingClock clock = new SleepingClock();
         List<Long> attempts = new ArrayList<>();
@@ -72,7 +72,7 @@ class FirstLoadTest {
         return attempts;
     }
 
-    /** Begins at 0 and stands still until somebody sleeps. */
+    // Stands still until somebody sleeps.
     private static final class SleepingClock extends Clock {
 
         private long now;
@@ -116,8 +116,6 @@ class FirstLoadTest {
         }
 
         @Override
-        public void disconnect() {
-            // Nothing to close.
-        }
+        public void disconnect() {}
     }
 }

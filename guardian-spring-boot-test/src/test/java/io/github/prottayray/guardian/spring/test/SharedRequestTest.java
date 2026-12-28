@@ -12,7 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** Two flows with the same payment page, which both share their requests. */
+// Two flows with the same payment page, which both share their requests.
 @SpringBootTest(classes = Shop.class, properties = "spring.application.name=payment-service")
 @UsesMockMvc
 @GuardianFlows({"flows/hotel.json", "flows/tour.json"})

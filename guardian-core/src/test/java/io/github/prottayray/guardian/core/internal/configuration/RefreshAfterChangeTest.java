@@ -23,7 +23,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** When an instance asks after a change, and while a version waits. All random numbers come from fixed seeds. */
+// All random numbers come from fixed seeds.
 class RefreshAfterChangeTest {
 
     private static final Duration INTERVAL = Duration.ofSeconds(30);
@@ -206,7 +206,7 @@ class RefreshAfterChangeTest {
         assertThat(refreshes).hasSizeBetween(9, 13);
     }
 
-    /** guardian-server does not start such a version, because this application has no Redis. */
+    // guardian-server does not start such a version, because this application has no Redis.
     @Test
     void whenVersionNeedsMissingRedis_thenInstanceDoesNotAskMoreOften() {
         SampleFlow version = FlowBuilder.flow(1)
@@ -274,7 +274,7 @@ class RefreshAfterChangeTest {
         assertThat(lastStatus()).as("still confirmed by the usual refresh").isEqualTo(NOT_MODIFIED);
     }
 
-    /** Requests of runs that started elsewhere cause refreshes too. Each of them must not lead to more and more. */
+    // Requests of runs that started elsewhere cause refreshes too. Each of them must not lead to more and more.
     @Test
     void whenOtherReasonsForRefreshComeTogether_thenThereIsStillOnlyOneRowOfThem() {
         server.publish(waiting(11));

@@ -3,10 +3,9 @@ package io.github.prottayray.guardian.spring.test.internal;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** A value in {@link MemoryRedis} with its expiry. A simple text has the field "". */
+// A simple text has the field "".
 public final class MemoryEntry {
 
-    /** For an entry that does not expire. */
     static final long NEVER = Long.MAX_VALUE;
 
     private final Map<String, String> fields;
@@ -21,7 +20,7 @@ public final class MemoryEntry {
         return fields;
     }
 
-    /** In milliseconds since 1970. */
+    // In milliseconds since 1970.
     public long expiresAt() {
         return expiresAt;
     }

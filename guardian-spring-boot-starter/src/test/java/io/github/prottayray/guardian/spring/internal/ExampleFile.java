@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
-/** Reads {@code flow-examples.json}. The file explains itself. */
+// flow-examples.json explains itself.
 final class ExampleFile {
 
     private final Map<String, Object> content;
@@ -34,7 +34,7 @@ final class ExampleFile {
         return list(content.get("cases"));
     }
 
-    /** The flows of all cases. The number of a case, starting at 1, is the ID of its flow. */
+    // The number of a case, starting at 1, is the ID of its flow.
     List<SampleFlow> flows() {
         return IntStream.rangeClosed(1, cases().size())
                 .mapToObj(id -> toFlow(id, map(cases().get(id - 1).get("flow"))))
@@ -58,7 +58,7 @@ final class ExampleFile {
         return builder.build();
     }
 
-    /** Names and values in turns, as {@link FlowBuilder} takes them. */
+    // Names and values in turns, as FlowBuilder takes them.
     private static String[] settings(Map<String, Object> stage) {
         Map<String, Object> settings = new LinkedHashMap<>(stage);
         settings.put("serviceName", settings.remove("service"));

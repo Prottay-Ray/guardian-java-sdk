@@ -5,7 +5,6 @@ import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 
-/** Connections to a {@link FakeGuardianServer}. */
 public final class Connections {
 
     private static final Duration TIMEOUT = Duration.ofMillis(500);

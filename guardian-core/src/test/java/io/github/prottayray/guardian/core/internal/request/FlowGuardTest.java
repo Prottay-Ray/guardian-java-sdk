@@ -242,7 +242,7 @@ class FlowGuardTest {
         assertThat(send("pay").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
     }
 
-    /** The property goes away with a restart, and the runs of the time before are still in the browsers. */
+    // The property goes away with a restart, and the runs of the time before are still in the browsers.
     @Test
     void whenServiceOnlyMonitoredFlow_thenRunThatBrokeRuleIsBlockedAfterwards() {
         SampleFlow flow = flow(1).stage("book")
@@ -274,7 +274,7 @@ class FlowGuardTest {
         assertThat(configuration.askedForRefresh).hasValue(1);
     }
 
-    /** The same request would ask again and again, because the version is there and cannot be used. */
+    // The same request would ask again and again, because the version is there and cannot be used.
     @Test
     void whenVersionOfTheRunCannotBeUsed_thenLogNamesItAndGuardianDoesNotAskForChanges() {
         use(flow(1).version(10, 10).stage("book").stage("pay"));
@@ -300,7 +300,7 @@ class FlowGuardTest {
                 .contains("one of its stages of version 10: this application cannot use the version of its run");
     }
 
-    /** After somebody restored an older database of guardian-server, no refresh brings the version back. */
+    // After somebody restored an older database of guardian-server, no refresh brings the version back.
     @Test
     void whenVersionOfTheRunDoesNotExistAnyMore_thenUserCanStartAgain() {
         use(flow(1).version(10, 10).stage("book").stage("pay"));
@@ -316,7 +316,7 @@ class FlowGuardTest {
         assertThat(send("pay").blockedWith()).isEmpty();
     }
 
-    /** Somebody can start a version anyway, so a run can come here before its version does. */
+    // Somebody can start a version anyway, so a run can come here before its version does.
     @Test
     void whenRunStartedAfterThisInstanceAskedForChanges_thenItsVersionIsOnlyMissingYet() {
         use(flow(1).version(11, 11).stage("book").stage("pay"));
@@ -334,7 +334,7 @@ class FlowGuardTest {
                 .isEmpty();
     }
 
-    /** guardian-server names it, so nothing is missing, and asking again would not help. */
+    // guardian-server names it, so nothing is missing, and asking again would not help.
     @Test
     void whenVersionOfTheRunHasNoStageHereAnyMore_thenRequestPasses() {
         use(flow(1).version(11, 11).stage("book").stage("pay"));

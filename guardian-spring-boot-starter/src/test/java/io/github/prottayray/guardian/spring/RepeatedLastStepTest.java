@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** A customer sends the last step of a flow again, because its response got lost. */
+// A customer sends the last step of a flow again, because its response got lost.
 class RepeatedLastStepTest {
 
     private static final String ALICE = "alice";
@@ -96,7 +96,7 @@ class RepeatedLastStepTest {
         }
     }
 
-    /** The example of {@code docs/blocked-requests.md}. */
+    // The example of docs/blocked-requests.md.
     @ParameterizedTest
     @ValueSource(strings = {"/carts /orders", "/reservations /reserved-orders"})
     void whenApplicationLooksForTheOrder_thenCustomerSeesItAndDoesNotStartAgain(String steps) {

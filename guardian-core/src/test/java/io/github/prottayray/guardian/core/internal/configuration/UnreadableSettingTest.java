@@ -19,7 +19,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** What happens when this SDK cannot read what a flow does, for example because it has a mode of a newer version. */
 class UnreadableSettingTest {
 
     private static final SampleFlow READABLE = SampleFlow.of(1, 10);
@@ -90,7 +89,7 @@ class UnreadableSettingTest {
                 .satisfies(setting -> assertThat(setting.usesLastSetting()).isFalse());
     }
 
-    /** Another service can read the setting, so its runs can have the new version. */
+    // Another service can read the setting, so its runs can have the new version.
     @Test
     void whenSettingWithNewVersionCannotBeRead_thenBothVersionsAreThere() throws ConfigurationLoadException {
         publish(READABLE);

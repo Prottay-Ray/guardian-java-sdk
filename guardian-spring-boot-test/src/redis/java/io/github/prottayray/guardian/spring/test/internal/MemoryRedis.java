@@ -21,7 +21,7 @@ import org.luaj.vm2.lib.TwoArgFunction;
 import org.luaj.vm2.lib.VarArgFunction;
 import org.luaj.vm2.lib.jse.JsePlatform;
 
-/** Runs the real scripts in this Java process. Like Redis, it runs one after the other. */
+// Runs the real scripts in this Java process. Like Redis, it runs one after the other.
 public final class MemoryRedis implements ScriptRunner, RedisAge {
 
     private final Map<String, MemoryEntry> entries = new TreeMap<>();
@@ -51,7 +51,7 @@ public final class MemoryRedis implements ScriptRunner, RedisAge {
         });
     }
 
-    /** Everything that did not expire. Changing it changes what is stored. */
+    // Those that did not expire. Changing it changes what is stored.
     public Map<String, MemoryEntry> entries() {
         return entries;
     }

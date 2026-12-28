@@ -14,7 +14,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** A configuration in memory, as other packages use it in their tests. */
 public final class TestConfiguration implements ConfigurationSource {
 
     public final AtomicInteger askedForRefresh = new AtomicInteger();
@@ -30,7 +29,7 @@ public final class TestConfiguration implements ConfigurationSource {
         publish(flows);
     }
 
-    /** The application has these IDs in {@code guardian.monitored-flows}. */
+    // These IDs are in guardian.monitored-flows.
     public TestConfiguration(Set<Long> monitoredFlows) {
         compiler = new ConfigurationCompiler(monitoredFlows);
     }
@@ -50,7 +49,6 @@ public final class TestConfiguration implements ConfigurationSource {
         }
     }
 
-    /** The same, but some versions cannot be used. */
     public void publishWithProblems(SampleFlow... flows) {
         try {
             use(settings(null, flows), flows);
@@ -59,7 +57,7 @@ public final class TestConfiguration implements ConfigurationSource {
         }
     }
 
-    /** The settings name these versions, but the server did not deliver those that are new. */
+    // The settings name these versions, but the server did not deliver those that are new.
     public void publishWithoutVersions(SampleFlow... flows) {
         try {
             use(settings(null, flows));

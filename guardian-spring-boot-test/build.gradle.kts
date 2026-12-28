@@ -1,7 +1,9 @@
 description = "Tests applications that use Guardian, without guardian-server and without Redis"
 
-// Redis in memory. The tests of the core use it too, and must not get anything else of this module: the rest has an effect
-// on every Spring test that has it on its classpath.
+/*
+ * Redis in memory. The tests of the core use it too, and must not get anything else of this module: the rest has an effect
+ * on every Spring test that has it on its classpath.
+ */
 val redis = sourceSets.create("redis")
 
 // The tests run with both supported versions of Spring Boot.

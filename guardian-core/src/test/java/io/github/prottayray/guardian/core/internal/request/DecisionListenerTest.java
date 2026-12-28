@@ -38,7 +38,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
-/** What listeners hear about requests, and what the log has of it. */
 class DecisionListenerTest {
 
     private static final int NORMAL_SIZE = 4_096;
@@ -63,7 +62,6 @@ class DecisionListenerTest {
         log.close();
     }
 
-    /** Writes down what it hears. */
     private final class Recorder implements DecisionListener {
 
         @Override
@@ -92,7 +90,6 @@ class DecisionListenerTest {
         }
     }
 
-    /** Fails in a way that nobody expects. */
     private static final class BrokenStores implements RedisStores {
 
         @Override
@@ -114,9 +111,7 @@ class DecisionListenerTest {
         }
 
         @Override
-        public void close() {
-            // Nothing to close.
-        }
+        public void close() {}
     }
 
     @Test

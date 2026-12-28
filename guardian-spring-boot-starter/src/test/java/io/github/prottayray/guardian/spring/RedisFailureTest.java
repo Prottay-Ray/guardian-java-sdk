@@ -26,7 +26,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Whatever happens to Redis, only the stages that need it notice. */
+// Whatever happens to Redis, only the stages that need it notice.
 @ExtendWith(OutputCaptureExtension.class)
 class RedisFailureTest {
 
@@ -216,7 +216,7 @@ class RedisFailureTest {
         }
     }
 
-    /** As when a managed Redis fails over: its name leads to another server, and nobody closes the connection. */
+    // As when a managed Redis fails over: its name leads to another server, and nobody closes the connection.
     @Test
     void whenMasterBecomesReplica_thenGuardianConnectsToTheNewOne() {
         try (RedisServer next = RedisServer.start();
@@ -306,7 +306,7 @@ class RedisFailureTest {
         }
     }
 
-    /** Breaks something after Guardian has let the request pass. */
+    // Breaks something after Guardian has let the request pass.
     @RestController
     static class ChangingHandler {
 

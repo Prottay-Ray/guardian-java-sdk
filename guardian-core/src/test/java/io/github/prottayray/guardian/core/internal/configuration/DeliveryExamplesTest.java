@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/**
+/*
  * Reads what guardian-server delivers and writes it again. When both are equal, no field was misunderstood or left out.
  * The file is a copy of the one in guardian-server.
  */

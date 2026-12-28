@@ -22,7 +22,6 @@ import org.testcontainers.containers.wait.strategy.WaitAllStrategy;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.DockerImageName;
 
-/** A real Redis in a container. */
 public final class RedisServer implements AutoCloseable {
 
     private static final int PORT = 6379;
@@ -39,11 +38,7 @@ public final class RedisServer implements AutoCloseable {
         this.container = container;
     }
 
-    /**
-     * Starts Redis.
-     *
-     * @param options as on its command line, such as {@code "--maxmemory", "2mb"}
-     */
+    // The options are as on the command line of Redis, such as "--maxmemory", "2mb".
     public static RedisServer start(String... options) {
         String[] command = new String[options.length + 1];
         command[0] = "redis-server";
@@ -61,7 +56,7 @@ public final class RedisServer implements AutoCloseable {
         return new RedisServer(container);
     }
 
-    /** Starts Redis with TLS only. Both texts are in the PEM format. */
+    // With TLS only. Both texts are in the PEM format.
     public static RedisServer startWithTls(String certificate, String key) {
         GenericContainer<?> container = new GenericContainer<>(IMAGE)
                 .withCopyToContainer(Transferable.of(certificate), "/tls/redis.crt")
@@ -86,7 +81,7 @@ public final class RedisServer implements AutoCloseable {
         return new RedisServer(container);
     }
 
-    /**
+    /*
      * Starts Redis together with a Sentinel, which calls it "main". Both ports are the same inside and outside, because
      * the Sentinel tells its clients the address that it uses itself.
      */
@@ -124,7 +119,7 @@ public final class RedisServer implements AutoCloseable {
         return new RedisServer(container);
     }
 
-    /**
+    /*
      * Starts two Redis and a Sentinel, which calls their master "main". A Redis that is stopped starts again after two
      * seconds. All ports are the same inside and outside.
      */
@@ -153,14 +148,13 @@ public final class RedisServer implements AutoCloseable {
         return container.getMappedPort(PORT);
     }
 
-    /** The port of the Sentinel. */
     public int sentinelPort() {
         return container.getFirstMappedPort();
     }
 
-    /**
-     * Waits until Guardian is connected. It starts without Redis when its first attempt fails, as an application should,
-     * and tries again after 5 seconds. A test that needs Redis from the beginning must not depend on this.
+    /*
+     * Waits until Guardian is connected. It starts without Redis when its first attempt fails, as an application
+     * should, and tries again after 5 seconds. A test that needs Redis from the beginning must not depend on this.
      */
     public static RedisStores awaitConnection(RedisStores stores) {
         long end = System.nanoTime() + LONGEST_WAIT.toNanos();
@@ -182,7 +176,6 @@ public final class RedisServer implements AutoCloseable {
         }
     }
 
-    /** Runs redis-cli and returns the lines that it prints. */
     public List<String> cli(String... arguments) {
         String[] command = new String[arguments.length + 1];
         command[0] = "redis-cli";
@@ -197,7 +190,7 @@ public final class RedisServer implements AutoCloseable {
         }
     }
 
-    /** How often Redis ran each command since it started, without those that this method and new connections need. */
+    // How often Redis ran each command since it started, without those that this method and new connections need.
     public Map<String, Long> commands() {
         Map<String, Long> calls = new TreeMap<>();
         for (String line : cli("INFO", "commandstats")) {
@@ -214,10 +207,10 @@ public final class RedisServer implements AutoCloseable {
         container.close();
     }
 
-    /**
+    /*
      * Waits until Redis itself answers at every port of this computer that leads to it. An open port is not enough:
      * Docker accepts connections there before it can pass them on, and the port can belong to another program on one of
-     * the addresses of {@code localhost}.
+     * the addresses of localhost.
      */
     private static final class AnswerFromOutside extends AbstractWaitStrategy {
 

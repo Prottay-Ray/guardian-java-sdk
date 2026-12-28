@@ -28,10 +28,7 @@ import java.util.zip.GZIPOutputStream;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-/**
- * Answers SDKs like guardian-server. It checks the signature with its own code, so that a mistake of the SDK cannot
- * hide itself.
- */
+// It checks the signature with its own code, so that a mistake of the SDK cannot hide itself.
 public final class FakeGuardianServer implements AutoCloseable {
 
     public static final String SERVICE_NAME = "booking-service";
@@ -71,7 +68,7 @@ public final class FakeGuardianServer implements AutoCloseable {
         return new FakeGuardianServer(0);
     }
 
-    /** Starts a server at the address of one that was closed. It never answers without these flows. */
+    // Starts a server at the address of one that was closed. It never answers without these flows.
     public static FakeGuardianServer startAt(int port, SampleFlow... flows) throws IOException {
         return new FakeGuardianServer(port, flows);
     }
@@ -84,7 +81,6 @@ public final class FakeGuardianServer implements AutoCloseable {
         return "http://127.0.0.1:" + port();
     }
 
-    /** Replaces the configuration. */
     public void publish(SampleFlow... newFlowVersions) {
         flowVersions = List.of(newFlowVersions);
     }
@@ -93,12 +89,12 @@ public final class FakeGuardianServer implements AutoCloseable {
         this.contractVersion = contractVersion;
     }
 
-    /** Delivers settings, but no versions. */
+    // Delivers settings, but no versions.
     public void failForVersions(boolean fails) {
         failsForVersions = fails;
     }
 
-    /** Answers the next request differently. Several calls apply to one request after the other. */
+    // Several calls apply to one request after the other.
     public void answerNext(HttpHandler handler) {
         nextAnswers.add(handler);
     }
@@ -107,7 +103,6 @@ public final class FakeGuardianServer implements AutoCloseable {
         answerNext(exchange -> respond(exchange, status, contentType, body));
     }
 
-    /** The bodies of all reports of instances, in their order. */
     public List<String> reports() {
         return List.copyOf(reports);
     }
@@ -244,7 +239,6 @@ public final class FakeGuardianServer implements AutoCloseable {
         exchange.getResponseBody().write(bytes);
     }
 
-    /** Packs a body as guardian-server does. */
     public static byte[] pack(byte[] body) throws IOException {
         ByteArrayOutputStream packed = new ByteArrayOutputStream();
         try (GZIPOutputStream output = new GZIPOutputStream(packed)) {
@@ -274,6 +268,5 @@ public final class FakeGuardianServer implements AutoCloseable {
         }
     }
 
-    /** A signed request that was answered. */
     public record Request(String uri, String userAgent, int status) {}
 }

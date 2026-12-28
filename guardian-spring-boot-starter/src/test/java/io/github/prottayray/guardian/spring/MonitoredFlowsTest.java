@@ -10,7 +10,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
-/** Somebody whose service is blocked by a flow of another team lets the requests pass with a property. */
+// Somebody whose service is blocked by a flow of another team lets the requests pass with a property.
 @ExtendWith(OutputCaptureExtension.class)
 class MonitoredFlowsTest {
 

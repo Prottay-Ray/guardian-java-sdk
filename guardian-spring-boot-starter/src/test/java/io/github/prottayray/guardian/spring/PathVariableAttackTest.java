@@ -18,10 +18,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
+/*
  * Spring reads more texts as a number or a UUID than those that a program writes. A matcher that only knows the usual
  * ones leaves the others alone, and they reach the handler without the stage before it. This is why the documents
- * recommend {@code [^/]+} for a part of a path that changes.
+ * recommend [^/]+ for a part of a path that changes.
  */
 class PathVariableAttackTest {
 

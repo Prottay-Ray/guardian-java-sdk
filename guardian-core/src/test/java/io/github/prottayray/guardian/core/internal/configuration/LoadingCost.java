@@ -31,9 +31,9 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
-/**
- * Measures what loading the flows costs an application. Run it with {@code ./gradlew measureLoading}. Each measurement
- * has a new Java process, because an application starts only once. {@code docs/operation.md} has the results.
+/*
+ * Run it with ./gradlew measureLoading. Each measurement has a new Java process, because an application starts only
+ * once. docs/operation.md has the results.
  */
 public final class LoadingCost {
 
@@ -46,7 +46,7 @@ public final class LoadingCost {
 
     private LoadingCost() {}
 
-    /** Starts the measurement, or one part of it in a process of its own. */
+    // Starts the measurement, or one part of it in a process of its own.
     public static void main(String... arguments) throws Exception {
         if (arguments.length > 0) {
             measure(Integer.parseInt(arguments[0]));
@@ -144,13 +144,12 @@ public final class LoadingCost {
         System.out.println(name + "=" + value);
     }
 
-    /** What is measured. */
     @FunctionalInterface
     private interface Step {
         void run() throws Exception;
     }
 
-    /** Has all answers ready, so that it takes no time itself. */
+    // Has all answers ready, so that it takes no time itself.
     private static final class Server implements AutoCloseable {
 
         private final HttpServer http;
@@ -185,7 +184,6 @@ public final class LoadingCost {
                     Clock.systemUTC());
         }
 
-        /** Publishes a new version of the first flow. */
         void change() {
             change++;
             int id = flows * VERSIONS + change;

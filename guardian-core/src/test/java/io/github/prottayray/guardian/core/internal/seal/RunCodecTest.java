@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** Instances with different versions of the SDK read the runs of each other. */
+// Instances with different versions of the SDK read the runs of each other.
 class RunCodecTest {
 
     private static final Instant NOW = Instant.ofEpochMilli(1_000_000);
@@ -34,7 +34,7 @@ class RunCodecTest {
         assertThat(read(WITH_OWNER)).isEqualTo(run(new Owner("abc"))).isNotEqualTo(run(new Owner("abd")));
     }
 
-    /** Before there were owners, the SDK read their runs in the same way as this. */
+    // Before there were owners, the SDK read their runs in the same way as this.
     @Test
     void whenRunHasFieldOfLaterVersion_thenItIsIgnored() throws UnreadableRunException {
         assertThat(read(WITHOUT_OWNER.replace("\"c\":", "\"later\":true,\"c\":")))

@@ -19,15 +19,13 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 
-/** An application with the starter, and a guardian-server that delivers some flows to it. */
 public final class TestApplication implements AutoCloseable {
 
-    /** Lets the application use Spring Security. */
     public static final String WITH_SPRING_SECURITY = "spring.autoconfigure.exclude=";
 
-    /**
-     * What applications exclude that do not use Spring Security, although the tests have it. Both versions of Spring Boot
-     * have their own.
+    /*
+     * What applications exclude that do not use Spring Security, although the tests have it. Both versions of Spring
+     * Boot have their own.
      */
     public static final String SECURITY = Stream.of(
                     "org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration",
@@ -54,22 +52,19 @@ public final class TestApplication implements AutoCloseable {
         this.context = context;
     }
 
-    /** Starts an application with these flows. */
     public static TestApplication start(List<SampleFlow> flows, String... properties) {
         return start(flows, Application.class, properties);
     }
 
-    /** Starts an application with these flows and more beans. */
     public static TestApplication start(List<SampleFlow> flows, Class<?> configuration, String... properties) {
         return run(flows, List.of(Application.class, configuration), properties);
     }
 
-    /** Starts an application that has its connection to Redis before it loads the flows. */
+    // The application has its connection to Redis before it loads the flows.
     public static TestApplication startWithRedis(List<SampleFlow> flows, String... properties) {
         return startWithRedis(flows, Application.class, properties);
     }
 
-    /** Starts an application with more beans that has its connection to Redis before it loads the flows. */
     public static TestApplication startWithRedis(List<SampleFlow> flows, Class<?> configuration, String... properties) {
         return run(flows, List.of(Application.class, configuration, WaitingForRedis.class), properties);
     }
@@ -104,34 +99,29 @@ public final class TestApplication implements AutoCloseable {
         }
     }
 
-    /** A key as a user creates it. */
     public static String randomKey() {
         byte[] key = new byte[KEY_BYTES];
         new SecureRandom().nextBytes(key);
         return Base64.getEncoder().encodeToString(key);
     }
 
-    /** Another user of the application. */
     public Browser newBrowser() {
         return new Browser("http://127.0.0.1:" + context.getEnvironment().getProperty("local.server.port"));
     }
 
-    /** A bean of the application. */
     public <T> T bean(String name, Class<T> type) {
         return context.getBean(name, type);
     }
 
-    /** Replaces the flows on guardian-server. The application uses them after its next refresh. */
+    // The application uses them after its next refresh.
     public void publish(List<SampleFlow> flows) {
         server.publish(flows.toArray(SampleFlow[]::new));
     }
 
-    /** What the application reported about itself. */
     public List<String> reports() {
         return server.reports();
     }
 
-    /** Stops guardian-server, but not the application. */
     public void stopServer() {
         server.close();
     }

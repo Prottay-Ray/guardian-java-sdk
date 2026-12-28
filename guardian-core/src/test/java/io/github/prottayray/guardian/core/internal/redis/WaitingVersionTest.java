@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-/**
+/*
  * Version 2 waits until all instances have it, and then the instances hear of its start one after the other. Until then
  * it changes nothing, and afterwards each of them checks the runs of both.
  */
@@ -36,7 +36,7 @@ class WaitingVersionTest {
     private FlowGuard first;
     private FlowGuard second;
 
-    /** The first instance knows that version 2 has started, and for the second one it still waits. */
+    // The first instance knows that version 2 has started, and for the second one it still waits.
     private void startOnlyInFirst(FlowBuilder version1, FlowBuilder version2) {
         world.publish(version2.version(2, 2), version1.version(1, 2));
         late = new TestConfiguration(
@@ -68,7 +68,7 @@ class WaitingVersionTest {
                 .containsOnly("snapshot");
     }
 
-    /** In the second instance, version 2 only waits. So nothing protects its new stage there yet. */
+    // In the second instance, version 2 only waits. So nothing protects its new stage there yet.
     @Test
     void whenOlderRunComesToNewStage_thenOnlyInstancesThatSwitchedRefuseIt() {
         startOnlyInFirst(
@@ -96,7 +96,7 @@ class WaitingVersionTest {
         assertThat(late.askedForRefresh).hasValue(0);
     }
 
-    /** Redis is down, and only the version that waits needs it. */
+    // Redis is down, and only the version that waits needs it.
     @Test
     void whenWaitingVersionNeedsStoreThatIsDown_thenNoRequestAsksForIt() {
         startOnlyInFirst(flow(1).stage("pay").stage("confirm"), withWebhook());
@@ -107,7 +107,7 @@ class WaitingVersionTest {
         assertThat(world.refused).isEmpty();
     }
 
-    /** The same in an application without Redis, for which the version waits in vain. */
+    // The same in an application without Redis, for which the version waits in vain.
     @Test
     void whenThisApplicationHasNoStoreForWaitingVersion_thenNothingChanges() {
         startOnlyInFirst(flow(1).stage("pay").stage("confirm"), withWebhook());
@@ -117,7 +117,7 @@ class WaitingVersionTest {
         pass(second, pass(second, NOBODY, "pay"), "confirm");
     }
 
-    /** Both versions look for their run with the same request, so there is one question to the store for both. */
+    // Both versions look for their run with the same request, so there is one question to the store for both.
     @Test
     void whenWebhookComesToInstanceThatHasNotSwitched_thenItFindsTheRunOfTheNewVersion() {
         startOnlyInFirst(withWebhook(), withWebhook().stage("rate"));
@@ -146,7 +146,7 @@ class WaitingVersionTest {
         assertThat(request).isEmpty();
     }
 
-    /** The cookie only says where the run is, but it has to tell a version that comes later from one that is gone. */
+    // The cookie only says where the run is, but it has to tell a version that comes later from one that is gone.
     @Test
     void whenRunInRedisHasUnknownVersion_thenTimeSaysWhetherItIsOnlyNew() {
         startOnlyInFirst(flowWithStore(), flowWithStore());
@@ -201,7 +201,6 @@ class WaitingVersionTest {
         return World.send(instance, cookies, stage).orElseThrow().blockedWith();
     }
 
-    /** Sends a request that has to pass, and returns the cookies afterwards. */
     private static Map<String, String> pass(FlowGuard instance, Map<String, String> cookies, String stage) {
         GuardedRequest request = World.send(instance, cookies, stage).orElseThrow();
         assertThat(request.blockedWith()).as(stage).isEmpty();

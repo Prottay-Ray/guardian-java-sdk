@@ -31,7 +31,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.mock.web.MockHttpServletRequest;
 
-/** The table of decision 6, with the requests that a real server receives. */
+// The table of decision 6, with the requests that a real server receives.
 class ServletValuesTest {
 
     private static final String JSON = "application/json";
@@ -71,7 +71,7 @@ class ServletValuesTest {
         assertThat(send("POST", sent, JSON, "").get("path")).isEqualTo(seen);
     }
 
-    /** Without a server, because Tomcat refuses some of these requests. An application can allow them. */
+    // Without a server, because Tomcat refuses some of these requests. An application can allow them.
     @ParameterizedTest
     @MethodSource("examplesOfPaths")
     void whenPathIsInTheSharedExamples_thenPathAndSegmentsAreAsThere(
@@ -90,7 +90,7 @@ class ServletValuesTest {
         }
     }
 
-    /** The file is a copy of the one in guardian-server, which tests against it too. */
+    // The file is a copy of the one in guardian-server, which tests against it too.
     static Stream<Arguments> examplesOfPaths() throws IOException, JsonException {
         try (InputStream file = ServletValuesTest.class.getResourceAsStream("/path-examples.json")) {
             Map<?, ?> content = (Map<?, ?>) JsonReader.read(file.readAllBytes());

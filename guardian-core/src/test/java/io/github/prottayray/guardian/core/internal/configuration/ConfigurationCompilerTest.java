@@ -121,7 +121,7 @@ class ConfigurationCompilerTest {
         assertThat(effects()).containsExactly(Effect.OLDER_VERSION);
     }
 
-    /** For example after going back to version 10, which waits because a new instance does not have it yet. */
+    // For example after going back to version 10, which waits because a new instance does not have it yet.
     @Test
     void whenOnlyTheWaitingVersionCouldBeUsed_thenNoRunStarts() throws JsonException {
         use(newer(12).with("nextVersionId", 10), published(10, 12));
@@ -244,7 +244,7 @@ class ConfigurationCompilerTest {
         assertThat(flow().version(SampleFlow.id(10))).isPresent();
     }
 
-    /** New runs go on as before, so this must not look like a flow without protection. */
+    // New runs go on as before, so this must not look like a flow without protection.
     @Test
     void whenWaitingVersionCannotBeUsed_thenItOnlyWaits() throws JsonException {
         use(newer(12).with("publishedVersionId", 10).with("nextVersionId", 12), published(10, 10));
@@ -253,7 +253,7 @@ class ConfigurationCompilerTest {
         assertThat(effects()).containsExactly(Effect.WAITING);
     }
 
-    /** Null would mean that the flow does not run, so nothing would be checked. */
+    // Null would mean that the flow does not run, so nothing would be checked.
     @Test
     void whenPublishedVersionIsMissingInTheAnswer_thenSettingCannotBeRead() throws JsonException {
         SampleFlow flow = SampleFlow.of(1, 10);

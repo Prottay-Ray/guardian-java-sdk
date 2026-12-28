@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** Whether a stage is done, for every way in which an application can answer. */
 class ResponseTest {
 
     private static final int LIMIT = 256 * 1024;

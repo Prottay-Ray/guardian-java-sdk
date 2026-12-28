@@ -19,7 +19,7 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
-/** A Redis in a container, whose content a test can make older. */
+// A test can make its content older.
 final class RealRedis implements RedisAge, AutoCloseable {
 
     // The same as MemoryRedis does with its entries.
@@ -83,7 +83,7 @@ final class RealRedis implements RedisAge, AutoCloseable {
                 LettuceScripts.connect(new RedisSettings(address(), null, timeout, timeout)), keys, new LimitedLog()));
     }
 
-    /** How often a script ran since the last call. */
+    // How often a script ran since the last call.
     long countScripts() {
         long count = server.commands().entrySet().stream()
                 .filter(command -> command.getKey().startsWith("eval"))

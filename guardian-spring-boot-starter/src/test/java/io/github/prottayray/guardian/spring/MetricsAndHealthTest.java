@@ -21,7 +21,6 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** What an operator sees of Guardian in the monitoring of the application. */
 @ExtendWith(OutputCaptureExtension.class)
 class MetricsAndHealthTest {
 
@@ -104,7 +103,6 @@ class MetricsAndHealthTest {
         }
     }
 
-    /** The traffic of each version, and nothing of versions that no run can have any more. */
     @Test
     void whenNewVersionIsPublished_thenTrafficIsCountedForEachVersionUntilItIsGone() {
         SampleFlow oldAlone = bookingFlow().version(10, 10).build();
@@ -149,7 +147,7 @@ class MetricsAndHealthTest {
                 name, "version=\"" + version + "\"", "stage=\"" + stage + "\"", "result=\"" + result + "\"");
     }
 
-    /** Somebody who replaces the key compares these lines of all instances after each step. */
+    // Somebody who replaces the key compares these lines of all instances after each step.
     @Test
     void whenKeyIsReplaced_thenMetricShowsWhichKeysAreAcceptedAndWhichIsActive(CapturedOutput output) {
         try (TestApplication application = TestApplication.start(
@@ -451,7 +449,6 @@ class MetricsAndHealthTest {
         }
     }
 
-    /** Takes its time. */
     @RestController
     static class SlowHandler {
 
@@ -464,7 +461,7 @@ class MetricsAndHealthTest {
         }
     }
 
-    /** Loses the connection to Redis after Guardian has let the request pass. */
+    // Loses the connection to Redis after Guardian has let the request pass.
     @RestController
     static class CutWhileHandling {
 

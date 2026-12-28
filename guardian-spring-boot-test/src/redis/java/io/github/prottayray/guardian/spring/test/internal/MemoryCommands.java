@@ -11,7 +11,7 @@ import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
 
-/** The commands of Redis that the scripts use. */
+// Only those that the scripts use.
 final class MemoryCommands {
 
     private static final int MILLISECONDS = 1_000;
@@ -154,7 +154,6 @@ final class MemoryCommands {
         return value == null ? LuaValue.FALSE : LuaValue.valueOf(value);
     }
 
-    /** Gets the key, what is there now, and everything that the script passed. */
     @FunctionalInterface
     private interface Command {
         LuaValue run(String key, @Nullable MemoryEntry entry, Varargs arguments);

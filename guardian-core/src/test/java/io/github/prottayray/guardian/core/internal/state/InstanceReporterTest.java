@@ -66,7 +66,7 @@ class InstanceReporterTest {
         log.detachAppender(lines);
     }
 
-    /** The server tests against the same file. */
+    // The server tests against the same file.
     @Test
     void whenStateIsWritten_thenItIsAsInTheExamplesOfTheContract() throws IOException, JsonException {
         for (Object example : list(examples().get("instanceStates"))) {
@@ -163,7 +163,7 @@ class InstanceReporterTest {
         assertThat(matched()).containsExactly("1", "2", "3");
     }
 
-    /** guardian-server forgets the last request of such a stage, so somebody waits for the next one. */
+    // guardian-server forgets the last request of such a stage, so somebody waits for the next one.
     @Test
     void whenNewVersionChangesTheMatcherOfStage_thenItsFirstRequestIsReportedAtTheNextRefresh() {
         request("book");
@@ -227,7 +227,7 @@ class InstanceReporterTest {
         assertThat(matched()).as("the next first request is quick again").containsExactly("2");
     }
 
-    /** One report has room for 600 stages with requests. */
+    // One report has room for 600 stages with requests.
     @Test
     void whenMoreStagesHaveTheirFirstRequestThanFitInOneReport_thenTheNextOnesHaveTheOthers() {
         FlowBuilder many = flow(1);
@@ -405,7 +405,7 @@ class InstanceReporterTest {
         assertThat(state.toJson().getBytes(StandardCharsets.UTF_8)).hasSizeLessThan(LARGEST_BODY);
     }
 
-    /** The order of guardian-server: it waits for what the report says about the first ones. */
+    // The order of guardian-server: it waits for what the report says about the first ones.
     @Test
     void whenThereAreManyVersions_thenWaitingAndPublishedOnesComeFirstAndThenTheNewest() {
         configuration.publish(
@@ -450,7 +450,7 @@ class InstanceReporterTest {
                 .containsExactly(tuple("RULE_UNKNOWN", true), tuple("RULE_UNKNOWN", false), tuple(null, null));
     }
 
-    /** Otherwise the version would start, although this instance does not know what the setting says. */
+    // Otherwise the version would start, although this instance does not know what the setting says.
     @Test
     void whenSettingWithWaitingVersionCannotBeRead_thenReportSaysItForBoth() {
         configuration.publish(flow(1).version(10, 10).stage("book").build());
@@ -617,7 +617,6 @@ class InstanceReporterTest {
                 : list(value).stream().map(String.class::cast).toList();
     }
 
-    /** Stands still until a test lets time pass. */
     private static final class MovingClock extends Clock {
 
         private Instant now = Instant.parse("2026-01-01T00:00:00Z");

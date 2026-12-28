@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** A user who walks through flows. Runs are kept in memory, as a browser keeps them in cookies. */
+// Runs are kept in memory, as a browser keeps them in cookies.
 final class Walk {
 
     final Map<Long, Run> runs = new HashMap<>();
@@ -40,7 +40,6 @@ final class Walk {
         now = now.plus(duration);
     }
 
-    /** Sends a request that succeeds when it is not blocked. */
     Optional<Verdict> post(String stage) {
         return post(stage, Map.of(), true);
     }
@@ -73,7 +72,6 @@ final class Walk {
         return run == null || run.isExpired(now) ? FoundRun.none("no run") : FoundRun.of(run);
     }
 
-    /** Sends requests that all have to pass. */
     Walk pass(String... stages) {
         for (String stage : stages) {
             assertThat(post(stage)).as(stage).isEmpty();
@@ -81,7 +79,7 @@ final class Walk {
         return this;
     }
 
-    /** What the log says about the last request. */
+    // What the log says about the last request.
     List<String> problems() {
         return last.problems().stream().map(result -> result.problem().text()).toList();
     }

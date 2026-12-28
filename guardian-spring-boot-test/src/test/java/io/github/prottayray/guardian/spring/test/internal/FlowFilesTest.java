@@ -43,7 +43,7 @@ class FlowFilesTest {
                 .hasMessageContaining("Another file has a flow with the same name \"Code\"");
     }
 
-    /** Every line changes one thing in a file that is valid. */
+    // Every line changes one thing in a file that is valid.
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
             "formatVersion": 1             | "formatVersion": 2                | formatVersion is 2

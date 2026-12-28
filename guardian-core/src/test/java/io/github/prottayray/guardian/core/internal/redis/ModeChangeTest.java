@@ -27,7 +27,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 
-/** What a run is worth after its flow changed to {@code ENFORCE}. Decision 8 has the rules. */
+// Decision 8 has the rules.
 class ModeChangeTest {
 
     private static final String[] STORAGES = {"CLIENT", "SERVER"};
@@ -52,7 +52,7 @@ class ModeChangeTest {
         log.setLevel(null);
     }
 
-    /** Paying needs the right amount. The storage is the one after each stage. */
+    // Paying needs the right amount. The storage is the one after each stage.
     private static FlowBuilder payment(String mode, String book, String pay, String check) {
         return flow(1).mode(mode)
                 .stage("book", "storagePolicy", book)
@@ -210,7 +210,7 @@ class ModeChangeTest {
         pass("confirm", 40);
     }
 
-    /** In {@code ENFORCE} the handler would have failed, so the run would not have an old price now. */
+    // In ENFORCE the handler would have failed, so the run would not have an old price now.
     @Test
     void whenValueWasLeftOutInMonitor_thenRunCannotGoOnWithTheOldOne() {
         FlowBuilder flow = flow(1).mode("MONITOR").stage("book").stage("change").stage("pay");
@@ -227,7 +227,7 @@ class ModeChangeTest {
         requireBlockedAsBeforeEnforce("pay");
     }
 
-    /**
+    /*
      * Tries many orders of requests, old cookies and changes of the mode. The handler writes into the context whether
      * its run kept all rules so far, which is what the mark has to say.
      */
@@ -257,7 +257,7 @@ class ModeChangeTest {
         }
     }
 
-    /** Returns the cookies afterwards. Empty when the request was blocked. */
+    // Returns the cookies afterwards. Empty when the request was blocked.
     private Optional<Map<String, String>> sendAny(Random random, String mode) {
         world.refused.clear();
         String stage = pick(random, "book", "pay", "check", "confirm");

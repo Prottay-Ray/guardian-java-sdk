@@ -11,7 +11,7 @@ import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 
-/** All random numbers come from fixed seeds, so every run has the same result. */
+// All random numbers come from fixed seeds, so every run has the same result.
 class RefreshTimesTest {
 
     private static final int INSTANCES = 3_000;

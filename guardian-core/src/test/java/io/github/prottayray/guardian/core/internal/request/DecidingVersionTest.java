@@ -24,7 +24,6 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Which version the listeners hear about, for example to count the traffic of each one. */
 class DecidingVersionTest {
 
     private final KeyRing keyRing = TestKeys.ring("k1");
@@ -33,7 +32,7 @@ class DecidingVersionTest {
     private final List<String> heard = new ArrayList<>();
     private final TestConfiguration configuration = new TestConfiguration();
 
-    /** The user is in the middle of version 10 when version 11 is published. */
+    // The user is in the middle of version 10 when version 11 is published.
     @BeforeEach
     void bookWithOldVersion() {
         configuration.publish(old().version(10, 10).build());
@@ -73,7 +72,7 @@ class DecidingVersionTest {
         assertThat(heard).containsExactly("refused 11, run null");
     }
 
-    /** Only version 11 protects this request. The run of version 10 cannot go on with it. */
+    // Only version 11 protects this request. The run of version 10 cannot go on with it.
     @Test
     void whenRunCannotDoStageOfNewVersion_thenItIsTheVersionForNewRuns() {
         send("rate", 200);
@@ -137,7 +136,6 @@ class DecidingVersionTest {
                         .forEach(change -> browser.put(change.name(), change.value())));
     }
 
-    /** Writes down the versions. */
     private final class Recorder implements DecisionListener {
 
         @Override

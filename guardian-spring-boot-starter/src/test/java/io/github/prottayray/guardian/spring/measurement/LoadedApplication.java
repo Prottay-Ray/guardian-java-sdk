@@ -27,19 +27,18 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-/** An application that runs in a process of its own, so that only its own work and memory are measured. */
+// An application that runs in a process of its own, so that only its own work and memory are measured.
 @Configuration(proxyBeanMethods = false)
 @EnableAutoConfiguration
 @Import(LoadedApplication.Handlers.class)
 @SuppressWarnings("HideUtilityClassConstructor") // Spring creates it.
 public class LoadedApplication {
 
-    /** Starts the application. The arguments are its properties. */
     public static void main(String... arguments) {
         SpringApplication.run(LoadedApplication.class, arguments);
     }
 
-    /** One handler for all stages, and one that says what the process uses. */
+    // One handler for all stages, and one that says what the process uses.
     @RestController
     static class Handlers {
 
@@ -55,7 +54,7 @@ public class LoadedApplication {
             return Map.of("id", body.get("id"), "state", "done");
         }
 
-        /** A handler that answers later, in every way that there is. Some of them never answer. */
+        // A handler that answers later, in every way that there is. Some of them never answer.
         @PostMapping(path = "/**", params = "as")
         @Nullable Object answerLater(@RequestParam String as, HttpServletRequest request) throws IOException {
             flowContext.put("id", 1);
@@ -97,7 +96,7 @@ public class LoadedApplication {
             }
         }
 
-        /** What the process has used since it started, and what it holds now. */
+        // What the process has used since it started, and what it holds now.
         @GetMapping("/usage")
         Map<String, Long> usage(@RequestParam boolean collectGarbage) {
             if (collectGarbage) {

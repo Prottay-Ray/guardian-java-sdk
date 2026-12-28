@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 
-/** Somebody added the module to an application instead of only to its tests. */
+// Somebody added the module to an application instead of only to its tests.
 class RealApplicationTest {
 
     @Test

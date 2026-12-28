@@ -32,12 +32,11 @@ import org.springframework.web.servlet.function.ServerResponse;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
-/** Real applications of many kinds, and which stages of a flow they report as impossible. */
 class HandlerSearchTest {
 
     private static final Duration LONG_ENOUGH_FOR_THREE_SEARCHES = Duration.ofSeconds(4);
 
-    /** Each stage has the path of its name, and is a POST. */
+    // Each stage has the path of its name, and is a POST.
     private static final List<String> STAGES = List.of(
             "trips", "trips/7/payment", "trips/7/refund", "gone", "api/trips", "shop/trips", "servlet/x", "filter/x");
 
@@ -98,7 +97,7 @@ class HandlerSearchTest {
         }
     }
 
-    /** Nothing listens on this port. */
+    // Nothing listens on this port.
     @Test
     void whenRedisIsConfiguredButDown_thenServerSideStorageIsReported() {
         try (TestApplication without = start(Trips.class, List.of());
@@ -137,7 +136,7 @@ class HandlerSearchTest {
         return TestApplication.start(List.of(flows), configuration, all.toArray(String[]::new));
     }
 
-    /** The first search only suspects, and the second one is sure. */
+    // The first search only suspects, and the second one is sure.
     private static void waitForReport(TestApplication application, List<String> expected) {
         if (expected.isEmpty()) {
             LockSupport.parkNanos(LONG_ENOUGH_FOR_THREE_SEARCHES.toNanos());
@@ -175,9 +174,7 @@ class HandlerSearchTest {
     static class TripController {
 
         @PostMapping("/trips")
-        void plan() {
-            // Nothing to do.
-        }
+        void plan() {}
 
         @RequestMapping("/trips/{id}/payment")
         String pay(@PathVariable String id) {
@@ -192,9 +189,7 @@ class HandlerSearchTest {
 
     static class Later {
 
-        void answer() {
-            // Nothing to do.
-        }
+        void answer() {}
     }
 
     @Configuration(proxyBeanMethods = false)

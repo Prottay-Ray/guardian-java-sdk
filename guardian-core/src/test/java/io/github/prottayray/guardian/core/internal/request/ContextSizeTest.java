@@ -18,7 +18,7 @@ import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** The limit of a cookie counts its name and its encrypted value. */
+// The limit of a cookie counts its name and its encrypted value.
 class ContextSizeTest {
 
     private static final int LARGEST = 3_800;
@@ -55,7 +55,7 @@ class ContextSizeTest {
                 new RequestCookies(Map.of(cookie.name(), cookie.value()), 0), Map.of(), sized.flowId(), NOW);
     }
 
-    /** Encryption works in blocks, so the text alone does not reach every size. The name of the cookie does the rest. */
+    // Encryption works in blocks, so the text alone does not reach every size. The name of the cookie does the rest.
     private Sized withSize(int size) {
         for (long flowId = 1; flowId < Long.MAX_VALUE / 10; flowId *= 10) {
             for (int length = 2_000; length < 3_000; length++) {

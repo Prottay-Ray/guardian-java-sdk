@@ -5,9 +5,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Builds the JSON of a flow version for tests. A stage called {@code pay} is {@code POST /pay}. Each stage follows
- * the one before it, and the first one starts a run.
+/*
+ * Builds the JSON of a flow version for tests. A stage called pay is POST /pay. Each stage follows the one before it,
+ * and the first one starts a run.
  */
 public final class FlowBuilder {
 
@@ -41,13 +41,13 @@ public final class FlowBuilder {
         return this;
     }
 
-    /** Another version waits until all instances have it. */
+    // Another version waits until all instances have it.
     public FlowBuilder waiting(long nextId) {
         nextVersionId = nextId;
         return this;
     }
 
-    /** The first version of the flow waits, so the flow does not run yet. */
+    // The first version of the flow waits, so the flow does not run yet.
     public FlowBuilder notStarted() {
         nextVersionId = versionId;
         publishedVersionId = null;
@@ -69,7 +69,7 @@ public final class FlowBuilder {
         return this;
     }
 
-    /** Lets another flow of the project allow requests that have no run of this one. */
+    // Lets another flow of the project allow requests that have no run of this one.
     public FlowBuilder sharingRequests() {
         sharesRequests = true;
         return this;
@@ -80,10 +80,9 @@ public final class FlowBuilder {
         return this;
     }
 
-    /**
-     * Adds a stage that follows the one before it.
-     *
-     * @param settings names and values in turns, such as {@code "ttlMs", "1000"}. Expressions are written as they are
+    /*
+     * Follows the stage before it. The settings are names and values in turns, such as "ttlMs", "1000". Expressions are
+     * written as they are.
      */
     public FlowBuilder stage(String name, String... settings) {
         if (!stages.isEmpty()) {
@@ -92,7 +91,7 @@ public final class FlowBuilder {
         return separateStage(name, settings);
     }
 
-    /** Adds a stage without a connector. */
+    // Adds a stage without a connector.
     public FlowBuilder separateStage(String name, String... settings) {
         Map<String, String> stage = new LinkedHashMap<>();
         stage.put("name", name);
@@ -105,7 +104,7 @@ public final class FlowBuilder {
         return this;
     }
 
-    /** Connects two stages by their numbers, starting at 1. */
+    // By their numbers, starting at 1.
     public FlowBuilder connect(int from, int to) {
         connectors.add("{\"fromStageKey\": \"" + from + "\", \"toStageKey\": \"" + to + "\"}");
         return this;
@@ -181,7 +180,7 @@ public final class FlowBuilder {
                         quote(stage.get("responseValidator")));
     }
 
-    /** A last stage only has one when it is {@code SERVER}. */
+    // A last stage only has one when it is SERVER.
     private static String storagePolicy(Map<String, String> stage, boolean isLast) {
         String policy = stage.getOrDefault("storagePolicy", "CLIENT");
         return isLast && !"SERVER".equals(policy) ? "null" : quote(policy);

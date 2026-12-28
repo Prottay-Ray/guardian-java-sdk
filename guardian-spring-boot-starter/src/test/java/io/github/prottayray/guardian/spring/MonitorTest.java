@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** An application with a flow in {@code MONITOR} answers every request like the same application without Guardian. */
+// An application with a flow in MONITOR answers every request like the same application without Guardian.
 class MonitorTest {
 
     private static final String JSON = "application/json";
@@ -56,7 +56,6 @@ class MonitorTest {
         without.close();
     }
 
-    /** A request that an application could receive. */
     record Sent(String method, String path, String contentType, String body) {}
 
     static Stream<Sent> requestsToAllHandlers() {

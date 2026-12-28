@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** What happens to the requests of a flow when this application can use none of its versions. */
 class UncheckableFlowTest {
 
     private final KeyRing keyRing = TestKeys.ring("k1");
@@ -128,7 +127,6 @@ class UncheckableFlowTest {
                 Caller.notAsked()));
     }
 
-    /** Remembers what was refused. */
     private final class Recorder implements DecisionListener {
 
         @Override

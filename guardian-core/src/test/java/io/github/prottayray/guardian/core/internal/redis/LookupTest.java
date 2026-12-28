@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Requests without a cookie that find their run by a value. Decision 30 has the rules. */
+// Decision 30 has the rules.
 class LookupTest {
 
     private static final String PAYMENT = "{'payment': [context.id]}";
@@ -31,7 +31,7 @@ class LookupTest {
     private World world = new World(payments("IDENTIFIER_ONLY"));
     private FlowGuard instance = world.newInstance();
 
-    /** The stage "webhook" finds the run of the stage "pay", and "confirm" is again for the browser. */
+    // The stage "webhook" finds the run of the stage "pay", and "confirm" is again for the browser.
     private static FlowBuilder payments(String resolutionPolicy) {
         return flow(1).stage("pay", "storagePolicy", "SERVER", "indexParams", PAYMENT)
                 .stage(
@@ -65,7 +65,6 @@ class LookupTest {
         return send("webhook", NOBODY, Map.of("id", id));
     }
 
-    /** Lets a new browser pay, and returns its cookies. */
     private Map<String, String> pay(Object id) {
         GuardedRequest payment = send("pay", NOBODY, Map.of());
         assertThat(payment.blockedWith()).isEmpty();
@@ -128,7 +127,7 @@ class LookupTest {
         assertThat(webhook("p-1").blockedWith()).isEmpty();
     }
 
-    /** The answers and the number of questions to Redis are the same, so a guess shows nothing. */
+    // The answers and the number of questions to Redis are the same, so a guess shows nothing.
     @Test
     void whenRunExistsButCannotBeUsed_thenItLooksLikeNoRun() {
         use(flow(1).stage("pay", "storagePolicy", "SERVER", "indexParams", PAYMENT)
@@ -205,7 +204,7 @@ class LookupTest {
         assertThat(webhook("p-1").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
     }
 
-    /** As if the search had come just before the run moved on. */
+    // As if the search had come just before the run moved on.
     @Test
     void whenRunMovedOnAfterTheSearch_thenItIsNotFound() {
         Map<String, String> browser = pay("p-1");
@@ -357,7 +356,7 @@ class LookupTest {
         assertThat(webhook("p-1").complete(200, Map.of())).isEmpty();
     }
 
-    /** The stage "webhook" by its path alone, and "refund" on the same path only with a certain body. */
+    // The stage "webhook" by its path alone, and "refund" on the same path only with a certain body.
     private static FlowBuilder paymentsWithRefund() {
         return flow(1).stage("pay", "storagePolicy", "SERVER", "indexParams", PAYMENT)
                 .stage("webhook", "resolutionPolicy", "IDENTIFIER_ONLY", "lookupParams", WANTED)

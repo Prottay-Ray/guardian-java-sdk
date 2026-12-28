@@ -38,9 +38,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/**
- * Filters before Guardian, such as those of Spring Security, still use the response after the handler returned. Only one
- * thread at a time can use the response of a server, so another one must not add cookies meanwhile.
+/*
+ * Filters before Guardian, such as those of Spring Security, still use the response after the handler returned. Only
+ * one thread at a time can use the response of a server, so another one must not add cookies meanwhile.
  */
 class AsyncThreadTest {
 
@@ -84,7 +84,7 @@ class AsyncThreadTest {
         OuterFilter.forget();
     }
 
-    /** The other thread always works at the moment in which the request thread is in the filter outside of Guardian. */
+    // The other thread always works at the moment in which the request thread is in the filter outside of Guardian.
     @ParameterizedTest
     @CsvSource({
         "/completes, 200, true, completed",
@@ -115,7 +115,7 @@ class AsyncThreadTest {
         assertThat(browser.cookies()).hasSize(1);
     }
 
-    /** Nobody may wait for a request thread that waits itself. */
+    // Nobody may wait for a request thread that waits itself.
     @Test
     void whenRequestThreadWaitsForTheOneThatWritesMuch_thenBothGoOn() {
         long begin = System.nanoTime();
@@ -133,7 +133,7 @@ class AsyncThreadTest {
         assertThat(browser.cookies()).isEmpty();
     }
 
-    /** Another dispatch would go through Spring Security again, which may not know the user any more. */
+    // Another dispatch would go through Spring Security again, which may not know the user any more.
     @ParameterizedTest
     @ValueSource(strings = {"/completes", "/completes-itself", "/never-returns", "/much", "/times-out"})
     void whenOtherThreadCompletes_thenFiltersSeeNoOtherDispatch(String path) {
@@ -155,7 +155,7 @@ class AsyncThreadTest {
         }
     }
 
-    /** Like a filter that adds headers at the end, only slower. */
+    // Like a filter that adds headers at the end, only slower.
     static class OuterFilter extends OncePerRequestFilter {
 
         static final Queue<String> PROBLEMS = new ConcurrentLinkedQueue<>();
@@ -210,7 +210,7 @@ class AsyncThreadTest {
         }
     }
 
-    /** Notices a thread that adds a header while another one is still in the filter. */
+    // Notices a thread that adds a header while another one is still in the filter.
     static final class WatchedResponse extends HttpServletResponseWrapper {
 
         private volatile Thread owner;
@@ -230,7 +230,6 @@ class AsyncThreadTest {
         }
     }
 
-    /** Ends requests in every way that another thread can. */
     @RestController
     static class AsyncHandlers {
 
@@ -296,7 +295,7 @@ class AsyncThreadTest {
             context.addListener(new CompletingListener());
         }
 
-        /** The request thread waits for the other one, although it should not. */
+        // The request thread waits for the other one, although it should not.
         @PostMapping("/never-returns")
         void waitForOtherThread(HttpServletRequest request, HttpServletResponse response) {
             AsyncContext context = request.startAsync(request, response);
@@ -332,7 +331,6 @@ class AsyncThreadTest {
         }
     }
 
-    /** Answers when the time is over. */
     static final class CompletingListener implements AsyncListener {
 
         @Override
@@ -342,22 +340,15 @@ class AsyncThreadTest {
         }
 
         @Override
-        public void onComplete(AsyncEvent event) {
-            // Nothing to do.
-        }
+        public void onComplete(AsyncEvent event) {}
 
         @Override
-        public void onError(AsyncEvent event) {
-            // Nothing to do.
-        }
+        public void onError(AsyncEvent event) {}
 
         @Override
-        public void onStartAsync(AsyncEvent event) {
-            // Nothing to do.
-        }
+        public void onStartAsync(AsyncEvent event) {}
     }
 
-    /** What the other thread does. */
     @FunctionalInterface
     interface Work {
 

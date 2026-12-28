@@ -15,7 +15,6 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** What properties and beans of an application change. */
 @ExtendWith(OutputCaptureExtension.class)
 class CustomizationTest {
 

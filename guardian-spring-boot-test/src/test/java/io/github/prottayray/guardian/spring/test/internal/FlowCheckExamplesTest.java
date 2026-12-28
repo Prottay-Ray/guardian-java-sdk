@@ -22,7 +22,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/**
+/*
  * Reads the files with which guardian-server tests its own check of flows. Both have to refuse the same flows, so that
  * a file that works in a test can be imported, and an exported one can be tested.
  */
@@ -64,7 +64,7 @@ class FlowCheckExamplesTest {
                 .contains("```json\n" + text("/flow-file-example.json").strip() + "\n```");
     }
 
-    /** Expressions are only compiled when an application starts. */
+    // Expressions are only compiled when an application starts.
     private static boolean isRefused(Path file, String service) {
         Throwable problem = catchThrowable(
                 () -> new ExampleApplication(List.of(file.toUri().toString()), service, InstantSource.system(), null)

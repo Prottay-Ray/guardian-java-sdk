@@ -8,7 +8,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.LongStream;
 
-/** Many users with a connection each, who send requests at a fixed rate. */
+// Many users with a connection each, who send requests at a fixed rate.
 final class Clients {
 
     private static final AtomicInteger IDS = new AtomicInteger();
@@ -17,21 +17,13 @@ final class Clients {
     private final long nanosecondsBetweenRequests;
     private final Map<String, Integer> answers = new ConcurrentHashMap<>();
 
-    /**
-     * Prepares the users.
-     *
-     * @param rate requests in a second, of all connections together
-     */
+    // The rate is requests in a second, of all connections together.
     Clients(int connections, int rate) {
         this.connections = connections;
         this.nanosecondsBetweenRequests = TimeUnit.SECONDS.toNanos(1) * connections / rate;
     }
 
-    /**
-     * Sends requests for a while. Can only be called once.
-     *
-     * @param paths what one user does, before the next one uses the connection
-     */
+    // Can only be called once. The paths are what one user does, before the next one uses the connection.
     Result run(int port, List<String> paths, long seconds) throws InterruptedException {
         Map<Integer, LongStream.Builder> times = new ConcurrentHashMap<>();
         // All connections exist before the first request counts.
@@ -86,11 +78,6 @@ final class Clients {
         }
     }
 
-    /**
-     * What happened.
-     *
-     * @param times in nanoseconds, the shortest first
-     * @param answers how often each status or error came
-     */
+    // times are in nanoseconds, the shortest first. answers says how often each status or error came.
     record Result(long[] times, Map<String, Integer> answers) {}
 }

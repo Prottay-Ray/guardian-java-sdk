@@ -9,18 +9,18 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 
-/**
+/*
  * Keeps every cookie and sends requests in any order: old cookies, slow handlers, expired runs, instances that hang or
  * whose clocks are wrong, and answers of Redis that get lost.
  *
- * <p>It knows for each cookie how many stages next to Redis had counted when the cookie was written. When a stage next
- * to Redis counts from an older cookie than the newest one, something of the run counts twice.
+ * It knows for each cookie how many stages next to Redis had counted when the cookie was written. When a stage next to
+ * Redis counts from an older cookie than the newest one, something of the run counts twice.
  */
 final class Attacker {
 
     private static final int STEPS = 25;
 
-    /** How many stages next to Redis counted. Shows that the search does not only look at refused requests. */
+    // Shows that the search does not only look at refused requests.
     int counted;
 
     private final Random random;
@@ -41,7 +41,7 @@ final class Attacker {
                 world.newInstance(Duration.ofSeconds(-random.nextInt(120))));
     }
 
-    /** Returns how it made a stage count twice, or nothing. */
+    // Returns how it made a stage count twice, or nothing.
     Optional<String> attack() {
         world.redis.entries.clear();
         cookies.clear();
@@ -125,7 +125,6 @@ final class Attacker {
         return countsTwice;
     }
 
-    /** What the attacker knows about a run. */
     private static final class Run {
         private int counts;
     }

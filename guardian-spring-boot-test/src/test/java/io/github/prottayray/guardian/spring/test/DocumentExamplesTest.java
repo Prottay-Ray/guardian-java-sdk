@@ -30,7 +30,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** Keeps the examples of the README and of the documents true, because readers copy them. */
+// Keeps the examples of the README and of the documents true, because readers copy them.
 @SpringBootTest(classes = Shop.class, properties = "spring.application.name=payment-service")
 @UsesMockMvc
 @GuardianFlows("flows/booking.json")
@@ -41,7 +41,7 @@ class DocumentExamplesTest {
     private static final Pattern IMPORT_OF_BOOT_4 =
             Pattern.compile("^// With Spring Boot 4: (\\S+)\nimport \\S+;$", Pattern.MULTILINE);
 
-    /** What the documents say is "yours". */
+    // What the documents say is "yours".
     private static final String TYPES_OF_THE_READER = """
             record NewBooking() {}
             record Booking(long id, long price) {}
@@ -54,7 +54,7 @@ class DocumentExamplesTest {
             interface Alerts { void send(String text); }
             """;
 
-    /** What surrounds an example that only shows methods. */
+    // What surrounds an example that only shows methods.
     private static final String CONTROLLER = """
             import io.github.prottayray.guardian.spring.FlowContext;
             import org.springframework.web.bind.annotation.PostMapping;

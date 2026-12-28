@@ -12,7 +12,7 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** Sends requests and keeps the cookies, also over plain HTTP. */
+// Keeps the cookies also over plain HTTP.
 public final class Browser {
 
     private static final String JSON = "application/json";
@@ -30,12 +30,12 @@ public final class Browser {
         this.client = client;
     }
 
-    /** The same user, who sends another request at the same time. */
+    // The same user, who sends another request at the same time.
     public Browser copy() {
         return copyFor(address);
     }
 
-    /** The same user on another instance, as a load balancer would choose it. */
+    // The same user on another instance, as a load balancer would choose it.
     public Browser at(Browser other) {
         return copyFor(other.address);
     }
@@ -46,7 +46,6 @@ public final class Browser {
         return copy;
     }
 
-    /** Where the application listens. */
     public String address() {
         return address;
     }
@@ -55,7 +54,7 @@ public final class Browser {
         return cookies;
     }
 
-    /** Returns as soon as the headers arrive, and reads the body afterwards. */
+    // Returns as soon as the headers arrive, and reads the body afterwards.
     public HttpResponse<Stream<String>> open(String path) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(address + path))
                 .timeout(Duration.ofSeconds(20))
@@ -72,11 +71,7 @@ public final class Browser {
         return send("POST", path, JSON, json.getBytes(StandardCharsets.UTF_8));
     }
 
-    /**
-     * Sends any request.
-     *
-     * @param headers names and values in turns
-     */
+    // The headers are names and values in turns.
     public HttpResponse<String> send(String method, String path, String contentType, byte[] body, String... headers) {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(address + path))
                 .timeout(Duration.ofSeconds(20))

@@ -13,7 +13,7 @@ import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
 import org.junit.jupiter.api.Test;
 
-/** An application can use its own versions of the libraries that CEL needs. */
+// An application can use its own versions of the libraries that CEL needs.
 class BundledLibrariesTest {
 
     @Test

@@ -15,7 +15,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 
-/** Walks through flows on a real port, with everything that has to do with time. */
 @SpringBootTest(
         classes = Shop.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,

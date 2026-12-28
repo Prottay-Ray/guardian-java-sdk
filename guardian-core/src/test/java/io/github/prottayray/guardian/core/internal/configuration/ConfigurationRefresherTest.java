@@ -262,7 +262,7 @@ class ConfigurationRefresherTest {
         assertThat(versionForNewRuns()).contains(10L);
     }
 
-    /** The server waits until it hears that this instance has the version, so this must not take a whole interval. */
+    // The server waits until it hears that this instance has the version, so this must not take a whole interval.
     @Test
     void whenVersionWaits_thenItIsConfirmedAtOnceAndOnlyOnce() throws ConfigurationLoadException {
         List<Optional<Long>> reported = new CopyOnWriteArrayList<>();
@@ -285,7 +285,7 @@ class ConfigurationRefresherTest {
         assertThat(server.requests()).as("no further request").hasSize(5);
     }
 
-    /** For example, a proxy can remove the header with which an instance confirms. */
+    // For example, a proxy can remove the header with which an instance confirms.
     @Test
     void whenServerNeverHearsThatVersionIsThere_thenInstanceDoesNotKeepAsking() throws Exception {
         server.publish(waiting(11, 10));
@@ -360,7 +360,7 @@ class ConfigurationRefresherTest {
         waitUntil(() -> versionForNewRuns().equals(Optional.of(11L)));
     }
 
-    /** Before, the settings had a time from which on new runs use the published version. All versions are in the copy. */
+    // Before, the settings had a time from which on new runs use the published version. All versions are in the copy.
     @Test
     void whenSavedFlowsHaveTheFormatFromBefore_thenApplicationStillStarts() throws Exception {
         ConfigurationStore file = file(directory.resolve("guardian.json"));
@@ -472,7 +472,7 @@ class ConfigurationRefresherTest {
         waitUntil(() -> !isEnabled());
     }
 
-    /** Only possible when two environments use the same key. The log has to say it, and the right flows have to come. */
+    // Only possible when two environments use the same key. The log has to say it, and the right flows have to come.
     @Test
     void whenSavedFlowsAreFromAnotherEnvironment_thenLogNamesItAndServerCorrectsIt() throws Exception {
         ConfigurationStore file = file(directory.resolve("guardian.json"));
@@ -516,7 +516,7 @@ class ConfigurationRefresherTest {
                 Arguments.of(200, "application/json", unknownContract, Reason.UNSUPPORTED_CONTRACT, "same version"));
     }
 
-    /** Also when the credential was revoked: Guardian must never be the reason why an application is down. */
+    // Also when the credential was revoked: Guardian must never be the reason why an application is down.
     @ParameterizedTest(name = "{3}")
     @MethodSource("answersWithoutFlows")
     void whenServerGivesNoFlowsAtStartup_thenSavedOnesAreUsedAndLogSaysWhatToDo(
@@ -555,7 +555,6 @@ class ConfigurationRefresherTest {
         assertThat(refresher.history().lastFailure()).contains(Reason.DEFECT);
     }
 
-    /** Fails in a way that nobody expects. */
     private static final class BrokenDelivery implements ConfigurationDelivery {
 
         @Override
@@ -574,9 +573,7 @@ class ConfigurationRefresherTest {
         }
 
         @Override
-        public void disconnect() {
-            // Nothing to close.
-        }
+        public void disconnect() {}
     }
 
     @Test
@@ -602,7 +599,7 @@ class ConfigurationRefresherTest {
         assertThat(Duration.between(begin, clock.instant())).isLessThan(Duration.ofMinutes(1));
     }
 
-    /** Its time passes ten times as fast, so that a test does not have to wait. */
+    // Its time passes ten times as fast, so that a test does not have to wait.
     private static final class FastClock extends Clock {
 
         private static final int FACTOR = 10;
@@ -937,7 +934,7 @@ class ConfigurationRefresherTest {
                 .collect(Collectors.toSet());
     }
 
-    /** The last request of a closed refresher can arrive late, and would take the answer that is for the next one. */
+    // The last request of a closed refresher can arrive late, and would take the answer that is for the next one.
     private void useNewServer(SampleFlow flow) {
         server.close();
         try {
@@ -965,7 +962,7 @@ class ConfigurationRefresherTest {
                 Clock.systemUTC());
     }
 
-    /** Its first refresh would come at any moment. Here it comes after 10 seconds, so only other reasons count. */
+    // Its first refresh would come at any moment. Here it comes after 10 seconds, so only other reasons count.
     private void createWithoutOwnRefreshes() {
         refresher = new ConfigurationRefresher(
                 Connections.clientOf(server),

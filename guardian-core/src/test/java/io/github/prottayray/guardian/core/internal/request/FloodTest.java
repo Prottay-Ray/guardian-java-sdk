@@ -24,7 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
-/** Somebody sends the same request again and again, and tries to fill the disk with the log. */
+// Somebody sends the same request again and again, and tries to fill the disk with the log.
 class FloodTest {
 
     private static final int REQUESTS = 100;
@@ -92,7 +92,7 @@ class FloodTest {
         assertLimited("The cookie __Host-guardian-1");
     }
 
-    /** The client chooses the names of the cookies that it sends. */
+    // The client chooses the names of the cookies that it sends.
     @Test
     void whenClientInventsCookies_thenLogStaysShort() {
         FlowGuard guard = guard(1_000, flow(1).stage("book").stage("pay"));

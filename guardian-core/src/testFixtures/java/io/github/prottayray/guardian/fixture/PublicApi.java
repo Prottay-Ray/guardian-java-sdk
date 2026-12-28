@@ -17,16 +17,12 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** Describes everything that an application can use, so that a test notices when it changes. */
+// So that a test notices when something changes that applications can use.
 public final class PublicApi {
 
     private PublicApi() {}
 
-    /**
-     * Compares the public classes of a package with the file {@code api/<module>.api}.
-     *
-     * @throws AssertionError when they differ
-     */
+    // Compares the public classes of a package with api/<module>.api.
     public static void requireUnchanged(String module, String rootPackage) {
         String actual = describe(new ClassFileImporter()
                 .withImportOption(new ImportOption.DoNotIncludeTests())
@@ -35,11 +31,6 @@ public final class PublicApi {
         requireUnchangedFile(module, module + ".api", actual);
     }
 
-    /**
-     * Compares a text with a file in {@code api}.
-     *
-     * @throws AssertionError when they differ
-     */
     public static void requireUnchangedFile(String module, String name, String actual) {
         Path expectedFile = Path.of("api", name);
         try {

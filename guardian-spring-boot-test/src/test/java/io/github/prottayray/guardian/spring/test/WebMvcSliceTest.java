@@ -12,7 +12,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** A test with only the controllers, for the service at the end of the flow. */
+// For the service at the end of the flow.
 @UsesWebMvcTest
 @ContextConfiguration(classes = Shop.class)
 @TestPropertySource(properties = "guardian.service-name=booking-service")

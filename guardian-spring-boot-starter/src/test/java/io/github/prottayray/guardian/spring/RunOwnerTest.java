@@ -35,7 +35,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
-/** Runs that belong to a user, in an application with the real filters of Spring Security. */
+// With the real filters of Spring Security.
 @ExtendWith(OutputCaptureExtension.class)
 class RunOwnerTest {
 
@@ -143,7 +143,7 @@ class RunOwnerTest {
         assertThat(post(browser, ALICE, "/monitored-payments").body()).contains("\"paid\":42");
     }
 
-    /** The proof that a run in Redis never belongs to two users. */
+    // The proof that a run in Redis never belongs to two users.
     @Test
     void whenTwoUsersTakeTheRunAtTheSameMoment_thenOnlyOneGetsIt() throws Exception {
         ExecutorService users = Executors.newFixedThreadPool(2);

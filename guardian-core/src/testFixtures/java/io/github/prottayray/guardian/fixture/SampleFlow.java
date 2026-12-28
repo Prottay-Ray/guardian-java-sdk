@@ -8,13 +8,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/**
- * The JSON of a flow version with the stages <i>Create booking</i> and <i>Pay</i>. It contains the setting of its flow,
- * and {@link FakeGuardianServer} delivers both separately, as guardian-server does.
+/*
+ * The JSON of a flow version with the stages Create booking and Pay. It contains the setting of its flow, and
+ * FakeGuardianServer delivers both separately, as guardian-server does.
  */
 public record SampleFlow(String json) {
 
-    /** A version that is published and enforced. */
+    // Published and enforced.
     public static SampleFlow of(long flowId, long versionId) {
         return new SampleFlow("""
                 {"flowVersionId": "%3$s", "version": %2$d, "requires": [],
@@ -41,7 +41,7 @@ public record SampleFlow(String json) {
                 """.formatted(flowId, versionId, id(versionId)));
     }
 
-    /** The settings of all flows in these versions. The first version of a flow has its setting. */
+    // The first version of a flow has its setting.
     public static List<String> settings(List<SampleFlow> versions) {
         Map<String, List<SampleFlow>> flows = versions.stream()
                 .collect(Collectors.groupingBy(SampleFlow::flowId, LinkedHashMap::new, Collectors.toList()));
@@ -56,7 +56,6 @@ public record SampleFlow(String json) {
                 + "\"]}";
     }
 
-    /** The version without the setting of its flow. */
     public String version() {
         return json.replaceFirst("\"flow\": \\{[^}]*},", "");
     }
@@ -77,17 +76,16 @@ public record SampleFlow(String json) {
         return matcher.group(1);
     }
 
-    /** The ID of a version, which tests name with a number. */
     public static UUID id(long version) {
         return UUID.fromString("00000000-0000-4000-8000-%012d".formatted(version));
     }
 
-    /** Names another version, such as {@code with("previousVersionId", 10)}. */
+    // Names another version, such as with("previousVersionId", 10).
     public SampleFlow with(String name, long version) {
         return with(name, '"' + id(version).toString() + '"');
     }
 
-    /** Replaces the first value with this name, such as {@code with("enabled", "false")}. */
+    // Replaces the first value with this name, such as with("enabled", "false").
     public SampleFlow with(String name, String value) {
         String changed =
                 json.replaceFirst("\"" + name + "\": [^,}]+", Matcher.quoteReplacement("\"" + name + "\": " + value));

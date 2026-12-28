@@ -31,29 +31,23 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.ConfigurableApplicationContext;
 
-/**
- * An application with the flows of all examples, of which only one is there at a time. Everything else is as in the test
- * of an application, except for what the constructor gets.
+/*
+ * An application with the flows of all examples, of which only one is there at a time. Everything else is as in the
+ * test of an application, except for what the constructor gets.
  */
 final class ExampleApplication implements AutoCloseable, DecisionListener {
 
-    /** The outcome of the last request, in the words of the file. */
+    // Of the last request, in the words of the file.
     final Map<String, Object> outcome = new LinkedHashMap<>();
-    /** What the application puts into the context. */
+    // What the application puts into the context.
     Map<String, Object> stores = Map.of();
-    /** What the application answers. */
     Map<String, Object> response = Map.of();
-    /** The flow that is there now. */
     long flowId;
 
     private final InstantSource time;
     private final ConfigurableApplicationContext context;
 
-    /**
-     * Starts the application.
-     *
-     * @param redis null for the one in memory
-     */
+    // Without a real Redis, it uses the one in memory.
     ExampleApplication(List<String> files, String service, InstantSource time, @Nullable RealRedis redis) {
         this.time = time;
         SpringApplication application = new SpringApplication(Nothing.class);
@@ -116,7 +110,7 @@ final class ExampleApplication implements AutoCloseable, DecisionListener {
     @EnableAutoConfiguration
     static class Nothing {}
 
-    /** Shows only one flow, and uses the clock and the Redis of the test. */
+    // Shows only one flow, and uses the clock and the Redis of the test.
     private final class Replacements implements BeanPostProcessor {
 
         private final BeanFactory beans;

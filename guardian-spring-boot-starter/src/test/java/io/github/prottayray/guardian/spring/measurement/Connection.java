@@ -13,7 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** One connection that stays open. Much simpler than a real client, so that it hardly needs any of the computer. */
+// Much simpler than a real client, so that it hardly needs any of the computer.
 final class Connection implements AutoCloseable {
 
     private static final int TIMEOUT_MS = 30_000;
@@ -40,7 +40,7 @@ final class Connection implements AutoCloseable {
         return readAnswer();
     }
 
-    /** Sends only a part of the body, or does not wait for the answer. */
+    // Sends only a part of the body, or does not wait for the answer.
     void sendAndHangUp(String path) throws IOException {
         String head = "POST " + path + " HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
                 + "Content-Length: 10\r\n\r\n{}" + (System.nanoTime() % 2 == 0 ? "        " : "");
@@ -101,7 +101,6 @@ final class Connection implements AutoCloseable {
         socket.close();
     }
 
-    /** An answer with the cookies that it sets. */
     record Answer(int status, Map<String, String> cookies, String body) {
 
         String cookieHeader() {

@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Passes connections on to a server, and breaks them in the ways of a real network. */
+// Passes connections on to a server, and breaks them in the ways of a real network.
 public final class BrokenNetwork implements AutoCloseable {
 
     private static final int BUFFER_BYTES = 8_192;
@@ -26,14 +26,12 @@ public final class BrokenNetwork implements AutoCloseable {
     private volatile boolean swallowing;
     private volatile boolean refusing;
 
-    /** Opens a port on this computer that leads to the server. */
     public BrokenNetwork(String host, int port) throws IOException {
         this.server = new InetSocketAddress(host, port);
         this.entrance = new ServerSocket(0, WAITING_CONNECTIONS, InetAddress.getLoopbackAddress());
         start(this::accept);
     }
 
-    /** How many connections were opened. */
     public int connections() {
         return connections.get();
     }
@@ -42,34 +40,32 @@ public final class BrokenNetwork implements AutoCloseable {
         return entrance.getLocalPort();
     }
 
-    /** Works as it should, for new connections and for those that are not dead yet. */
+    // Works as it should, for new connections and for those that are not dead yet.
     public void repair() {
         delayMs = 0;
         swallowing = false;
         refusing = false;
     }
 
-    /** Leads new connections to another server, as a changed name does. The others stay. */
+    // Leads new connections to another server, as a changed name does. The others stay.
     public void leadTo(String host, int port) {
         server = new InetSocketAddress(host, port);
     }
 
-    /** Every answer takes longer. */
     public void delay(long milliseconds) {
         delayMs = milliseconds;
     }
 
-    /** Swallows everything on the connections that exist now, for good. Nobody is told. New ones work. */
+    // Swallows everything on the connections that exist now, for good. Nobody is told. New ones work.
     public void killSilently() {
         dead.addAll(sockets);
     }
 
-    /** Swallows everything on all connections. */
     public void swallow() {
         swallowing = true;
     }
 
-    /** Closes all connections, and every new one at once. */
+    // Closes all connections, and every new one at once.
     public void cut() {
         refusing = true;
         sockets.forEach(BrokenNetwork::closeQuietly);

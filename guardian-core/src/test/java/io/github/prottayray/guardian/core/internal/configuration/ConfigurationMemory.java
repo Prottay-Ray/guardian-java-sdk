@@ -6,10 +6,7 @@ import io.github.prottayray.guardian.fixture.FlowBuilder;
 import java.lang.management.ManagementFactory;
 import java.lang.ref.Reference;
 
-/**
- * Measures how much memory 50 flows with 20 versions of 15 stages need. Run it with {@code ./gradlew measureMemory}.
- * {@code docs/operation.md} has the results.
- */
+// For 50 flows with 20 versions of 15 stages. Run it with ./gradlew measureMemory. docs/operation.md has the results.
 public final class ConfigurationMemory {
 
     private static final int FLOWS = 50;
@@ -19,7 +16,6 @@ public final class ConfigurationMemory {
 
     private ConfigurationMemory() {}
 
-    /** Starts the measurement. */
     public static void main(String... arguments) throws JsonException {
         // Loads the classes of CEL, which are not part of the result.
         load(1, 1, STAGES);

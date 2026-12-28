@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
-/** The cases of {@code flow-examples.json}, and a flow file for each of them. */
 final class ExampleFlows {
 
     private final Map<String, Object> content;
@@ -29,7 +28,7 @@ final class ExampleFlows {
         return list(content.get("cases"));
     }
 
-    /** Writes the flows. The number of a case, starting at 1, is the ID of its flow. */
+    // The number of a case, starting at 1, is the ID of its flow.
     List<String> write(Path directory) {
         return IntStream.rangeClosed(1, cases().size())
                 .mapToObj(number -> {

@@ -37,13 +37,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** One flow of the application, the time in which it lives, and what was heard about the last request. */
+// One flow of the application, the time in which it lives, and what was heard about the last request.
 final class ExampleWorld implements ConfigurationSource, DecisionListener {
 
     private static final int BIG_ENOUGH = 100_000;
     private static final CookieSettings COOKIES = new CookieSettings(null, false, BIG_ENOUGH, BIG_ENOUGH);
 
-    /** The outcome of the last request, in the words of the file. */
+    // Of the last request, in the words of the file.
     final Map<String, Object> outcome = new LinkedHashMap<>();
 
     private final LimitedLog log = new LimitedLog();
@@ -64,7 +64,6 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
         }
     }
 
-    /** Takes the flows of the application, but only one of them at a time. */
     void use(ConfigurationSource flows, long onlyFlowId) {
         all = flows;
         flowId = onlyFlowId;
@@ -121,7 +120,7 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
         outcome.put("rule", rule == null ? null : rule.name());
     }
 
-    /** The run that the browser has now, or null. */
+    // The run that the browser has now, or null.
     Map<String, Object> run(Map<String, String> browser) throws RunLockException {
         FoundRun found = cookies().find(new RequestCookies(browser, 0), Map.of(), flowId, now);
         Run run = found.run();
@@ -148,7 +147,6 @@ final class ExampleWorld implements ConfigurationSource, DecisionListener {
                 "context", run.context());
     }
 
-    /** Starts a run after a stage. */
     CookieChange startAfter(String stageName, Map<String, Object> context) throws RunLockException {
         Stage stage = version().stages().stream()
                 .filter(candidate -> candidate.name().equals(stageName))

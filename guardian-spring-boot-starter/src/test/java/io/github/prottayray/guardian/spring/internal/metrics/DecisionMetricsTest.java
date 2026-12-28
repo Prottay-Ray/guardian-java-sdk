@@ -21,7 +21,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
-/** Which series go away with the versions of a flow. */
 class DecisionMetricsTest {
 
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
@@ -47,7 +46,7 @@ class DecisionMetricsTest {
         assertThat(versions()).containsExactly("1");
     }
 
-    /** After a start, the numbers of older versions are not known at first. */
+    // After a start, the numbers of older versions are not known at first.
     @Test
     void whenOlderVersionsAreStillLoading_thenNothingOfTheFlowGoes() {
         count(flow("Booking", 1, 2), 1);
@@ -73,7 +72,7 @@ class DecisionMetricsTest {
         assertThat(versions()).isEmpty();
     }
 
-    /** An application can do this when it has too many series. */
+    // An application can do this when it has too many series.
     @Test
     void whenApplicationTakesTheVersionAway_thenAllVersionsShareCounterThatStays() {
         registry.config().meterFilter(MeterFilter.ignoreTags("version"));

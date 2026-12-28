@@ -7,7 +7,6 @@ import java.util.BitSet;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Checks that nobody can guess the ID of a run. */
 final class RunIds {
 
     private static final int BITS = 128;
@@ -16,7 +15,7 @@ final class RunIds {
 
     private RunIds() {}
 
-    /** Requires at least 128 bits that differ from one ID to the next. */
+    // Requires at least 128 bits that differ from one ID to the next.
     static void requireRandom(Start start) throws RunLockException {
         Set<String> ids = new HashSet<>();
         BitSet everSet = new BitSet();
@@ -35,7 +34,6 @@ final class RunIds {
         assertThat(everSet.cardinality()).as("random bits").isGreaterThanOrEqualTo(BITS);
     }
 
-    /** Starts a run and returns its ID. */
     @FunctionalInterface
     interface Start {
 

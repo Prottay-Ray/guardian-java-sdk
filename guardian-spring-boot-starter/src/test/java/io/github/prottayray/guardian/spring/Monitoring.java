@@ -8,7 +8,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
-/** Reads what the actuator of an application shows, as the monitoring of an operator does. */
 record Monitoring(TestApplication application) {
 
     static final String[] PROPERTIES = {
@@ -17,14 +16,12 @@ record Monitoring(TestApplication application) {
         "management.endpoint.health.probes.enabled=true"
     };
 
-    /** Adds properties to those that every test with monitoring needs. */
     static String[] with(String... more) {
         String[] all = Arrays.copyOf(PROPERTIES, PROPERTIES.length + more.length);
         System.arraycopy(more, 0, all, PROPERTIES.length, more.length);
         return all;
     }
 
-    /** The lines of the metrics of Guardian. */
     List<String> metrics() {
         return get("prometheus")
                 .body()
@@ -33,7 +30,7 @@ record Monitoring(TestApplication application) {
                 .toList();
     }
 
-    /** The value of the only metric with this name and all of these labels, or null. */
+    // The only metric with this name and all of these labels, or null.
     Double metric(String name, String... labels) {
         List<Double> values = metrics().stream()
                 .filter(line -> line.startsWith(name + "{") || line.startsWith(name + " "))

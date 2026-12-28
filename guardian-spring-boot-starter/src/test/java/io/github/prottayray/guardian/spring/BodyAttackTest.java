@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
+/*
  * Somebody sends bodies, parameters and headers that a client never sends, to get around a stage or to harm the
  * application. The stages are found by what is in the request, so everything that Guardian cannot read matters.
  */
@@ -50,9 +50,10 @@ class BodyAttackTest {
     private static final String MULTIPART = "Content-Type: multipart/form-data; boundary=b";
     private static final int MANY = 12_000;
 
-    // Tomcat stops after some fields, and Guardian does not, because it keeps the body of a form for the handler. A
-    // body
-    // that ends early gets a 400 from Tomcat as soon as somebody notices, and Guardian reads further than Jackson.
+    /*
+     * Tomcat stops after some fields, and Guardian does not, because it keeps the body of a form for the handler. A
+     * body that ends early gets a 400 from Tomcat as soon as somebody notices, and Guardian reads further than Jackson.
+     */
     private static final Set<String> ANSWERED_DIFFERENTLY = Set.of(
             "form with too many fields",
             "form with broken encoding",
@@ -220,7 +221,7 @@ class BodyAttackTest {
         }
     }
 
-    /** For example to check the signature of a webhook. */
+    // For example to check the signature of a webhook.
     @Test
     void whenHandlerReadsTheBytesOfForm_thenTheyAreStillThere() throws IOException {
         String form = "x=1&action=p%61y&y=%C3%BC+";
@@ -302,7 +303,6 @@ class BodyAttackTest {
     @Import(PaymentController.class)
     static class Handlers {}
 
-    /** Reads what it needs in every way that Spring has. */
     @RestController
     static class PaymentController {
 

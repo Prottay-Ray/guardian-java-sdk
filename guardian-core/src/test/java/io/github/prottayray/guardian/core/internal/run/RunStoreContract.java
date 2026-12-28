@@ -23,9 +23,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-/**
- * What {@link RunStore} and {@link RunLock} promise. The tests of a store extend this class and say how to reach it. The
- * tests of the rules rely on all of it.
+/*
+ * What RunStore and RunLock promise. The tests of a store extend this class and say how to reach it. The tests of the
+ * rules rely on all of it.
  */
 @Timeout(60)
 public abstract class RunStoreContract {
@@ -34,7 +34,7 @@ public abstract class RunStoreContract {
     private static final UUID VERSION = SampleFlow.id(10);
     private static final KeyScope SCOPE = new KeyScope(1, null);
     private static final Duration HOUR = Duration.ofHours(1);
-    /** Longer than any lock without its instance. */
+    // Longer than any lock without its instance.
     private static final Duration LOCK_IS_OVER = Duration.ofMinutes(1);
 
     private static final IndexChange NO_INDEX = new IndexChange(VERSION, Set.of(), Set.of());
@@ -45,7 +45,6 @@ public abstract class RunStoreContract {
     private RunStore store;
     private RunStore otherInstance;
 
-    /** Creates an empty store that no other test uses. */
     protected abstract Surroundings newSurroundings();
 
     @BeforeEach
@@ -478,29 +477,27 @@ public abstract class RunStoreContract {
         assertThat(exception.verdict()).isEqualTo(verdict);
     }
 
-    /** A store, its time, and what can go wrong with it. */
     protected interface Surroundings {
 
-        /** What another instance of an application would use. */
+        // What another instance of an application would use.
         RunStore newInstance(KeyScope scope);
 
-        /** The time of the store. */
         Instant now();
 
-        /** Lets time pass while the instances work and keep their locks. */
+        // Lets time pass while the instances work and keep their locks.
         void waitFor(Duration duration);
 
-        /** Lets time pass while the instances hang. */
+        // Lets time pass while the instances hang.
         void hangFor(Duration duration);
 
         void setDown(boolean isDown);
 
-        /** The store does what the next request says, but its answer never arrives. */
+        // The store does what the next request says, but its answer never arrives.
         void loseNextAnswer();
 
         void loseData();
 
-        /** Everything in the store that has not expired, as text. Empty when there is nothing. */
+        // Everything that has not expired, as text.
         String content();
     }
 }

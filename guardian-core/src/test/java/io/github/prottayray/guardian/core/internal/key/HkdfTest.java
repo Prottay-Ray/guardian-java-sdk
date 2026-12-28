@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.HexFormat;
 import org.junit.jupiter.api.Test;
 
-/** The inputs are test case 1 and 3 of RFC 5869. The RFC has no results for SHA-512, so they come from Python. */
+// The inputs are test case 1 and 3 of RFC 5869. The RFC has no results for SHA-512, so they come from Python.
 class HkdfTest {
 
     private static final byte[] KEY = HexFormat.of().parseHex("0b".repeat(22));

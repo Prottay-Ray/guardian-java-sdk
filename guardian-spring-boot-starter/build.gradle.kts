@@ -44,8 +44,10 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-security")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-web")
-    // Applications that Guardian cannot protect. With both, Spring Boot starts a Servlet application.
-    // This one only has to be there. No version for Spring Boot 3.5 is without known vulnerabilities.
+    /*
+     * Applications that Guardian cannot protect. With both, Spring Boot starts a Servlet application. This one only has
+     * to be there. No version for Spring Boot 3.5 is without known vulnerabilities.
+     */
     testImplementation("org.springframework:spring-webflux:7.1.1") { isTransitive = false }
     testImplementation("io.lettuce:lettuce-core")
     testImplementation(libs.micrometer.prometheus)

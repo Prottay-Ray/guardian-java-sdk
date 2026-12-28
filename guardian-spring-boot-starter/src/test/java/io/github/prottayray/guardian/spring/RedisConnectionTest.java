@@ -20,7 +20,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
-/** The ways to reach Redis. */
 @ExtendWith(OutputCaptureExtension.class)
 class RedisConnectionTest {
 
@@ -34,7 +33,7 @@ class RedisConnectionTest {
                     "{'booking': [int(request.query.id)]}")
             .build());
     private static final String WRONG_PASSWORD = "answered with the error WRONGPASS";
-    /** {@code docs/redis.md} has the same list. */
+    // docs/redis.md has the same list.
     private static final String[] RIGHTS = {
         "resetkeys",
         "~guardian:*",
@@ -100,7 +99,7 @@ class RedisConnectionTest {
         }
     }
 
-    /** A new container has no file yet, and somebody has just replaced the credential. */
+    // A new container has no file yet, and somebody has just replaced the credential.
     @Test
     void whenDiskIsEmptyAndCredentialIsNew_thenConfigurationComesFromRedis(
             CapturedOutput output, @TempDir Path directory) {
@@ -140,7 +139,7 @@ class RedisConnectionTest {
         }
     }
 
-    /** For example, a proxy is ready before Redis is. Without this, nobody would learn why it still does not work. */
+    // For example, a proxy is ready before Redis is. Without this, nobody would learn why it still does not work.
     @Test
     void whenAnotherProblemHidesTheWrongPassword_thenLogSaysItOnceAsSoonAsGuardianLearnsIt(CapturedOutput output)
             throws IOException {

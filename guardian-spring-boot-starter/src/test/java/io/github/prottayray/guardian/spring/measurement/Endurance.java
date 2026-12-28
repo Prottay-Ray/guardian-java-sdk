@@ -13,10 +13,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
-/**
- * Hours in minutes. New versions of all flows arrive every second, and Redis and guardian-server fail in every way, while
- * users send all kinds of requests. Shows what the application holds after each round. Run it with
- * {@code ./gradlew measureEndurance}. {@code docs/operation.md} has the results.
+/*
+ * Hours in minutes. New versions of all flows arrive every second, and Redis and guardian-server fail in every way,
+ * while users send all kinds of requests. Shows what the application holds after each round. Run it with ./gradlew
+ * measureEndurance. docs/operation.md has the results.
  */
 public final class Endurance implements AutoCloseable {
 
@@ -42,7 +42,7 @@ public final class Endurance implements AutoCloseable {
         publish();
     }
 
-    /** Starts the measurement. The arguments are more properties for the application. */
+    // The arguments are more properties for the application.
     public static void main(String... arguments) throws IOException, InterruptedException {
         int[] ports = freePorts(3);
         try (RedisServer redis = RedisServer.startWithFailover(ports[0], ports[1], ports[2]);
@@ -134,7 +134,7 @@ public final class Endurance implements AutoCloseable {
         }
     }
 
-    /** Every version has expressions of its own. Runs keep the last ones. */
+    // Every version has expressions of its own. Runs keep the last ones.
     private void publish() {
         lastVersion++;
         server.publish(IntStream.rangeClosed(1, FLOWS)
@@ -174,7 +174,7 @@ public final class Endurance implements AutoCloseable {
                 .build();
     }
 
-    /** After every round, all flows have to work again. */
+    // After every round, all flows have to work again.
     private static String check(ApplicationProcess application) throws IOException {
         List<Integer> statuses = new ArrayList<>();
         try (Connection connection = new Connection(application.port())) {

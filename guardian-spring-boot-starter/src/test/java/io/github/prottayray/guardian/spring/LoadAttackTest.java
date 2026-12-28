@@ -30,7 +30,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Somebody wants to keep the application busy, or to fill its memory or its log, through Guardian. */
 @ExtendWith(OutputCaptureExtension.class)
 class LoadAttackTest {
 
@@ -84,7 +83,7 @@ class LoadAttackTest {
         assertThat(Duration.ofNanos(System.nanoTime() - begin)).isLessThan(Duration.ofSeconds(2));
     }
 
-    /** Slow clients keep threads of the server busy, with and without Guardian. Everything else has to go on. */
+    // Slow clients keep threads of the server busy, with and without Guardian. Everything else has to go on.
     @Test
     void whenClientsSendTheirBodySlowly_thenOtherRequestsAreStillAnswered() throws IOException {
         URI address = URI.create(browser.address());
@@ -122,7 +121,7 @@ class LoadAttackTest {
         assertThat(output.getOut().substring(before)).doesNotContain("value-");
     }
 
-    /** The first line arrives although the response never ends. */
+    // The first line arrives although the response never ends.
     @ParameterizedTest
     @ValueSource(strings = {"/endless-lines", "/endless-events"})
     void whenResponseNeverEnds_thenItsPartsStillArrive(String path) throws Exception {

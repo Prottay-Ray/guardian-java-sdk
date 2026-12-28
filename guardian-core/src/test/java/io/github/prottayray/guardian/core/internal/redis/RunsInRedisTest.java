@@ -367,7 +367,7 @@ class RunsInRedisTest {
         assertThat(send("edit").blockedWith()).contains(Verdict.RUN_NOT_FOUND);
     }
 
-    /** The clock of the instance is wrong, so the times can only come from Redis. */
+    // The clock of the instance is wrong, so the times can only come from Redis.
     @ParameterizedTest
     @CsvSource({"59999, TOO_EARLY", "60000, ", "120000, ", "120001, TOO_LATE"})
     void whenRunIsInRedis_thenDelaysAreExactOnTheClockOfRedis(long milliseconds, Rule broken) {
@@ -420,7 +420,7 @@ class RunsInRedisTest {
         assertThat(brokenRules()).isEqualTo(Map.of(2L, broken));
     }
 
-    /** Otherwise two requests with the same runs could each lock one of them and refuse the other request. */
+    // Otherwise two requests with the same runs could each lock one of them and refuse the other request.
     @ParameterizedTest
     @ValueSource(strings = {"1,2,3", "3,2,1", "2,3,1"})
     void whenRequestHasSeveralFlows_thenTheirRunsAreLockedInFixedOrder(String order) {
@@ -467,7 +467,6 @@ class RunsInRedisTest {
         return request.orElseThrow();
     }
 
-    /** Sends requests that all have to pass. */
     private void pass(String... stages) {
         for (String stage : stages) {
             GuardedRequest request = send(stage);

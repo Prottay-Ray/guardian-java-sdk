@@ -21,10 +21,9 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-/**
- * Measures how long the filter of Guardian takes for one request, with 50 flows that have 20
- * versions of 15 stages each. Run it with
- * {@code ./gradlew measureRequests}. {@code docs/operation.md} has the results.
+/*
+ * Measures how long the filter of Guardian takes for one request, with 50 flows that have 20 versions of 15 stages
+ * each. Run it with ./gradlew measureRequests. docs/operation.md has the results.
  */
 public final class RequestCost {
 
@@ -46,7 +45,7 @@ public final class RequestCost {
         this.flowContext = flowContext;
     }
 
-    /** Starts the measurement. The arguments are more properties for the application. */
+    // The arguments are more properties for the application.
     public static void main(String... arguments) throws IOException, ServletException {
         try (RedisServer redis = RedisServer.start();
                 TestApplication application = TestApplication.startWithRedis(
@@ -83,7 +82,7 @@ public final class RequestCost {
         return flows;
     }
 
-    /** The older versions have the same stages, as most versions of a real flow do. */
+    // The older versions have the same stages, as most versions of a real flow do.
     private static SampleFlow flow(int flow, int version) {
         FlowBuilder builder = FlowBuilder.flow(flow).version(flow * 1_000 + version, flow * 1_000 + VERSIONS);
         for (int stage = 1; stage <= STAGES; stage++) {
@@ -106,15 +105,13 @@ public final class RequestCost {
         return builder.build();
     }
 
-    /**
-     * The requests of one user.
-     *
-     * @param first the first request whose time counts
-     */
+    // first is the first request whose time counts.
     private record Case(String name, int first, String... paths) {}
 
-    // In short turns. A computer moves a program that waits for Redis for long to slow cores, and everything takes
-    // several times as long.
+    /*
+     * In short turns. A computer moves a program that waits for Redis for long to slow cores, and everything takes
+     * several times as long.
+     */
     private void measure(List<Case> cases) throws IOException, ServletException {
         Map<String, LongStream> times = new LinkedHashMap<>();
         for (int round = -WARM_UP_ROUNDS; round < ROUNDS; round++) {
@@ -143,7 +140,7 @@ public final class RequestCost {
                 name, times[times.length / 2] / NANOSECONDS, times[times.length * 99 / 100] / NANOSECONDS);
     }
 
-    /** Sends the requests of one user and returns the average time of one. */
+    // Returns the average time of one request.
     private long send(Case user) throws IOException, ServletException {
         MockHttpServletResponse previous = new MockHttpServletResponse();
         long time = 0;

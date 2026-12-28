@@ -28,7 +28,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Several instances of an application that share a real Redis. */
 class RedisTest {
 
     private static final String KEY = TestApplication.randomKey();
@@ -116,7 +115,7 @@ class RedisTest {
         assertThat(second.post("/echo").body()).contains("FLOW_RUN_NOT_FOUND");
     }
 
-    /** The proof for the promise of SERVER: whatever happens at the same time, the stage is done once. */
+    // The proof for the promise of SERVER: whatever happens at the same time, the stage is done once.
     @ParameterizedTest
     @ValueSource(
             strings = {
@@ -259,9 +258,7 @@ class RedisTest {
         }
 
         @PostMapping("/carts")
-        void fill() {
-            // Nothing to keep.
-        }
+        void fill() {}
 
         @PostMapping({
             "/slow-payments",

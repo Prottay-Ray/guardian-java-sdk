@@ -8,7 +8,7 @@ import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-/** Users of an application. Half of them do what they should, and the others ask for strange answers and hang up. */
+// Users of an application. Half of them do what they should, and the others ask for strange answers and hang up.
 final class Users {
 
     private static final int USERS_OF_A_KIND = 20;
@@ -48,7 +48,6 @@ final class Users {
         threads.clear();
     }
 
-    /** How often the users got each status or exception. */
     Map<String, Integer> answers() {
         return new TreeMap<>(answers);
     }
@@ -87,7 +86,7 @@ final class Users {
         }
     }
 
-    /** Hangs up in the middle of every second request. */
+    // Hangs up in the middle of every second request.
     private void misbehave(int port, String way) {
         for (int number = 0; !isOver; number++) {
             String path = "/flow-" + (number % 2 + 1) + "/stage-1?as=" + way;

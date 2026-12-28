@@ -70,7 +70,7 @@ class ExpressionCompilerTest {
         assertThat(String.join(" ", read)).isEqualTo(expected);
     }
 
-    /** The file is a copy of the one in guardian-server, which tests against it too. */
+    // The file is a copy of the one in guardian-server, which tests against it too.
     @ParameterizedTest
     @ValueSource(strings = {"valid", "refusedOnlyByServer", "refused"})
     void whenServerDecidesAboutExpression_thenSdkAgrees(String list) throws IOException, JsonException {
