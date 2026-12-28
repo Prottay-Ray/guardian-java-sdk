@@ -257,13 +257,13 @@ The same flows in a real application with Tomcat, compared with the same applica
 
 | Request, with and without Guardian | Median, 200 connections | Median, 1,000 connections | Processor time | Garbage |
 |---|---|---|---|---|
-| Belongs to no flow | 0.6 and 0.6 ms | 0.6 and 0.8 ms | 0.3 and 0.2 ms | 27 and 23 KB |
-| A stage with client-side storage | 0.7 and 0.8 ms | 0.7 and 0.8 ms | 0.4 and 0.2 ms | 91 and 23 KB |
-| A stage with server-side storage | 1.4 and 0.8 ms | 1.5 and 0.8 ms | 0.4 and 0.2 ms | 116 and 23 KB |
+| Belongs to no flow | 0.5 and 0.4 ms | 0.5 and 0.6 ms | 0.3 and 0.2 ms | 26 and 23 KB |
+| A stage with client-side storage | 0.6 and 0.5 ms | 0.7 and 0.7 ms | 0.4 and 0.2 ms | 98 and 23 KB |
+| A stage with server-side storage | 1.5 and 0.7 ms | 1.6 and 0.5 ms | 0.3 and 0.2 ms | 125 and 23 KB |
 
-- **Without Redis, the time that a user waits does not change measurably.** Differences of 0.4 ms in both directions are chance: the computer had other work too.
-- **The slowest 1%** took 4 to 11 ms with and without Guardian. In one of two runs, those of stages with server-side storage with 200 connections took 49 ms, and 7 ms in the other. We do not know why.
-- **Memory:** after the load, the application held 56 MB with Guardian and 35 MB without.
+- **Without Redis, the time that a user waits does not change measurably.** Differences of 0.2 ms in both directions are chance: the computer had other work too.
+- **The slowest 1%** took 4 to 13 ms with Guardian, and 4 to 9 ms without. In one earlier run, those of stages with server-side storage with 200 connections took 49 ms. We do not know why, and it did not happen again in four later runs.
+- **Memory:** after the load, the application held 63 MB with Guardian and 36 MB without.
 - The garbage is short-lived. Collecting it took about 0.001 ms for each request.
 
 The second of two runs of `./gradlew measureLoad`, on an Apple M1 Pro with Java 17. It takes about 3 minutes and needs Docker.
@@ -314,9 +314,9 @@ What loading the flows costs, with 5 versions of each flow, 5 stages in each ver
 |---|---|---|---|
 | Until the application can protect its flows | 0.2 s | 0.3 s | 0.6 s |
 | Loaded for this, packed | 1 KB | 4 KB | 29 KB |
-| Older versions, loaded afterwards in the background | 0.02 s, 1 KB | 0.07 s, 4 KB | 0.2 s, 33 KB |
+| Older versions, loaded afterwards in the background | 0.01 s, 1 KB | 0.07 s, 4 KB | 0.2 s, 33 KB |
 | A refresh without a change | 1 ms, no content | 1 ms, no content | 1 ms, no content |
-| A refresh after one flow has a new version | 11 ms, 1 KB | 12 ms, 1 KB | 21 ms, 6 KB |
-| The saved copy | 6 KB | 89 KB | 0.9 MB |
+| A refresh after one flow has a new version | 11 ms, 1 KB | 13 ms, 1 KB | 24 ms, 6 KB |
+| The saved copy | 5 KB | 88 KB | 0.9 MB |
 
 Measured with `./gradlew measureLoading` on an Apple M1 Pro with Java 17, while other programs were running. The flows of this measurement are very alike, so they pack better than real ones. The first row includes about 0.1 s for the first expression. It is mostly Java loading classes, and does not depend on the flows. A refresh happens on the background thread, so no request waits for it.
