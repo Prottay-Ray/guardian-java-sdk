@@ -24,7 +24,7 @@ You can also write the file by hand. The names of the fields are those of the AP
       "service": "booking-service",
       "storagePolicy": "CLIENT",
       "ttlMs": 1800000,
-      "contextWhitelist": ["bookingId", "price"],
+      "contextKeys": ["bookingId", "price"],
       "identifier": {
         "requestMatcher": "request.method == 'POST' && request.path == '/bookings'",
         "resolutionPolicy": "INITIALIZE"
@@ -76,7 +76,7 @@ A field that is not listed here is an error, so a misspelled name cannot go unno
 | `service` | Yes | The **name** of the service, as in `guardian.service-name`. At least one stage must belong to your application |
 | `storagePolicy` | Except on last stages | `CLIENT` or `SERVER`. A last stage can only have `SERVER`, and then it counts exactly once |
 | `ttlMs` | Except on last stages | How long the next stage can take. At most 24 hours with `CLIENT`, and 30 days with `SERVER`. No stage renews them: while a run is in the cookie, all stages together have 24 hours |
-| `contextWhitelist` | No | The names of the values to keep. Without it, all are kept. `[]` keeps none |
+| `contextKeys` | No | The names of the values to keep. Without it, all are kept. `[]` keeps none |
 | `identifier.requestMatcher` | Yes | Which requests are this stage |
 | `identifier.resolutionPolicy` | Yes | `INITIALIZE` on the first stage. On all others `COOKIE_ONLY`, `IDENTIFIER_ONLY` or `COOKIE_OR_IDENTIFIER` |
 | `identifier.lookupParams` | With the last two | By which values of the request to find the run |

@@ -38,7 +38,7 @@ final class DeliveredVersion {
                 "storagePolicy",
                 stage.storagePolicy() == null ? null : stage.storagePolicy().name());
         json.put("ttlMs", stage.ttlMs());
-        json.put("contextWhitelist", stage.contextWhitelist());
+        json.put("contextKeys", stage.contextKeys());
         Map<String, Object> identifier = new LinkedHashMap<>();
         identifier.put("requestMatcher", stage.identifier().requestMatcher());
         identifier.put("resolutionPolicy", stage.identifier().resolutionPolicy().name());

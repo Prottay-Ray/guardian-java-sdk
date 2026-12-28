@@ -186,6 +186,18 @@ class ConfigurationCompilerTest {
                                 new VersionProblem(VersionProblem.Kind.VERSION_INVALID, "stages[0].ttlMs is missing")));
     }
 
+    // Null would mean that the stage keeps every value.
+    @Test
+    void whenContextKeysAreMissing_thenVersionCannotBeUsed() throws JsonException {
+        use(new SampleFlow(SampleFlow.of(1, 10).json().replaceFirst("\"contextKeys\"", "\"contextWhitelist\"")));
+
+        assertThat(versionForNewRuns()).isEmpty();
+        assertThat(current.unusableVersions())
+                .singleElement()
+                .satisfies(unusable -> assertThat(unusable.problem())
+                        .isEqualTo(new VersionProblem(VersionProblem.Kind.VERSION_INVALID, "contextKeys is missing")));
+    }
+
     @Test
     void whenStageWithLookupHasClientSideStorage_thenVersionCannotBeUsedAndTheProblemSaysWhy() throws JsonException {
         assertThat(problemOfLookup("resolutionPolicy", "IDENTIFIER_ONLY", "lookupParams", "{'id': [request.body.id]}"))

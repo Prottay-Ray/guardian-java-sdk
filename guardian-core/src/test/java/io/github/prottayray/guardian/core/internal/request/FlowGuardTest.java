@@ -64,8 +64,8 @@ class FlowGuardTest {
     }
 
     @Test
-    void whenStageHasWhitelist_thenOnlyItsKeysAreKept() {
-        use(flow(1).stage("book", "contextWhitelist", "[\"id\"]").stage("pay"));
+    void whenStageHasContextKeys_thenOnlyTheirValuesAreKept() {
+        use(flow(1).stage("book", "contextKeys", "[\"id\"]").stage("pay"));
         RequestContext booking = send("book").context();
         booking.put("id", "b1");
         booking.put("secret", "x".repeat(10_000));

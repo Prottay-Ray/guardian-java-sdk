@@ -27,7 +27,11 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ConfigurationFormat {
 
-    private static final String NAME = "guardian-configuration-3";
+    /*
+     * Has a new number whenever the SDK reads a delivered field differently. Otherwise an older copy could mean
+     * something else, such as a stage that keeps every value because the list of values had another name.
+     */
+    private static final String NAME = "guardian-configuration-4";
     private static final String ALGORITHM = "HmacSHA256";
     private static final int HEADER_PARTS = 4;
     private static final String NOT_READABLE = "It was not written by this version of Guardian";

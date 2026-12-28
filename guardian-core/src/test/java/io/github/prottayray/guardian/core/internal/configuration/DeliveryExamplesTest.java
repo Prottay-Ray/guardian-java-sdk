@@ -163,10 +163,10 @@ class DeliveryExamplesTest {
                 "name", stage.name(),
                 "storagePolicy", state != null ? state.storagePolicy().name() : stage.storesEnd() ? "SERVER" : null,
                 "ttlMs", state == null ? null : state.timeToLive().toMillis(),
-                "contextWhitelist",
-                        state == null || state.contextWhitelist() == null
+                "contextKeys",
+                        state == null || state.contextKeys() == null
                                 ? null
-                                : state.contextWhitelist().stream().sorted().toList(),
+                                : state.contextKeys().stream().sorted().toList(),
                 "identifier",
                         values(
                                 "requestMatcher", source(stage.identifier().requestMatcher()),

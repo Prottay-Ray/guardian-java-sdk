@@ -156,7 +156,7 @@ public final class FlowBuilder {
                 connectors.stream().noneMatch(connector -> connector.contains("\"fromStageKey\": \"" + id + "\","));
         return """
                 {"stageKey": "%d", "serviceName": "%s", "name": "%s",
-                 "storagePolicy": %s, "ttlMs": %s, "contextWhitelist": %s,
+                 "storagePolicy": %s, "ttlMs": %s, "contextKeys": %s,
                  "identifier": {"requestMatcher": %s, "resolutionPolicy": "%s", "lookupParams": %s,
                                 "indexParams": %s},
                  "validator": {"delayMinMs": %s, "delayMaxMs": %s, "repeatMin": %s, "repeatMax": %s,
@@ -167,7 +167,7 @@ public final class FlowBuilder {
                         stage.get("name"),
                         storagePolicy(stage, isLast),
                         isLast ? "null" : stage.getOrDefault("ttlMs", DAY_MS),
-                        stage.getOrDefault("contextWhitelist", "null"),
+                        stage.getOrDefault("contextKeys", "null"),
                         quote(stage.get("requestMatcher")),
                         stage.get("resolutionPolicy"),
                         quote(stage.get("lookupParams")),

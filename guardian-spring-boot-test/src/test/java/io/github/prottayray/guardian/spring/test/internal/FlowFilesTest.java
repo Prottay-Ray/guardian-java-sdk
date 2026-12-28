@@ -49,6 +49,7 @@ class FlowFilesTest {
             "formatVersion": 1             | "formatVersion": 2                | formatVersion is 2
             "formatVersion": 1,            |                                   | formatVersion
             "ttlMs": 600000                | "ttl": 600000                     | unknown fields [ttl]
+            "ttlMs": 600000                | "ttlMs": 600000, "contextWhitelist": [] | Stage "Send code" has the unknown fields [contextWhitelist]. Known are [contextKeys,
             "repeatMin": 2                 | "repeats": 2                      | unknown fields [repeats]
             "name": "Open"                 | "name": "Open", "type": "API"     | Stage "Open" has the unknown fields [type]
             "name": "Open"                 | "name": "Try code"                | Several stages have the name "Try code"

@@ -14,6 +14,8 @@ import org.jspecify.annotations.Nullable;
 
 record StageReader(String serviceName, SharedExpressions expressions) {
 
+    private static final String CONTEXT_KEYS = "contextKeys";
+
     Stage read(JsonObject stage, boolean hasSuccessor) throws JsonException, UnusableVersionException {
         String name = stage.required("name", JsonType.TEXT);
         boolean isOwn = serviceName.equals(stage.required("serviceName", JsonType.TEXT));
@@ -39,10 +41,14 @@ record StageReader(String serviceName, SharedExpressions expressions) {
     }
 
     private static Stage.StoredState readState(JsonObject stage) throws JsonException {
+        // Null keeps every value. When the field is missing, nobody knows which values may be kept.
+        if (!stage.values().containsKey(CONTEXT_KEYS)) {
+            throw new JsonException(CONTEXT_KEYS + " is missing");
+        }
         return new Stage.StoredState(
                 stage.required("storagePolicy", JsonType.constantOf(StoragePolicy.class)),
                 Duration.ofMillis(stage.required("ttlMs", JsonType.NUMBER)),
-                stage.optional("contextWhitelist", JsonType.listOf(JsonType.TEXT))
+                stage.optional(CONTEXT_KEYS, JsonType.listOf(JsonType.TEXT))
                         .map(Set::copyOf)
                         .orElse(null));
     }

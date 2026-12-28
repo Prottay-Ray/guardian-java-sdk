@@ -31,14 +31,14 @@ record FileFlow(
 
     record FileConnector(String from, String to) {}
 
-    // Storage, TTL and whitelist are null on a last stage.
+    // Storage, TTL and context keys are null on a last stage.
     record FileStage(
             String key,
             String name,
             String service,
             @Nullable StoragePolicy storagePolicy,
             @Nullable Long ttlMs,
-            @Nullable List<String> contextWhitelist,
+            @Nullable List<String> contextKeys,
             FileIdentifier identifier,
             FileValidator validator) {}
 

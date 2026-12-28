@@ -56,6 +56,28 @@ class RedisConfigurationStoreTest {
         assertThat(store.load()).contains(configuration("a", NOW));
     }
 
+    // In the format before contextKeys, which has the list of values to keep under another name.
+    @Test
+    void whenCopyHasOldFormat_thenItIsRefusedAndReplaced() throws IOException, JsonException, RedisException {
+        String oldFormat = "guardian-configuration-3";
+        String copy = new ConfigurationFormat(keyRing, "booking-service", null, "42")
+                .write(configuration("a", NOW))
+                .replaceFirst("guardian-configuration-\\d+", oldFormat);
+        redis.run(
+                RedisConfigurationStore.SAVE,
+                List.of("guardian:configuration:booking-service/"),
+                List.of("1", "a " + oldFormat + " k1", "42", copy));
+
+        for (RedisConfigurationStore reader : List.of(store, store(keyRing, "43"))) {
+            assertThatIOException()
+                    .isThrownBy(reader::load)
+                    .withMessageContaining("not written by this version of Guardian");
+        }
+
+        store.save(configuration("a", NOW));
+        assertThat(store.load()).contains(configuration("a", NOW));
+    }
+
     @Test
     void whenCredentialWasReplaced_thenCopyIsStillFoundUntilItsOwnIsKnown() throws IOException, JsonException {
         store.save(configuration("a", NOW));

@@ -169,6 +169,8 @@ Only a complete configuration is saved, with all versions that runs can still ha
 
 The saved copy is not secret, but nobody may change what is enforced. It has an HMAC with a [derived key](#21-shared-keys) that covers the service, the environment and the audience. The HMAC does not stop someone who can write to the file or to Redis from putting back an older copy. Therefore the age is reported, and the copy is only used at startup.
 
+A copy also names its format. The number changes whenever the SDK reads a delivered field differently, and a copy with another number is not used. Otherwise, a renamed field would be missing in an older copy without a word. For the list of values that a stage keeps, that would mean to keep every value. For the same reason, a delivered version without `contextKeys` cannot be used, while `null` keeps every value.
+
 **Changed: a refused credential also leads to the saved copy.** Before, it stopped the start, so that revoking a credential has an effect. But running instances keep their flows anyway, so this had no effect until the next deployment, and then nothing started. The usual reasons are mistakes: a rotated secret after its grace period, a wrong clock, a service that somebody deactivated, or networks that do not include the application any more. Guardian must never be the reason why an application is down. The same holds for an answer that cannot be read, a wrong address, and a defect in Guardian.
 
 - **It is loud.** The log has one error with the reason and what to do. The health is `UNKNOWN` with `refreshFailed`, and the metrics count the failures and show the age, as for a running instance whose refresh fails.
@@ -566,9 +568,9 @@ flowContext.put("bookingId", booking.id());
 long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
 ```
 
-- `put` applies to every run of the current request. The whitelist of the stage then decides what is kept.
+- `put` applies to every run of the current request. The context keys of the stage then decide what is kept.
 - `get` returns a value when all runs of the request agree on it, and fails when they differ. `runs()` gives access to each run.
-- Allowed values are text, booleans, numbers, lists and maps with text keys. Anything else fails at `put`. A whitelist entry names a top-level key.
+- Allowed values are text, booleans, numbers, lists and maps with text keys. Anything else fails at `put`. A context key names a top-level value.
 - A value that does not fit is refused, see [decision 20](#20-context-too-large).
 - In `MONITOR` and `CONTEXT_ONLY`, `put` never throws. A value that is not allowed or does not fit is left out, and an error in the log says so.
 - For a request that no flow covers, `put` has no effect and `get` returns nothing, so the same code works without Guardian.
@@ -692,8 +694,8 @@ So after a payment, the run should stay in `SERVER`. *Verify payment* → `CLIEN
 | `CLIENT` | 3,800 characters for the name and value of the cookie | About 2,500 bytes of JSON |
 | `SERVER` | 16 KB, configurable | 16 KB |
 
-- Only values on the whitelist count. When several flows apply, the value has to fit into each.
-- The message names the flow, the stage, the size of each key, the limit, and what to do: shorten the whitelist, store an ID instead of the data, or use `SERVER`. It never contains a value.
+- Only the values to keep count. When several flows apply, the value has to fit into each.
+- The message names the flow, the stage, the size of each key, the limit, and what to do: keep fewer values, store an ID instead of the data, or use `SERVER`. It never contains a value.
 - `put` belongs before an irreversible step such as a payment, because the exception ends the handler. The documentation says so.
 - In `MONITOR` and `CONTEXT_ONLY` nothing is thrown ([decision 13](#13-context-in-application-code)).
 

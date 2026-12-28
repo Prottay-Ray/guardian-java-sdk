@@ -22,10 +22,9 @@ record FlowStageCheck(FileFlow flow, FileStage stage, List<String> problems) {
             checkStorage();
         } else if (stage.storagePolicy() == StoragePolicy.CLIENT
                 || stage.ttlMs() != null
-                || stage.contextWhitelist() != null
+                || stage.contextKeys() != null
                 || isIndexed()) {
-            report(
-                    "is a last one, so it cannot have a ttlMs, contextWhitelist, indexParams or the storagePolicy CLIENT");
+            report("is a last one, so it cannot have a ttlMs, contextKeys, indexParams or the storagePolicy CLIENT");
         }
         checkDelay(stage.validator());
         checkRepetition(stage.validator());

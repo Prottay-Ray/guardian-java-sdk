@@ -83,7 +83,7 @@ final class ExampleFlows {
                         "requestValidator",
                         "responseValidator"));
         if (!hasNext) {
-            take(stage, "storagePolicy", "ttlMs", "contextWhitelist");
+            take(stage, "storagePolicy", "ttlMs", "contextKeys");
         }
         return stage;
     }

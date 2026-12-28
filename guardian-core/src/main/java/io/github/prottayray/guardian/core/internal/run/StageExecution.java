@@ -65,7 +65,7 @@ public record StageExecution(
         if (state == null) {
             return Optional.empty();
         }
-        Map<String, Object> kept = keepsContext() ? keep(context, state.contextWhitelist()) : Map.of();
+        Map<String, Object> kept = keepsContext() ? keep(context, state.contextKeys()) : Map.of();
         return Optional.of(before == null ? start(state, kept, now) : moveOn(before, state, kept, now));
     }
 
@@ -127,10 +127,10 @@ public record StageExecution(
         return left.isBefore(right) ? left : right;
     }
 
-    private static Map<String, Object> keep(Map<String, Object> context, @Nullable Set<String> whitelist) {
+    private static Map<String, Object> keep(Map<String, Object> context, @Nullable Set<String> contextKeys) {
         Map<String, Object> kept = new LinkedHashMap<>(context);
-        if (whitelist != null) {
-            kept.keySet().retainAll(whitelist);
+        if (contextKeys != null) {
+            kept.keySet().retainAll(contextKeys);
         }
         return kept;
     }

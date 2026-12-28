@@ -100,6 +100,27 @@ class ConfigurationFileTest {
         assertThat(saved.ofThisCredential()).isEqualTo(configuration(NOW));
     }
 
+    // Its stages have contextWhitelist, which is now contextKeys. Without the list, they would keep every value.
+    @Test
+    void whenFileHasOldNameOfContextKeys_thenItIsRefusedAndReplaced() throws IOException, JsonException {
+        SampleFlow flow = SampleFlow.of(1, 10);
+        String oldVersion = flow.version().replace("contextKeys", "contextWhitelist");
+        SavedConfiguration old = new SavedConfiguration(
+                TestConfiguration.settings("team-a", flow),
+                List.of(PackedJson.pack(TestConfiguration.json(oldVersion))),
+                NOW,
+                true);
+        file.save(old);
+        // The signature does not cover the name of the format, so this is a file as the old SDK wrote it.
+        Files.writeString(
+                path, Files.readString(path).replaceFirst("guardian-configuration-\\d+", "guardian-configuration-3"));
+
+        assertThatIOException().isThrownBy(file::load).withMessageContaining("not written by this version of Guardian");
+
+        file.save(configuration(NOW));
+        assertThat(file.load()).contains(configuration(NOW));
+    }
+
     private ConfigurationFile file(KeyRing keys, String service, String audienceId) {
         return new ConfigurationFile(path, new ConfigurationFormat(keys, service, audienceId, "42"));
     }

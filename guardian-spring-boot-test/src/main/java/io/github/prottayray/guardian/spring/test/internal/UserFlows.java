@@ -53,7 +53,7 @@ record UserFlows(ConfigurationSource source) {
             throw new IllegalArgumentException(
                     "The flow does not pass on any values, because contextPropagationEnabled is false in it");
         }
-        Set<String> kept = stage.state().contextWhitelist();
+        Set<String> kept = stage.state().contextKeys();
         if (kept != null && !kept.containsAll(values)) {
             throw new IllegalArgumentException("Stage \"" + name + "\" only keeps the values " + kept
                     + ", so a run after it cannot have all of " + values);

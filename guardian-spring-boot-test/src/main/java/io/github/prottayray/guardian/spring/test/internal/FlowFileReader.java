@@ -22,8 +22,8 @@ final class FlowFileReader {
     private static final String NAME = "name";
     private static final Set<String> FLOW = Set.of(
             "formatVersion", NAME, "version", "contextPropagationEnabled", "sharesRequests", "stages", "connectors");
-    private static final Set<String> STAGE = Set.of(
-            "stageKey", NAME, "service", "storagePolicy", "ttlMs", "contextWhitelist", "identifier", "validator");
+    private static final Set<String> STAGE =
+            Set.of("stageKey", NAME, "service", "storagePolicy", "ttlMs", "contextKeys", "identifier", "validator");
     private static final Set<String> IDENTIFIER =
             Set.of("requestMatcher", "resolutionPolicy", "lookupParams", "indexParams");
     private static final Set<String> VALIDATOR =
@@ -74,8 +74,7 @@ final class FlowFileReader {
                 stage.optional("storagePolicy", JsonType.constantOf(StoragePolicy.class))
                         .orElse(null),
                 stage.optional("ttlMs", JsonType.NUMBER).orElse(null),
-                stage.optional("contextWhitelist", JsonType.listOf(JsonType.TEXT))
-                        .orElse(null),
+                stage.optional("contextKeys", JsonType.listOf(JsonType.TEXT)).orElse(null),
                 readIdentifier(stage.required("identifier", JsonType.OBJECT), place),
                 validator.isEmpty() ? FileValidator.DEFAULT : readValidator(validator.get(), place, repeats));
     }

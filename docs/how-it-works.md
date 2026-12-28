@@ -127,7 +127,7 @@ items[]
     stageKey, serviceName, name  the key is the same in every version of the flow
     storagePolicy        CLIENT | SERVER, for the whole run. SERVER or null on the last stages
     ttlMs                null on the last stages
-    contextWhitelist     null keeps everything, [] keeps nothing
+    contextKeys          null keeps everything, [] keeps nothing
     identifier    requestMatcher, resolutionPolicy, lookupParams, indexParams
     validator     delayMinMs, delayMaxMs, repeatMin, repeatMax,
                   requestValidator, responseValidator

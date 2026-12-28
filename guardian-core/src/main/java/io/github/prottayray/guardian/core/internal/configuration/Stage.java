@@ -47,10 +47,10 @@ public record Stage(
 
     /*
      * timeToLive: how long the next stage can take
-     * contextWhitelist: names of the values to keep, null for all
+     * contextKeys: names of the values to keep, null for all
      */
     public record StoredState(
             StoragePolicy storagePolicy,
             Duration timeToLive,
-            @Nullable Set<String> contextWhitelist) {}
+            @Nullable Set<String> contextKeys) {}
 }
