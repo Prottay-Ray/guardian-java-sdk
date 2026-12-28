@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
  */
 class ReportedExamplesTest {
 
+    private static final String OLDER = "a0000000-0000-4000-8000-000000000001";
     private static final String FIRST = "a0000000-0000-4000-8000-000000000002";
     private static final String SECOND = "a0000000-0000-4000-8000-000000000003";
 
@@ -55,11 +56,7 @@ class ReportedExamplesTest {
         configuration.publishWithoutVersions(
                 unknownRule, older, flow(2).version(20, 20).stage("pay").build());
 
-        // The example leaves out the older version, which has no problem.
-        Map<?, ?> report = (Map<?, ?>) reportWith(Map.of(12, FIRST, 20, SECOND));
-        List<?> versions = (List<?>) report.get("versions");
-        assertThat(versions).hasSize(3);
-        assertThat(versions.subList(0, 2)).isEqualTo(((Map<?, ?>) example("Two versions")).get("versions"));
+        assertThat(reportWith(Map.of(11, OLDER, 12, FIRST, 20, SECOND))).isEqualTo(example("Two versions"));
     }
 
     @Test
