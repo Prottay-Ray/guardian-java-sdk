@@ -199,10 +199,11 @@ val checkRelease =
         val version = project.version.toString()
         val changelog = providers.fileContents(layout.projectDirectory.file("CHANGELOG.md")).asText
         doLast {
-            check(Regex("""\d+\.\d+\.\d+""").matches(version)) {
-                "$version cannot be released. Set the version of the release, such as -Pversion=1.0.0"
+            check(Regex("""\d+\.\d+\.\d+(-rc\.\d+)?""").matches(version)) {
+                "$version cannot be released. Set the version of the release, such as -Pversion=1.0.0 or 1.0.0-rc.1"
             }
-            check("## [$version]" in changelog.get()) {
+            // A candidate is there before its version has a section. .github/release_notes.py checks more.
+            check("-rc." in version || "## [$version]" in changelog.get()) {
                 "CHANGELOG.md has no section [$version]. Rename the section [Unreleased]"
             }
         }

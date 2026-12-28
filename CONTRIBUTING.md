@@ -82,7 +82,7 @@ Fix findings rather than suppressing them. A suppression needs a comment with it
 
 The starter and `guardian-spring-boot-test` are compiled against Spring Boot 3.5. Their tests are compiled and run twice, by the tasks `test` with Spring Boot 3.5 and `boot4Test` with Spring Boot 4. `check` runs both.
 
-CI also runs all tests with the newest Java that has long-term support:
+CI also runs all tests with the newest Java that has long-term support. Gradle has to find it on your computer:
 
 ```bash
 ./gradlew test boot4Test -PtestJavaVersion=25
@@ -125,9 +125,30 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 - `sharing-examples.json` belongs to this repository too. It says when flows leave a request to each other.
 - `docs/flow-file.md` is a contract with guardian-server, which exports such files. A change to it needs a new `formatVersion` when old files would mean something else.
 
+## What runs on GitHub
+
+| When | What | Publishes |
+|---|---|---|
+| Pull request, and push to `main` | All checks above, the links between documents, the scripts, the workflows and known vulnerabilities | Nothing |
+| Every Monday | Known vulnerabilities, and code scanning | Nothing |
+| Tag such as `v1.2.3` | All checks, then a signed bundle goes to Maven Central and waits there | When the owner chooses **Publish** |
+| Tag such as `v1.2.3-rc.1` | All checks, then the bundle without signatures, as a file of the run | Only a release on GitHub, for testing |
+
+- **A new job** in [ci.yml](.github/workflows/ci.yml) also goes into the `needs` of `all checks`, because the rules for `main` ask only for that one.
+- **The tests run in four jobs** at the same time, one for each combination of Java and Spring Boot, because they take most of the time. The tests of `guardian-core` are in those with Spring Boot 3.5.
+- **Code scanning** skips itself while the repository is private.
+
 ## Releases
 
-[docs/releasing.md](docs/releasing.md) has the steps. Only the owner releases, and the build never uploads anything by itself. Secrets come from the environment, never from a file or a Gradle property.
+**Pushing a tag `v*` starts a release**, so only the owner does it, as [docs/releasing.md](docs/releasing.md) says. [release.yml](.github/workflows/release.yml) then runs all checks without any cache. The build never uploads anything by itself. Secrets come from the environment, never from a file or a Gradle property, and no job that has them runs Gradle.
+
+When you change a script in `.github/scripts`, run their test. It uses a new key and a server on your computer, and never your own keys:
+
+```bash
+.github/scripts/test-release.sh
+```
+
+`.github/release_notes.py` comes from guardian, so change it there.
 
 ## Measurements
 

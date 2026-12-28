@@ -47,7 +47,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [33](#33-telling-the-application-about-refused-requests) | How does an application react to a refused request? | Beans of `FlowRefusalListener`, in a thread of their own | Agreed |
 | [34](#34-many-requests-with-the-same-problem-in-the-log) | What if many requests are refused, or cause the same error? | 5 lines a minute for each problem, then their number | Changed |
 | [35](#35-tests-without-guardian-server) | How do people test their application with Guardian? | A module for tests, with flows from a file. Everything else is the real thing | Agreed |
-| [36](#36-publication) | How does a version get to Maven Central? | Somebody starts it by hand and publishes it by hand | Agreed |
+| [36](#36-publication) | How does a version get to Maven Central? | A tag uploads it, and the owner publishes it by hand | Agreed |
 | [37](#37-what-stays-the-same-in-1x) | What can an application rely on? | Public classes, properties, codes, metrics and the flow file stay the same in 1.x | Agreed |
 | [38](#38-other-stores) | Can runs be somewhere else than in Redis? | Not yet. The rules do not know Redis, so another store needs no change to them | Agreed |
 | [39](#39-what-an-instance-reports) | How do people notice that a flow cannot work in an application? | Every instance reports versions that it cannot use, stages without a handler, and stages with requests | Changed |
@@ -1122,7 +1122,10 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 
 ### 36. Publication
 
-**Agreed:** the SDK is published to Maven Central, in three steps that somebody has to start: create a tag, start the workflow, and publish the checked bundle on the page of Maven Central. The workflow can never publish on its own, because a version on Maven Central cannot be taken back. [releasing.md](releasing.md) has the steps.
+**Agreed:** the SDK is published to Maven Central, in two steps that only the owner can do: push a tag, and publish the checked bundle on the page of Maven Central. The workflow can never publish on its own, because a version on Maven Central cannot be taken back. [releasing.md](releasing.md) has the steps.
+
+- **The tag starts everything,** as in the other repositories of Guardian. Nobody has to approve the upload, because it waits at Maven Central for the owner anyway.
+- **A candidate such as `v1.0.0-rc.1` never gets to Maven Central,** where it would stay forever. The workflow only creates its bundle, which is a folder that Gradle and Maven can use as a repository. It uses no secret.
 
 - **The group is `io.github.prottay-ray`,** the namespace that Maven Central gives to the GitHub name `Prottay-Ray`. Java does not allow a hyphen in the name of a package, so the packages begin with `io.github.prottayray`.
 - **The tests and the build run in jobs without secrets.** They use no cache, because another workflow could have put something into it.
@@ -1132,7 +1135,7 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 
 **Rejected:**
 
-- Publishing with every tag. A tag is quickly created by mistake.
+- Publishing at Maven Central with every tag, without somebody who looks at the files. A tag is quickly created by mistake.
 - A file with the checksums of all libraries of the build (`verification-metadata.xml`). It would notice when a repository delivers another file for the same version. But every update of a library would need a change by hand, also those of Dependabot, and whoever writes the checksums takes them from the same repository. Maven Central does not change a version, the lock files fix all versions, and the scan looks for known vulnerabilities. A plugin that was taken over with a new version would pass this check too.
 
 ### 37. What stays the same in 1.x
