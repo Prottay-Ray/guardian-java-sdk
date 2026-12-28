@@ -195,6 +195,21 @@ class ConfigurationRefresherTest {
     }
 
     @Test
+    void whenConfigurationIsLoaded_thenLogSaysHowManyFlowsItHas() throws ConfigurationLoadException {
+        start(Duration.ofSeconds(5), true);
+        assertThat(messages(Level.INFO))
+                .singleElement()
+                .asString()
+                .startsWith("Loaded Guardian configuration ")
+                .endsWith(" for environment Development with 1 flow");
+
+        server.publish(SampleFlow.of(1, 10), SampleFlow.of(2, 20));
+
+        waitUntil(() -> messages(Level.INFO).stream()
+                .anyMatch(message -> message.endsWith(" for environment Development with 2 flows")));
+    }
+
+    @Test
     void whenVersionCannotBeUsed_thenLogNamesFlowAndProblem() throws ConfigurationLoadException {
         server.publish(SampleFlow.of(1, 10).with("requestMatcher", "\"request.path\""));
 

@@ -32,11 +32,13 @@ final class ConfigurationReport {
 
     void report(Configuration configuration) {
         if (!configuration.snapshotId().equals(lastSnapshotId)) {
+            int flows = configuration.flows().size();
             LOG.info(
-                    "Loaded Guardian configuration {} for environment {} with {} flows",
+                    "Loaded Guardian configuration {} for environment {} with {} {}",
                     configuration.snapshotId(),
                     configuration.environment().name(),
-                    configuration.flows().size());
+                    flows,
+                    flows == 1 ? "flow" : "flows");
         }
         lastSnapshotId = configuration.snapshotId();
         reportEnvironment(configuration.environment());
