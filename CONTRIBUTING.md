@@ -65,7 +65,7 @@ The build needs Java 17, and Docker for the tests with a real Redis. `GUARDIAN_T
 | Check | Enforces | Rules |
 |---|---|---|
 | Spotless | Formatting and unused imports | palantir-java-format, ktlint |
-| Checkstyle | Naming, size, complexity, magic numbers | `config/checkstyle/checkstyle.xml` |
+| Checkstyle | Naming, size, complexity, magic numbers, the form of comments | `config/checkstyle/checkstyle.xml` |
 | PMD | Code smells and likely bugs | `config/pmd/ruleset.xml` |
 | ArchUnit | Dependencies between packages, the public API and test names | `ArchitectureTest` in each module |
 | `javac` | Compiler warnings | `-Xlint:all -Werror` |
@@ -99,6 +99,10 @@ The versions of all libraries are locked, so every build uses the same ones and 
 - When a library brings along a version with a vulnerability, raise it with a constraint. When there is no fix, add an exception with a reason and an end date to `osv-scanner.toml`.
 - CEL has the same version as in guardian-server, so that both understand the same expressions. Change both together. A new library inside the jar also belongs in `THIRD-PARTY-NOTICES.txt`.
 - Dependabot suggests updates once a week. Run the command above on its branch when a lock file is not up to date. Actions are pinned to a commit.
+
+## Comments
+
+Write a comment only when it says what the code cannot: a reason, a danger, a rule from outside, or a formula. When it only repeats a name or the next line, leave it out, or find a better name. One line is `// …`, and more than one is `/* … */`. Javadoc is only for what applications use: the public API, and the properties, whose descriptions become their metadata.
 
 ## Logging
 
