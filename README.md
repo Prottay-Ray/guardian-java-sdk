@@ -190,7 +190,7 @@ Guardian now checks every request that is a stage of a flow. Start a new flow in
 
 ## Versions and status
 
-> **Status, 25 December 2026:** everything described here works, but the SDK is not released yet.
+> **Status, 28 December 2026:** everything described here works, but the SDK is not released yet.
 
 | | Works with |
 |---|---|

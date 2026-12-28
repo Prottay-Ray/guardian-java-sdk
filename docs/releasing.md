@@ -62,7 +62,7 @@ The secrets belong to an environment, so that only the workflow for releases can
 
 Whoever may push a tag `v*` can use the secrets, so give nobody else the right to write to this repository without a rule for who may create these tags.
 
-The project on Maven Central links to this repository and its licence, so make the repository public before the first release.
+The project on Maven Central links to this repository and its licence, so the repository has to stay public.
 
 ## The version
 

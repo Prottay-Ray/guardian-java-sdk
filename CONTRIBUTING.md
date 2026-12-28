@@ -129,14 +129,14 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 
 | When | What | Publishes |
 |---|---|---|
-| Pull request, and push to `main` | All checks above, the links between documents, the scripts, the workflows and known vulnerabilities | Nothing |
+| Pull request, and push to `main` | All checks above, the links between documents, the scripts, the workflows, known vulnerabilities, and code scanning | Nothing |
 | Every Monday | Known vulnerabilities, and code scanning | Nothing |
 | Tag such as `v1.2.3` | All checks, then a signed bundle goes to Maven Central and waits there | When the owner chooses **Publish** |
 | Tag such as `v1.2.3-rc.1` | All checks, then the bundle without signatures, as a file of the run | Only a release on GitHub, for testing |
 
 - **A new job** in [ci.yml](.github/workflows/ci.yml) also goes into the `needs` of `all checks`, because the rules for `main` ask only for that one.
 - **The tests run in four jobs** at the same time, one for each combination of Java and Spring Boot, because they take most of the time. The tests of `guardian-core` are in those with Spring Boot 3.5.
-- **Code scanning** skips itself while the repository is private.
+- **Code scanning** skips itself in a private copy, because GitHub offers it for free only to public repositories. Its results are in the **Security** tab. You can also start it by hand.
 
 ## Releases
 
