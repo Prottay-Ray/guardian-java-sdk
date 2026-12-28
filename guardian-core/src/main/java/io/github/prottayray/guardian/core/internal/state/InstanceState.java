@@ -9,18 +9,14 @@ import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/**
- * What guardian-server hears about this instance. It contains nothing of a request.
- *
- * @param serverSideStorage the type of the configured store for runs, or null
- */
+// It contains nothing of a request. serverSideStorage is the type of the configured store for runs, or null.
 record InstanceState(@Nullable String serverSideStorage, List<Version> versions) {
 
     static final int MOST_VERSIONS = 200;
     // guardian-server accepts 64 KB. The versions without their stages need up to 38 KB of it.
     private static final int MOST_STAGE_KEYS = 600;
 
-    /** Shortens a report to what guardian-server accepts, and keeps the first versions. */
+    // Shortens the report to what guardian-server accepts, and keeps the first versions.
     static InstanceState of(@Nullable String serverSideStorage, List<Version> versions) {
         List<Version> kept = new ArrayList<>();
         int room = MOST_STAGE_KEYS;
@@ -38,7 +34,7 @@ record InstanceState(@Nullable String serverSideStorage, List<Version> versions)
         return keys.subList(0, Math.min(count, keys.size()));
     }
 
-    /** The same without what changes with every request. */
+    // Without what changes with every request.
     InstanceState withoutMatches() {
         return new InstanceState(
                 serverSideStorage,
@@ -54,12 +50,10 @@ record InstanceState(@Nullable String serverSideStorage, List<Version> versions)
         return new String(JsonWriter.write(json), StandardCharsets.UTF_8);
     }
 
-    /**
-     * A version that a run can have.
-     *
-     * @param problem why this instance cannot use it, or null
-     * @param usesOlderVersion whether an older version goes on instead. Null without a problem, and when neither is true
-     * @param monitoredByService whether the properties of this application say that it never enforces the flow
+    /*
+     * problem: why this instance cannot use it, or null
+     * usesOlderVersion: whether an older version goes on instead. Null without a problem, and when neither is true
+     * monitoredByService: whether the properties of this application say that it never enforces the flow
      */
     record Version(
             UUID id,

@@ -12,7 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 
-/** Answers a blocked request with a problem document, like guardian-server. */
+// A problem document, like those of guardian-server.
 public final class ProblemResponse implements BlockedRequestHandler {
 
     @Override

@@ -8,10 +8,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/**
- * Says whether a request that a handler answers can fulfil a condition. It only says no when that is certain, and
- * everything that it does not understand is possible.
- */
+// It only says no when that is certain. Everything that it does not understand is possible.
 @FunctionalInterface
 interface HandlerCheck {
 
@@ -94,7 +91,6 @@ interface HandlerCheck {
         };
     }
 
-    /** The text with which a function compares the path, if it does. */
     private static Optional<String> pathCheck(List<CelExpr> operands) {
         RequestPart part = RequestPart.of(operands.get(0));
         return part != null
@@ -104,7 +100,7 @@ interface HandlerCheck {
                 : Optional.empty();
     }
 
-    /** The regular expressions that the console writes for a path such as <code>/trips/{}/payment</code>. */
+    // What the console writes for a path such as /trips/{}/payment.
     final class PathPattern {
 
         private static final String ANY_SEGMENT = "[^/]+";
@@ -113,7 +109,7 @@ interface HandlerCheck {
 
         private PathPattern() {}
 
-        /** Empty for every other regular expression. */
+        // Empty for every other regular expression.
         static Optional<List<String>> segmentsOf(String pattern) {
             if (!pattern.startsWith("^/") || !pattern.endsWith("$")) {
                 return Optional.empty();

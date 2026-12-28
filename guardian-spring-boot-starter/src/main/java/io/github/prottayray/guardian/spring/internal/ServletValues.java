@@ -25,7 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.server.PathContainer;
 import org.springframework.http.server.RequestPath;
 
-/** Shows requests to expressions, as Spring shows them to the handler. Decision 6 has the details. */
+// As Spring shows requests to the handler. Decision 6 has the details.
 final class ServletValues {
 
     private static final Logger LOG = LoggerFactory.getLogger(ServletValues.class);
@@ -56,9 +56,9 @@ final class ServletValues {
         return "/" + String.join("/", segments(request));
     }
 
-    /**
-     * Repeated slashes count as one, as they do for a server that looks for a servlet. A path with {@code .} or
-     * {@code ..} has no value: a server follows them and Spring does not, so nobody knows here which handler comes.
+    /*
+     * Repeated slashes count as one, as they do for a server that looks for a servlet. A path with . or .. has no
+     * value: a server follows them and Spring does not, so nobody knows here which handler comes.
      */
     private static List<String> segments(HttpServletRequest request) {
         List<String> segments = new ArrayList<>();

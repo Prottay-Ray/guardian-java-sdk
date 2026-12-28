@@ -8,7 +8,7 @@ import io.github.prottayray.guardian.core.internal.json.JsonType;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
+/*
  * Reads from a version that cannot be used which requests are its stages. guardian-server promises that the fields for
  * this mean the same in all of 1.x, whatever rules a version needs.
  */
@@ -44,10 +44,6 @@ record StageRecognizer(String serviceName, SharedExpressions expressions) {
                 expressions.compile(ExpressionKind.REQUEST_MATCHER, matcher));
     }
 
-    /**
-     * The stages of this service.
-     *
-     * @param isComplete false when a stage cannot be recognized, so that nobody knows which requests it is
-     */
+    // Not complete when a stage cannot be recognized, so that nobody knows which requests it is.
     record Result(List<UncheckableStage> stages, boolean isComplete) {}
 }

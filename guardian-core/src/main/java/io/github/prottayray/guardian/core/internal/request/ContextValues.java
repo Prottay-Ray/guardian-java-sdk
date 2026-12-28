@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/**
+/*
  * Turns values of the application into those that a cookie can keep, and back. A value is turned at once, so that it
  * looks the same in this request and in the next one.
  */
@@ -21,10 +21,9 @@ public final class ContextValues {
 
     private ContextValues() {}
 
-    /**
-     * Returns a copy that only contains texts, booleans, 64-bit integers, doubles, lists and maps.
-     *
-     * @throws IllegalArgumentException when something else is in it. The message never contains a value
+    /*
+     * Returns a copy that only contains texts, booleans, 64-bit integers, doubles, lists and maps. The message of the
+     * exception never contains a value.
      */
     public static Object toStored(String key, @Nullable Object value) {
         return toStored(key, value, 0);
@@ -95,11 +94,7 @@ public final class ContextValues {
                 cause);
     }
 
-    /**
-     * Returns a stored value as the type that the application wants.
-     *
-     * @throws IllegalArgumentException when it has another type. The message never contains the value
-     */
+    // The message of the exception never contains the value.
     static <T> T toType(String key, Object value, Class<T> type) {
         // The wrapper of a primitive type, and otherwise the type itself.
         Class<?> target = MethodType.methodType(type).wrap().returnType();
@@ -115,7 +110,7 @@ public final class ContextValues {
         return result;
     }
 
-    /** Returns null when the number does not fit exactly. */
+    // Returns null when the number does not fit exactly.
     private static @Nullable Object toNumber(Number number, Class<?> type) {
         BigDecimal exact = new BigDecimal(number.toString());
         try {

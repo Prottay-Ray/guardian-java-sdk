@@ -16,17 +16,17 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ApplicationListener;
 import org.springframework.web.servlet.HandlerMapping;
 
-/**
+/*
  * Finds what the application answers: the handlers of Spring MVC, and other servlets and filters with paths of their
  * own. It only looks at what exists already and never creates a bean.
  *
- * <p>Whenever something can answer requests in a way that nobody can see from outside, it finds nothing at all.
+ * Whenever something can answer requests in a way that nobody can see from outside, it finds nothing at all.
  */
 public final class HandlerSearch implements Handlers, ApplicationListener<ApplicationReadyEvent> {
 
     private static final String DISPATCHER = "org.springframework.web.servlet.DispatcherServlet";
     private static final String EVERYTHING = "/*";
-    /** They answer requests in a filter for all paths, or send them to another path. */
+    // They answer requests in a filter for all paths, or send them to another path.
     private static final List<String> FRAMEWORKS_IN_FILTERS =
             List.of("org.glassfish.jersey.", "org.apache.wicket.", "org.apache.struts2.", "org.tuckey.web.filters.");
     // Those of Spring and of Spring Boot. A handler then sees another method than Guardian.
@@ -41,7 +41,7 @@ public final class HandlerSearch implements Handlers, ApplicationListener<Applic
         this.servletContext = servletContext;
     }
 
-    /** Before this moment, handlers can be missing. */
+    // Before this moment, handlers can be missing.
     @Override
     public void onApplicationEvent(ApplicationReadyEvent event) {
         isReady = true;
@@ -69,7 +69,7 @@ public final class HandlerSearch implements Handlers, ApplicationListener<Applic
         return Optional.of(found);
     }
 
-    /** Returns false when a servlet answers all paths. */
+    // Returns false when a servlet answers all paths.
     private static boolean add(Collection<String> paths, List<HandledRequests> found) {
         for (String path : paths) {
             if ("/".equals(path) || EVERYTHING.equals(path)) {
@@ -80,7 +80,7 @@ public final class HandlerSearch implements Handlers, ApplicationListener<Applic
         return true;
     }
 
-    /** A filter for all paths mostly lets requests through. One with a path of its own can be there to answer them. */
+    // A filter for all paths mostly lets requests through. One with a path of its own can be there to answer them.
     private boolean addFilters(List<HandledRequests> found) {
         for (FilterRegistration filter : servletContext.getFilterRegistrations().values()) {
             String type = String.valueOf(filter.getClassName());
@@ -113,7 +113,7 @@ public final class HandlerSearch implements Handlers, ApplicationListener<Applic
         return true;
     }
 
-    /** The paths of servlets have a star only at the end, for any number of parts. */
+    // The paths of servlets have a star only at the end, for any number of parts.
     private static HandledRequests toHandled(String path) {
         boolean isOpen = path.endsWith(EVERYTHING) || path.startsWith("*") || "/".equals(path);
         String fixed = path.startsWith("*") ? "/" : path.replace("*", "");

@@ -7,14 +7,10 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Where a derived key is valid. Keys of two scopes have nothing in common.
- *
- * @param audienceId null for none, which is different from every audience
- */
+// Keys of two scopes have nothing in common. No audience is different from every audience.
 public record KeyScope(long environmentId, @Nullable String audienceId) {
 
-    /** Every part has its length before it, so that two scopes never give the same bytes. */
+    // Every part has its length before it, so that two scopes never give the same bytes.
     byte[] toInfo(KeyPurpose purpose) {
         ByteArrayOutputStream info = new ByteArrayOutputStream();
         try (DataOutputStream output = new DataOutputStream(info)) {

@@ -5,7 +5,7 @@ import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.stream.IntStream;
 
-/** A key of the deployment. It is never used directly, only to derive others, and it never shows itself. */
+// It is never used directly, only to derive others, and it never shows itself.
 public final class MasterKey {
 
     private static final int BYTES = 32;
@@ -22,11 +22,7 @@ public final class MasterKey {
         this.value = value;
     }
 
-    /**
-     * Reads a key in Base64, in the standard or the URL alphabet.
-     *
-     * @throws InvalidKeyException with the reason, but never with the key
-     */
+    // Reads Base64 in the standard or the URL alphabet. The message of the exception never contains the key.
     public static MasterKey parse(String text) throws InvalidKeyException {
         byte[] value = decode(text.trim());
         if (value.length != BYTES) {
@@ -64,7 +60,7 @@ public final class MasterKey {
         return Hkdf.derive(value, SALT, scope.toInfo(purpose), purpose.bytes());
     }
 
-    /** A text that is the same for the same key, and reveals nothing else about it. */
+    // The same for the same key, and reveals nothing else about it.
     String fingerprint() {
         return Base64.getUrlEncoder()
                 .withoutPadding()

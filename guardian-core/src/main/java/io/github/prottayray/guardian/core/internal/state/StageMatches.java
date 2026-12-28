@@ -15,16 +15,17 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** The stages with requests that guardian-server has not heard of yet. Only one thread may use it. */
+// Has those that guardian-server has not heard of yet. Only one thread may use it.
 final class StageMatches {
 
     private final Map<UUID, Set<String>> unsent = new HashMap<>();
     private final Map<UUID, KnownVersion> versions = new HashMap<>();
-    // By flow and matcher and not by version, as guardian-server keeps them. Otherwise every instance would report the
-    // same stages again after each new version.
+    /*
+     * By flow and matcher and not by version, as guardian-server keeps them. Otherwise every instance would report the
+     * same stages again after each new version.
+     */
     private final Set<WatchedStage> everSent = new HashSet<>();
 
-    /** Adds what matched since the last call. */
     void collect(Configuration configuration) {
         // First all matchers, because stages can share one.
         Set<Expression> matched = configuration.flows().stream()
@@ -46,7 +47,7 @@ final class StageMatches {
                 .collect(Collectors.toSet()));
     }
 
-    /** Whether the state has a request of a stage that this instance has never reported with its matcher. */
+    // Whether the state has a request of a stage that this instance has never reported with its matcher.
     boolean hasFirstRequest(InstanceState state) {
         return !everSent.containsAll(stagesWithRequests(state));
     }
@@ -55,7 +56,7 @@ final class StageMatches {
         return List.copyOf(unsent.getOrDefault(versionId, Set.of()));
     }
 
-    /** Forgets what guardian-server knows now. */
+    // Forgets what guardian-server knows now.
     void sent(InstanceState state) {
         everSent.addAll(stagesWithRequests(state));
         state.versions()
@@ -89,6 +90,6 @@ final class StageMatches {
         }
     }
 
-    /** A stage with the text of its matcher, because requests that fit another one say nothing about it. */
+    // With the text of its matcher, because requests that fit another one say nothing about it.
     private record WatchedStage(long flowId, String stageKey, String matcher) {}
 }

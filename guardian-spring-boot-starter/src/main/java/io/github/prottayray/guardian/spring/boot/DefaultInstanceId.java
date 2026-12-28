@@ -4,7 +4,7 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.UUID;
 
-/** Names an instance after its host. A random suffix tells instances on the same host apart. */
+// A random suffix tells instances on the same host apart.
 final class DefaultInstanceId {
 
     private static final int SUFFIX_LENGTH = 8;

@@ -4,7 +4,7 @@ import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
 import java.io.IOException;
 
-/** Gives a listener of the application the context that sends the held response, instead of the one of the server. */
+// Gives a listener of the application the context that sends the held response, instead of the one of the server.
 record HeldAsyncListener(AsyncListener listener, HeldAsyncContext context) implements AsyncListener {
 
     @Override

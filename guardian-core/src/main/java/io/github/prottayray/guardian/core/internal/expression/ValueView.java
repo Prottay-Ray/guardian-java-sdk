@@ -13,9 +13,9 @@ import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Shows JSON values to CEL. CEL fails for a Java null, and it calls an integer beyond 64 bits just different from
- * every other number. Here the first is the null of CEL, and reading the second is an error.
+/*
+ * Shows JSON values to CEL. CEL fails for a Java null, and it calls an integer beyond 64 bits just different from every
+ * other number. Here the first is the null of CEL, and reading the second is an error.
  */
 final class ValueView {
 
@@ -37,7 +37,7 @@ final class ValueView {
         return value instanceof List<?> list ? new ListView(list) : value;
     }
 
-    /** How much work it is to read a value: one for each character, and more for everything else. */
+    // One for each character, and more for everything else.
     static long weightOf(@Nullable Object value) {
         if (value instanceof CharSequence text) {
             return WEIGHT_OF_VALUE + text.length();
@@ -63,7 +63,6 @@ final class ValueView {
         return weight;
     }
 
-    /** What CEL sees instead of the original. */
     @FunctionalInterface
     private interface View {
 

@@ -7,7 +7,6 @@ import io.github.prottayray.guardian.spring.internal.TimeListener;
 import java.time.Duration;
 import java.util.List;
 
-/** Measures how long requests wait for Redis. */
 public record TimedScripts(ScriptRunner runner, TimeListener listener) implements ScriptRunner {
 
     @Override
@@ -28,7 +27,7 @@ public record TimedScripts(ScriptRunner runner, TimeListener listener) implement
         runner.send(script, keys, arguments);
     }
 
-    /** Is not measured, because only saving the configuration uses it, and no request waits for that. */
+    // Not measured, because only saving the configuration uses it, and no request waits for that.
     @Override
     public ScriptRunner withTimeout(Duration timeout) {
         return runner.withTimeout(timeout);

@@ -6,13 +6,11 @@ import io.github.prottayray.guardian.core.internal.json.JsonType;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/**
- * The result of compiling one delivered version.
- *
- * @param version null when it cannot be used
- * @param problem null when it can be used
- * @param recognized which requests are its stages, null when it can be used
- * @param packed the JSON as {@link PackedJson}, to save it
+/*
+ * version: null when it cannot be used
+ * problem: null when it can be used
+ * recognized: which requests are its stages, null when it can be used
+ * packed: as PackedJson, to save it
  */
 record CompiledVersion(
         UUID id,

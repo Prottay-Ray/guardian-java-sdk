@@ -5,10 +5,10 @@ import java.util.Deque;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
+/*
  * Estimates how many steps a regular expression has once it is compiled, without compiling it. Repetitions are written
- * out then, and those inside of each other multiply: {@code ((x{1000}){1000}){1000}} would fill the memory of the
- * application. The same as in guardian-server, so that both refuse the same patterns.
+ * out then, and those inside of each other multiply: ((x{1000}){1000}){1000} would fill the memory of the application.
+ * The same as in guardian-server, so that both refuse the same patterns.
  */
 final class PatternSize {
 

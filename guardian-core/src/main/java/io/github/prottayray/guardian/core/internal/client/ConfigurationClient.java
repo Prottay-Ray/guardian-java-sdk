@@ -14,10 +14,9 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
-/** Loads the settings of all flows and single flow versions from guardian-server. */
 public final class ConfigurationClient implements ConfigurationDelivery, StateReceiver {
 
-    /** How many versions the server delivers in one answer. */
+    // The server delivers no more in one answer.
     public static final int MAX_VERSIONS = 100;
 
     private static final String SETTINGS_PATH = "/sdk/v1/flows";
@@ -110,7 +109,6 @@ public final class ConfigurationClient implements ConfigurationDelivery, StateRe
         }
     }
 
-    /** Takes from an answer what it is about. */
     @FunctionalInterface
     private interface AnswerReader<T> {
         T read(JsonObject answer) throws JsonException, ConfigurationLoadException;

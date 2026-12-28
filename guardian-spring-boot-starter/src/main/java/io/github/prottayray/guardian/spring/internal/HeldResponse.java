@@ -11,11 +11,10 @@ import java.util.function.BiConsumer;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 
-/**
+/*
  * Holds a response back until the runs of the request moved on, because cookies have to be sent before the body. A
- * response that gets too large is sent earlier.
+ * response that gets too large is sent earlier. The Servlet API decides how many methods there are.
  */
-// The Servlet API decides how many methods there are.
 @SuppressWarnings("PMD.TooManyMethods")
 final class HeldResponse extends DeferredEndResponse implements HeldOutput.Release {
 
@@ -31,11 +30,9 @@ final class HeldResponse extends DeferredEndResponse implements HeldOutput.Relea
     private @Nullable PrintWriter writer;
     private boolean released;
 
-    /**
-     * Holds a response.
-     *
-     * @param beforeSending sets cookies while this is still possible. The flag says whether the body is complete
-     * @param whenAbandoned runs instead when the application fails
+    /*
+     * beforeSending sets cookies while this is still possible, and hears whether the body is complete. whenAbandoned
+     * runs instead when the application fails.
      */
     HeldResponse(
             HttpServletResponse response,
@@ -48,7 +45,7 @@ final class HeldResponse extends DeferredEndResponse implements HeldOutput.Relea
         this.whenAbandoned = whenAbandoned;
     }
 
-    /** Sends everything. Calling it again has no effect. */
+    // Calling it again has no effect.
     void finish() throws IOException {
         if (!finished.compareAndSet(false, true)) {
             return;
@@ -60,14 +57,14 @@ final class HeldResponse extends DeferredEndResponse implements HeldOutput.Relea
         sendEnding();
     }
 
-    /** Drops everything, because the application failed. Has no effect after {@link #finish}. */
+    // The application failed, so everything is dropped. Has no effect after finish().
     void abandon() {
         if (finished.compareAndSet(false, true)) {
             whenAbandoned.run();
         }
     }
 
-    /** Sends what there is, because it is too large to be held. */
+    // The body is too large to be held.
     @Override
     public void now() throws IOException {
         release(false);
@@ -92,7 +89,6 @@ final class HeldResponse extends DeferredEndResponse implements HeldOutput.Relea
         return released;
     }
 
-    /** What the application wrote so far. */
     byte[] body() {
         return output.toByteArray();
     }

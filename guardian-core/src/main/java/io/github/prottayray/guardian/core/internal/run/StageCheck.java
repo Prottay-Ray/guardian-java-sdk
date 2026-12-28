@@ -8,7 +8,6 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 
-/** Checks the rules of one stage: its order, repetition and timing, and its request check. */
 final class StageCheck {
 
     private static final String CHECK_FAILED = "its request check failed";

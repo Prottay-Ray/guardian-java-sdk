@@ -9,17 +9,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Turns a delivered flow version into one that can be enforced. */
 final class FlowVersionReader {
 
     private final StageReader reader;
     private final StageRecognizer recognizer;
 
-    /**
-     * Creates a reader.
-     *
-     * @param serviceName the service that this application is
-     */
     FlowVersionReader(String serviceName, SharedExpressions expressions) {
         this.reader = new StageReader(serviceName, expressions);
         this.recognizer = new StageRecognizer(serviceName, expressions);
@@ -49,7 +43,6 @@ final class FlowVersionReader {
         }
     }
 
-    /** What can be known about a version that cannot be used. */
     StageRecognizer.Result recognize(JsonObject version) {
         return recognizer.recognize(version);
     }

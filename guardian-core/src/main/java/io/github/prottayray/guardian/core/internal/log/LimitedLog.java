@@ -10,15 +10,14 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.event.Level;
 
-/**
+/*
  * Writes what requests cause to the log. When the same happens again and again, it writes the first lines of each
  * minute, and then how many more there were. Otherwise somebody could fill the disk with requests.
  *
- * <p>What is the same is called its kind. It must not contain anything that a client can choose, and it is written too.
+ * What is the same is called its kind. It must not contain anything that a client can choose, and it is written too.
  */
 public final class LimitedLog implements AutoCloseable {
 
-    /** How many lines of a kind are written in a minute. */
     public static final int LINES_PER_MINUTE = 5;
 
     // Far more than an application has. It only limits the harm when a kind contains more than it should.
@@ -34,13 +33,11 @@ public final class LimitedLog implements AutoCloseable {
         return thread;
     });
 
-    /** Writes a summary every minute from now on. */
     public LimitedLog start() {
         executor.scheduleAtFixedRate(this::summarize, 1, 1, TimeUnit.MINUTES);
         return this;
     }
 
-    /** Writes a line whose text is always the same for its kind. */
     public void write(Logger logger, Level level, String text) {
         write(logger, level, text, text);
     }
@@ -51,14 +48,13 @@ public final class LimitedLog implements AutoCloseable {
         }
     }
 
-    /** Writes a line that is always the same, and never again until the application starts again. */
     public void writeOnce(Logger logger, Level level, String text) {
         if (writtenOnce.size() < MAX_KINDS && writtenOnce.add(new Kind(logger, level, text))) {
             logger.atLevel(level).log(text);
         }
     }
 
-    /** Writes an error that nobody expected. Only the first line of a minute has the stack trace, because it is long. */
+    // Only the first line of a minute has the stack trace, because it is long.
     public void writeDefect(Logger logger, String text, Throwable defect) {
         String kind = text + ": " + describe(defect);
         long count = count(logger, Level.ERROR, kind);
@@ -79,7 +75,6 @@ public final class LimitedLog implements AutoCloseable {
         return lines.merge(isTooMuch ? new Kind(logger, level, OTHER_KINDS) : kind, 1L, Long::sum);
     }
 
-    /** Writes how many lines are missing in the log, and counts from the beginning again. */
     public void summarize() {
         for (Kind kind : lines.keySet()) {
             @Nullable Long count = lines.remove(kind);

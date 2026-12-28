@@ -7,12 +7,12 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/**
- * The requests that one handler of the application answers. In doubt, it says that a request fits.
+/*
+ * In doubt, it says that a request fits.
  *
- * @param methods in upper case, empty for all
- * @param segments the parts of the path, with an empty text for a part that can be anything
- * @param isOpen whether more parts can follow
+ * methods: in upper case, empty for all
+ * segments: with an empty text for a part that can be anything
+ * isOpen: whether more parts can follow
  */
 public record HandledRequests(Set<String> methods, List<String> segments, boolean isOpen) {
 
@@ -26,10 +26,9 @@ public record HandledRequests(Set<String> methods, List<String> segments, boolea
         segments = List.copyOf(segments);
     }
 
-    /**
-     * Reads a pattern of Spring or of a servlet, such as <code>/trips/{id}/payment</code> or {@code /files/**}.
-     *
-     * @param methods in upper case, empty for all
+    /*
+     * Reads a pattern of Spring or of a servlet, such as /trips/{id}/payment or /files/**. The methods are in upper
+     * case, and empty for all.
      */
     public static HandledRequests of(String pattern, Set<String> methods) {
         String simple = VARIABLE.matcher(pattern).replaceAll(variable -> "*" + variable.group(1));
@@ -43,13 +42,11 @@ public record HandledRequests(Set<String> methods, List<String> segments, boolea
         return new HandledRequests(methods, segments, false);
     }
 
-    /** The same below another path. */
     public HandledRequests below(List<String> path) {
         return new HandledRequests(
                 methods, Stream.concat(path.stream(), segments.stream()).toList(), isOpen);
     }
 
-    /** The parts of a path, without empty ones. */
     public static List<String> split(String path) {
         return Arrays.stream(path.split("/")).filter(part -> !part.isEmpty()).toList();
     }
@@ -70,7 +67,7 @@ public record HandledRequests(Set<String> methods, List<String> segments, boolea
         return index < 0 || (index < segments.size() ? fits(segments.get((int) index), text) : isOpen);
     }
 
-    /** Whether a path can begin with this text, which can end in the middle of a part. */
+    // Whether a path can begin with this text, which can end in the middle of a part.
     boolean fitsStart(String start) {
         List<String> parts = split(start);
         if (parts.isEmpty()) {

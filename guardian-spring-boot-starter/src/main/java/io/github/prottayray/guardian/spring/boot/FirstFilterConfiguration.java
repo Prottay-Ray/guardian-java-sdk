@@ -7,7 +7,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 
-/** Sets up the filter that is outside of all others. */
 @Configuration(proxyBeanMethods = false)
 class FirstFilterConfiguration {
 

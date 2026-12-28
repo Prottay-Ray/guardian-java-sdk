@@ -12,11 +12,11 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
+/*
  * Tells guardian-server how this instance is, so that the console can show people what does not work: versions that it
  * cannot use, stages without a handler, and which stages had requests.
  *
- * <p>It runs in the thread that refreshes the flows. Requests only leave a mark, and nothing depends on whether a report
+ * It runs in the thread that refreshes the flows. Requests only leave a mark, and nothing depends on whether a report
  * arrives. Decision 39 has the reasons.
  */
 public final class InstanceReporter {
@@ -41,11 +41,7 @@ public final class InstanceReporter {
     private boolean isFirstAttempt = true;
     private boolean hasFailed;
 
-    /**
-     * Creates a reporter.
-     *
-     * @param serverSideStorage the type of the store for runs that is configured, also while it is down, or null
-     */
+    // serverSideStorage is the type of the configured store for runs, also while it is down, or null.
     public InstanceReporter(
             StateReceiver receiver, @Nullable String serverSideStorage, Handlers handlers, Clock clock) {
         this.receiver = receiver;
@@ -54,18 +50,16 @@ public final class InstanceReporter {
         this.clock = clock;
     }
 
-    /** A request has done a stage. Any thread can call it, and it never waits. */
+    // Any thread can call it, and it never waits.
     public void stageDone(Stage stage) {
         unhandledStages.stageDone(stage);
     }
 
-    /**
-     * Sends a report when something changed, when a stage had its first request, or when the last report is old. Only one
-     * thread may call it.
-     *
-     * @return false when guardian-server did not take the last one that it was sent
+    /*
+     * Sends a report when something changed, when a stage had its first request, or when the last report is old. Only
+     * one thread may call it. Returns false when guardian-server did not take the last one that it was sent. A defect
+     * here must not end the refreshes of the flows.
      */
-    // A defect here must not end the refreshes of the flows.
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     public boolean report(Configuration configuration) {
         try {
@@ -103,8 +97,10 @@ public final class InstanceReporter {
     }
 
     private void failed(ConfigurationLoadException exception) {
-        // When many instances start together, guardian-server can be too busy for the first report. The next refresh
-        // sends it again.
+        /*
+         * When many instances start together, guardian-server can be too busy for the first report. The next refresh
+         * sends it again.
+         */
         boolean canPass = isFirstAttempt && exception.getReason() == Reason.UNAVAILABLE;
         isFirstAttempt = false;
         // When the application stops, nobody has to know.

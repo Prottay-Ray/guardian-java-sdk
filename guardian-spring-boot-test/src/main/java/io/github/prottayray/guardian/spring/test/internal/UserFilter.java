@@ -11,7 +11,7 @@ import java.util.stream.Stream;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/**
+/*
  * Comes before the filter of Guardian. It gives a request the cookies that the user has now, and keeps those of the
  * response. Requests without a user stay as they are.
  */
@@ -26,7 +26,7 @@ final class UserFilter extends OncePerRequestFilter {
         this.memory = memory;
     }
 
-    /** The end of an asynchronous request can also be refused. */
+    // The end of an asynchronous request can also be refused.
     @Override
     protected boolean shouldNotFilterAsyncDispatch() {
         return false;
@@ -64,7 +64,6 @@ final class UserFilter extends OncePerRequestFilter {
         }
     }
 
-    /** Hears which cookies Guardian sets. */
     private static final class UserResponse extends HttpServletResponseWrapper {
 
         private final SimulatedUser user;

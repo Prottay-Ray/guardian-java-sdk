@@ -8,9 +8,9 @@ import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Describes the versions of all flows for a report. A new version waits until every instance has reported it, so those
- * that wait come first, and then the published ones. With the others, going back to an older version starts at once.
+/*
+ * A new version waits until every instance has reported it, so those that wait come first, and then the published ones.
+ * With the others, going back to an older version starts at once.
  */
 record ReportedVersions(UnhandledStages unhandledStages, StageMatches matches) {
 
@@ -18,7 +18,7 @@ record ReportedVersions(UnhandledStages unhandledStages, StageMatches matches) {
     private static final int PUBLISHED = 1;
     private static final int OTHERS = 2;
 
-    /** All versions, beginning with those that matter most, because a report has room for only so many. */
+    // Begins with those that matter most, because a report has room for only so many.
     List<InstanceState.Version> of(Configuration configuration) {
         VersionProblems problems = VersionProblems.of(configuration);
         List<Ranked> versions = new ArrayList<>();

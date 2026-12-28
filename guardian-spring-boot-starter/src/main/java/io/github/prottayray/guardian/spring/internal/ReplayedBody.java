@@ -5,7 +5,7 @@ import jakarta.servlet.ServletInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** A body whose beginning was already read. The application gets all of it. */
+// The application gets the whole body, although its beginning was already read.
 final class ReplayedBody extends ServletInputStream {
 
     private final InputStream body;
@@ -35,7 +35,7 @@ final class ReplayedBody extends ServletInputStream {
         return finished;
     }
 
-    /** Always true, because a read waits when there is nothing yet. */
+    // Always true, because a read waits when there is nothing yet.
     @Override
     public boolean isReady() {
         return true;

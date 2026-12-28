@@ -4,11 +4,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Why an application had no saved flows to start with, and how it gets some for the next time.
- *
- * @param file where the flows are saved, null when no file is configured
- * @param hasRedis whether they are saved in Redis too
+/*
+ * Why an application had no saved flows to start with, and how it gets some for the next time. The file is null when
+ * none is configured.
  */
 record MissingCopy(@Nullable Path file, boolean hasRedis) {
 
@@ -18,7 +16,6 @@ record MissingCopy(@Nullable Path file, boolean hasRedis) {
                 file == null ? null : file.toAbsolutePath(), properties.redis().isConfigured());
     }
 
-    /** What is wrong, as whole sentences. */
     String description() {
         if (file == null && !hasRedis) {
             return "There are no saved flows either, because this application saves them nowhere.";
@@ -37,7 +34,6 @@ record MissingCopy(@Nullable Path file, boolean hasRedis) {
                         : ", but this file does not exist yet.");
     }
 
-    /** What to do so that the next start does not need guardian-server. */
     String advice() {
         String saved = "Guardian saves the flows as soon as guardian-server has answered once, and the next start can"
                 + " then do without it.";

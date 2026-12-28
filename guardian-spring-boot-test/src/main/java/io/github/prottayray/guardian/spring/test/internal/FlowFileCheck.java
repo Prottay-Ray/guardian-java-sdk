@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 
-/**
+/*
  * Finds what guardian-server would refuse about the stages and connectors of a flow. The SDK relies on it, and nobody
  * has checked a file that was written by hand.
  */
@@ -21,7 +21,6 @@ final class FlowFileCheck {
         this.flow = flow;
     }
 
-    /** Returns everything that is wrong. */
     static List<String> problemsOf(FileFlow flow) {
         FlowFileCheck check = new FlowFileCheck(flow);
         check.checkNames();

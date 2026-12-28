@@ -9,7 +9,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 
-/** Writes to the log which requests flows refuse. */
 public final class DecisionLog implements DecisionListener {
 
     private static final Logger LOG = LoggerFactory.getLogger(DecisionLog.class);

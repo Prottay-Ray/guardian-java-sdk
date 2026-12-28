@@ -17,7 +17,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Checks requests before the application handles them, and moves their runs on afterwards. */
+// Checks requests before the application handles them, and moves their runs on afterwards.
 public final class GuardianFilter extends OncePerRequestFilter {
 
     private static final String EXCHANGE = GuardianFilter.class.getName() + ".exchange";
@@ -36,7 +36,7 @@ public final class GuardianFilter extends OncePerRequestFilter {
         this.times = times;
     }
 
-    /** The end of an asynchronous request comes back here. */
+    // The end of an asynchronous request comes back here.
     @Override
     protected boolean shouldNotFilterAsyncDispatch() {
         return false;
@@ -144,6 +144,6 @@ public final class GuardianFilter extends OncePerRequestFilter {
         };
     }
 
-    /** What an asynchronous request needs when it comes back. */
+    // What an asynchronous request needs when it comes back.
     private record Exchange(GuardedRequest guarded, HeldResponse response, RequestThread thread) {}
 }

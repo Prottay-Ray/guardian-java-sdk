@@ -7,7 +7,6 @@ import io.github.prottayray.guardian.spring.FlowRun;
 import java.util.List;
 import java.util.Optional;
 
-/** Finds the context of the request that the current thread handles. */
 public final class CurrentFlowContext implements FlowContext {
 
     private static final ThreadLocal<RequestContext> CURRENT = new ThreadLocal<>();
@@ -59,7 +58,7 @@ public final class CurrentFlowContext implements FlowContext {
             return run.get(key, type);
         }
 
-        /** Without the context, which can contain private values. */
+        // Without the context, which can contain private values.
         @Override
         public String toString() {
             return "FlowRun[" + flowName() + "]";

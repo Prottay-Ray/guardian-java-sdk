@@ -9,7 +9,6 @@ import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Sets up where runs are kept. */
 @Configuration(proxyBeanMethods = false)
 class StorageConfiguration {
 

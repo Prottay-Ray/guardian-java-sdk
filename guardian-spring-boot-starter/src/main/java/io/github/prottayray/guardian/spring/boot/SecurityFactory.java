@@ -6,7 +6,7 @@ import org.springframework.beans.factory.BeanFactory;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
 
-/** Finds the signed-in user. Only loaded when Spring Security is there. */
+// Only loaded when Spring Security is there.
 final class SecurityFactory {
 
     private SecurityFactory() {}

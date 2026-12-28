@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/** Finds the stages of this service that a request can be. Versions often share matchers, so each runs only once. */
+// Versions often share matchers, so each runs only once.
 final class StageMatcher {
 
     private static final Result NO_MATCH = new Result(false, null);
@@ -23,7 +23,7 @@ final class StageMatcher {
         this.request = request;
     }
 
-    /** Whether one of these matchers fits, or fails. False for almost every request, so it is fast. */
+    // Also true when a matcher fails. False for almost every request, so it is fast.
     boolean fitsAny(List<Expression> matchers) {
         // Without a stream, because every request comes here once for each flow.
         for (Expression matcher : matchers) {
@@ -79,19 +79,10 @@ final class StageMatcher {
 
     private record Result(boolean matches, @Nullable ExpressionException error) {}
 
-    /**
-     * What a request is in a version that cannot be used.
-     *
-     * @param stage the first one that fits, or null
-     * @param error the first matcher that failed, or null
-     */
+    // The first stage that fits, and the first matcher that failed.
     record Uncheckable(
             @Nullable UncheckableStage stage, @Nullable ExpressionException error) {}
 
-    /**
-     * The stages of one version that a request can be.
-     *
-     * @param error the first matcher that failed, or null
-     */
+    // error is from the first matcher that failed.
     record Matches(List<Stage> stages, @Nullable ExpressionException error) {}
 }

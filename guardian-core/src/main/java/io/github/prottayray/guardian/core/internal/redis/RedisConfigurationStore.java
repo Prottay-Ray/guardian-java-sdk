@@ -10,31 +10,31 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-/**
- * Saves the configuration in Redis. All instances of a service share one copy for each environment, so only the first of
- * them writes a new one.
+/*
+ * Saves the configuration in Redis. All instances of a service share one copy for each environment, so only the first
+ * of them writes a new one.
  *
- * <p>One hash belongs to a service and an audience. It has the copies of all environments that share this Redis, and the
+ * One hash belongs to a service and an audience. It has the copies of all environments that share this Redis, and the
  * environment of each credential. So a new credential also finds the copy. Decision 3 has the rules.
  */
 final class RedisConfigurationStore implements ConfigurationStore {
 
-    /** Arguments: the environment, the ID of the configuration, the credential. Answers whether all of it is there. */
+    // Arguments: the environment, the ID of the configuration, the credential. Answers whether all of it is there.
     static final Script IS_SAVED = Script.of("""
             return {redis.call('HGET', KEYS[1], 'id:' .. ARGV[1]) == ARGV[2]
               and redis.call('HGET', KEYS[1], 'credential:' .. ARGV[3]) == ARGV[1] and 'YES' or 'NO'}
             """);
 
-    /** Arguments: the environment, the ID of the configuration, the credential, the configuration. */
+    // Arguments: the environment, the ID of the configuration, the credential, the configuration.
     static final Script SAVE = Script.of("""
             redis.call('HSET', KEYS[1], 'id:' .. ARGV[1], ARGV[2], 'configuration:' .. ARGV[1], ARGV[4],
               'credential:' .. ARGV[3], ARGV[1])
             return {'OK'}
             """);
 
-    /**
-     * Arguments: the credential. Answers {@code KNOWN} and the configuration of its environment, or {@code UNKNOWN} and
-     * those of all environments.
+    /*
+     * Arguments: the credential. Answers KNOWN and the configuration of its environment, or UNKNOWN and those of all
+     * environments.
      */
     static final Script LOAD = Script.of("""
             local environment = redis.call('HGET', KEYS[1], 'credential:' .. ARGV[1])
@@ -87,7 +87,6 @@ final class RedisConfigurationStore implements ConfigurationStore {
                 "KNOWN".equals(answer.get(0)) ? format.read(copies.get(0)).ofThisCredential() : readOnly(copies));
     }
 
-    /** Reads the only copy that has a key of this application. */
     private SavedConfiguration readOnly(List<String> copies) throws IOException {
         List<SavedConfiguration> readable = new ArrayList<>();
         IOException problem = new IOException("There is none");

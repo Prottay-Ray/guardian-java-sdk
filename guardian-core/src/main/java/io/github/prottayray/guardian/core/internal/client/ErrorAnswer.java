@@ -12,7 +12,6 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 
-/** Explains an answer that is not a configuration. */
 final class ErrorAnswer {
 
     private static final String POSSIBLE_REASONS = "It does not say why. Check guardian.service-name,"

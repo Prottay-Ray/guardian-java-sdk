@@ -20,8 +20,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Keeps a connection to Redis. Requests never wait until there is one. */
-// The connection is shared, so nobody closes it after using it.
+// Requests never wait until there is a connection. It is shared, so nobody closes it after using it.
 @SuppressWarnings("PMD.CloseResource")
 final class RedisConnector implements AutoCloseable {
 
@@ -61,7 +60,7 @@ final class RedisConnector implements AutoCloseable {
         client.setOptions(options.build());
     }
 
-    /** Waits a moment for the first connection, so that the first requests already have it. */
+    // Waits a moment for the first connection, so that the first requests already have it.
     void connect() {
         tryToConnect();
         try {
@@ -78,7 +77,7 @@ final class RedisConnector implements AutoCloseable {
         }
     }
 
-    /**
+    /*
      * Says each problem once until there is a connection. The first one can hide the one that lasts: a network that is
      * not ready yet, for example, hides a wrong password.
      */
@@ -107,7 +106,7 @@ final class RedisConnector implements AutoCloseable {
         return current.async();
     }
 
-    /** Replaces a connection that is of no use any more, unless another request has done it already. */
+    // Replaces a connection that is of no use any more, unless another request has done it already.
     void replace(RedisAsyncCommands<String, String> dead, String reason) {
         StatefulRedisConnection<String, String> current = connection.get();
         if (current != null && dead.equals(current.async()) && connection.compareAndSet(current, null)) {

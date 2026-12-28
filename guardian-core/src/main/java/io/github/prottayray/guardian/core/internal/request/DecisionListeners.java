@@ -11,7 +11,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Tells several listeners, and never fails. */
 final class DecisionListeners implements DecisionListener {
 
     private static final Logger LOG = LoggerFactory.getLogger(DecisionListeners.class);

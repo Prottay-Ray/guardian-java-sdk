@@ -5,10 +5,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-/** Combines what several flows say about one request. Decision 10 has the reasons. */
+// Decision 10 has the reasons.
 public record RequestDecision(List<FlowResult> results) {
 
-    /** Why the request is blocked. Only enforced flows can block it. */
+    // Only enforced flows can block a request.
     public Optional<Verdict> blockedWith() {
         List<Verdict> verdicts = problems().stream()
                 .filter(FlowResult::isEnforced)
@@ -30,7 +30,7 @@ public record RequestDecision(List<FlowResult> results) {
                         : verdict);
     }
 
-    /** The results that somebody should hear about: those that block the request, or would if they were enforced. */
+    // Those that block the request, or would if they were enforced.
     public List<FlowResult> problems() {
         return results.stream()
                 .filter(result -> result.verdict() != Verdict.ALLOWED)
@@ -39,7 +39,7 @@ public record RequestDecision(List<FlowResult> results) {
                 .toList();
     }
 
-    /** The runs that move on when the handler succeeds. */
+    // The runs that move on when the handler succeeds.
     public List<FlowResult> executions() {
         return blockedWith().isPresent()
                 ? List.of()

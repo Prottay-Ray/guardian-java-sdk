@@ -16,11 +16,9 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Reads JSON into maps, lists and simple values.
- *
- * <p>Integers become {@link Long}, because CEL accepts no {@link Integer}. An integer beyond 64 bits stays a
- * {@link java.math.BigInteger}, which every reader rejects when it needs the value.
+/*
+ * Integers become Long, because CEL accepts no Integer. An integer beyond 64 bits stays a BigInteger, which every
+ * reader rejects when it needs the value.
  */
 public final class JsonReader {
 
@@ -30,7 +28,6 @@ public final class JsonReader {
 
     private JsonReader() {}
 
-    /** Reads exactly one JSON value. */
     // The message of Jackson can contain the text itself, which can be private, so it is not kept as the cause.
     @SuppressWarnings("PMD.PreserveStackTrace")
     public static @Nullable Object read(byte[] json) throws JsonException {

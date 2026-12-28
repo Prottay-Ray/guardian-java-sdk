@@ -16,22 +16,18 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
-/**
+/*
  * Reads the settings of all flows. One that cannot be read affects only its own flow, which goes on with the last one.
  * Decision 4 has the reasons.
  *
- * @param last the settings to go on with, or null
- * @param isLoaded whether a version is there. guardian-server may not deliver those of an older setting any more
+ * last: the settings to go on with, or null
+ * isLoaded: whether a version is there. guardian-server may not deliver those of an older setting any more
  */
 record SettingsReader(@Nullable FlowSettings last, Predicate<UUID> isLoaded) {
 
     private static final String VERSION_IDS = "versionIds";
 
-    /**
-     * Reads an answer.
-     *
-     * @throws JsonException when something is wrong that affects all flows
-     */
+    // Throws when something is wrong that affects all flows.
     FlowSettings read(DeliveredSettings delivered) throws JsonException {
         Environment environment = readEnvironment(delivered.environment());
         List<JsonObject> used = new ArrayList<>();

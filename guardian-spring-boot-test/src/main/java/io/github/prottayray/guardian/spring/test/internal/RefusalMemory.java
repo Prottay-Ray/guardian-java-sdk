@@ -7,7 +7,7 @@ import io.github.prottayray.guardian.core.internal.run.Rule;
 import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import org.jspecify.annotations.Nullable;
 
-/** Remembers for a user why a flow refused the request. Guardian calls it in the thread of the request. */
+// Guardian calls it in the thread of the request.
 final class RefusalMemory implements DecisionListener {
 
     private final ThreadLocal<@Nullable SimulatedUser> sender = new ThreadLocal<>();

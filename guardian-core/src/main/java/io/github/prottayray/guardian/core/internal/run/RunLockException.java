@@ -2,7 +2,7 @@ package io.github.prottayray.guardian.core.internal.run;
 
 import java.io.Serial;
 
-/** A run in the store cannot be used now. The message is only for the log and continues the name of a stage. */
+// The message is only for the log and continues the name of a stage.
 public final class RunLockException extends Exception {
 
     @Serial
@@ -23,7 +23,7 @@ public final class RunLockException extends Exception {
         this.rule = ruleFor(verdict);
     }
 
-    /** The run exists, but for this request it is as if there was none. */
+    // The run exists, but for this request it is as if there was none.
     public RunLockException(Problem problem) {
         super(problem.text());
         this.verdict = Verdict.RUN_NOT_FOUND;
@@ -43,12 +43,11 @@ public final class RunLockException extends Exception {
         return new Problem(rule, String.valueOf(getMessage()));
     }
 
-    /** Whether the request has no run that it could continue. It can start a new one. */
+    // Then it can start a new one.
     boolean isWithoutRun() {
         return verdict == Verdict.RUN_NOT_FOUND || verdict == Verdict.RUN_OUTDATED;
     }
 
-    /** What this means for the request. */
     public Verdict verdict() {
         return verdict;
     }

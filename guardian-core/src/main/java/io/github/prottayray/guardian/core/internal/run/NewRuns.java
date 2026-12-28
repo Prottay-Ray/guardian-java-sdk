@@ -10,22 +10,20 @@ import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-/** Checks a request against the version for new runs. */
 record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, RunOwners owners, Instant now) {
 
-    /** Starts a run, or says why the request has none. Empty when nothing protects the request. */
+    // Empty when nothing protects the request.
     Optional<FlowResult> startOr(Flow flow, Problem problem) {
         return start(flow).or(() -> missingRun(flow, problem));
     }
 
-    /** Starts a run when there is none to continue. Any other problem with the run is the result. */
+    // Starts a run when there is none to continue. Any other problem with the run is the result.
     Optional<FlowResult> insteadOf(Flow flow, RunLockException exception, @Nullable Stage stage) {
         return exception.isWithoutRun()
                 ? startOr(flow, exception.problem())
                 : Optional.of(StageLocks.cannotLock(flow, exception, stage));
     }
 
-    /** Starts a run when the request is the first stage. */
     Optional<FlowResult> start(Flow flow) {
         FlowResult result = firstStage(flow).orElse(null);
         try {
@@ -36,7 +34,7 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
         }
     }
 
-    /** Checks the first stage, without a lock. */
+    // Checks the first stage, without a lock.
     Optional<FlowResult> firstStage(Flow flow) {
         FlowVersion version = flow.versionForNewRuns().orElse(null);
         if (version == null) {
@@ -56,7 +54,7 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
                                         version, stage, owners.caller().owner())));
     }
 
-    /** Empty when the request is no stage of the version for new runs. Then nothing protects it any more. */
+    // Empty when the request is no stage of the version for new runs. Then nothing protects it any more.
     private Optional<FlowResult> missingRun(Flow flow, Problem problem) {
         return withoutFittingRun(
                 flow,
@@ -64,7 +62,7 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
                 flow.versionForNewRuns().filter(FlowVersion::sharesRequests).isPresent());
     }
 
-    /** The same for a request with a run in which it is no stage. A flow with a run never leaves it to another one. */
+    // The same for a request with a run in which it is no stage. A flow with a run never leaves it to another one.
     Optional<FlowResult> unfitRun(Flow flow, Problem problem) {
         return withoutFittingRun(flow, problem, false);
     }
@@ -79,7 +77,7 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
                                 .forNewRuns(version));
     }
 
-    /** Empty when the request is no stage, as far as this instance knows. */
+    // Empty when the request is no stage, as far as this instance knows.
     private Optional<FlowResult> uncheckable(Flow flow) {
         StageMatcher.Uncheckable found = matcher.findUncheckable(flow.uncheckableStages());
         if (found.error() != null) {

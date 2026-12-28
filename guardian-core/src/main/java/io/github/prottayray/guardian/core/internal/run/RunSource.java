@@ -1,6 +1,6 @@
 package io.github.prottayray.guardian.core.internal.run;
 
-/** Finds the run that the client sent, or the reference to it. Only the implementation knows how a client keeps it. */
+// Only the implementation knows how a client keeps its run.
 @FunctionalInterface
 public interface RunSource {
 

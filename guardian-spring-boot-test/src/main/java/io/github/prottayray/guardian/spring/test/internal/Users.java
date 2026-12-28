@@ -6,7 +6,6 @@ import java.time.InstantSource;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** All users of an application context. */
 final class Users implements GuardianTester {
 
     private final Map<String, SimulatedUser> known = new ConcurrentHashMap<>();
@@ -37,7 +36,6 @@ final class Users implements GuardianTester {
         return runs;
     }
 
-    /** What the names of all cookies of Guardian start with. */
     String cookiePrefix() {
         return runs.cookiePrefix();
     }

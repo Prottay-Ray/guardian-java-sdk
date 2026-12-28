@@ -18,9 +18,9 @@ import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-/**
- * Names the entries of the index in Redis. A name is an HMAC of the values, so that whoever can read Redis learns no
- * value and cannot try out which ones are there.
+/*
+ * A name is an HMAC of the values, so that whoever can read Redis learns no value and cannot try out which ones are
+ * there.
  */
 final class IndexKeys {
 
@@ -36,12 +36,11 @@ final class IndexKeys {
         this.prefix = prefix;
     }
 
-    /** The name for writing. */
     String active(UUID flowVersionId, ValueGroup group) {
         return name(activeKey, write(flowVersionId, group));
     }
 
-    /** The names with every key that is accepted, because another instance can have used another one. */
+    // With every key that is accepted, because another instance can have used another one.
     List<String> all(UUID flowVersionId, ValueGroup group) {
         byte[] content = write(flowVersionId, group);
         return keys.values().stream().map(key -> name(key, content)).toList();
@@ -57,7 +56,7 @@ final class IndexKeys {
         }
     }
 
-    /** Every part has its type and length, so that two different groups never give the same bytes. */
+    // Every part has its type and length, so that two different groups never give the same bytes.
     private static byte[] write(UUID flowVersionId, ValueGroup group) {
         ByteArrayOutputStream content = new ByteArrayOutputStream();
         try (DataOutputStream output = new DataOutputStream(content)) {

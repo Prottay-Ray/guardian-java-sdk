@@ -13,7 +13,7 @@ import org.springframework.boot.ssl.SslBundles;
 import org.springframework.util.StringUtils;
 import org.springframework.util.unit.DataSize;
 
-/** The properties after all of them were checked. */
+// The properties after all of them were checked.
 record GuardianSettings(ServerConnection connection, KeyRing keyRing, CookieSettings cookies, BodyLimits bodyLimits) {
 
     private static final Logger LOG = LoggerFactory.getLogger(GuardianSettings.class);
@@ -23,13 +23,7 @@ record GuardianSettings(ServerConnection connection, KeyRing keyRing, CookieSett
     private static final DataSize LARGEST_COOKIES = DataSize.ofKilobytes(64);
     private static final DataSize LARGEST_BODY = DataSize.ofMegabytes(16);
 
-    /**
-     * Checks the properties.
-     *
-     * @param applicationName {@code spring.application.name}, the default for the name of the service
-     * @param bundles the certificates that the application configured, if it did
-     * @throws InvalidPropertiesException with all problems at once
-     */
+    // Throws with all problems at once. The application name is the default for the name of the service.
     static GuardianSettings from(
             GuardianProperties properties, @Nullable String applicationName, @Nullable SslBundles bundles) {
         PropertyChecker checker = new PropertyChecker();

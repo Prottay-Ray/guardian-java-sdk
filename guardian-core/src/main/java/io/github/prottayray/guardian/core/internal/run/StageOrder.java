@@ -8,7 +8,6 @@ import java.time.Instant;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-/** Checks whether a stage may follow now: its order, repetition and timing. */
 final class StageOrder {
 
     private final Stage current;
@@ -21,7 +20,6 @@ final class StageOrder {
         this.run = run;
     }
 
-    /** Returns what is wrong, or nothing. */
     static Optional<Problem> findProblem(FlowVersion version, Run run, Stage next, Instant now) {
         Stage current = version.stage(run.stageKey()).orElse(null);
         if (current == null || !version.connects(current, next)) {
@@ -33,7 +31,7 @@ final class StageOrder {
                 .or(() -> Optional.ofNullable(order.timingProblem(timeBetween(run.lastTransitionAt(), now))));
     }
 
-    /** Never negative. The clock of Redis can go back, for example after a failover, and no limit can be below zero. */
+    // Never negative. The clock of Redis can go back, for example after a failover, and no limit can be below zero.
     private static Duration timeBetween(Instant lastStage, Instant now) {
         return now.isBefore(lastStage) ? Duration.ZERO : Duration.between(lastStage, now);
     }

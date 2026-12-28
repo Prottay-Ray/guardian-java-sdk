@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Tells the application about refused requests, in a thread of its own. No request waits for it. */
+// In a thread of its own, so no request waits for the application.
 public final class RefusalDispatcher implements DecisionListener, AutoCloseable {
 
     static final int LONGEST_QUEUE = 1_000;
@@ -48,7 +48,7 @@ public final class RefusalDispatcher implements DecisionListener, AutoCloseable 
         return !listeners.isEmpty();
     }
 
-    /** How many refusals the listeners did not hear about, because they were too slow. */
+    // The listeners did not hear about these, because they were too slow.
     public long dropped() {
         return dropped.get();
     }

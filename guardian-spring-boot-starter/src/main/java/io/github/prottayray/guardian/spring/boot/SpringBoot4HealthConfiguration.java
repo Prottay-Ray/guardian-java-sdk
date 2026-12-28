@@ -10,7 +10,7 @@ import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Adds Guardian to the health endpoint of Spring Boot 4, which has other types for it. */
+// Spring Boot 4 has other types for health.
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnClass(HealthIndicator.class)
 class SpringBoot4HealthConfiguration {

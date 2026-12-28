@@ -12,14 +12,13 @@ import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
 import org.springframework.web.servlet.resource.ResourceHttpRequestHandler;
 
-/** Reads which requests a handler mapping of Spring MVC knows. */
 final class MappedHandlers {
 
     private static final String SPRING = "org.springframework.";
 
     private MappedHandlers() {}
 
-    /** Returns false when the mapping can have handlers that nobody can see from outside. */
+    // Returns false when the mapping can have handlers that nobody can see from outside.
     static boolean add(HandlerMapping mapping, List<HandledRequests> found) {
         // One of the application can look for handlers in its own way.
         if (!mapping.getClass().getName().startsWith(SPRING)) {
@@ -46,7 +45,7 @@ final class MappedHandlers {
         info.getPatternValues().forEach(pattern -> found.add(HandledRequests.of(pattern, methods)));
     }
 
-    /** Files are only answered for GET. Without this, a handler for all files would seem to fit every request. */
+    // Files are only answered for GET. Without this, a handler for all files would seem to fit every request.
     private static Set<String> methodsOf(@Nullable Object handler) {
         if (handler instanceof ResourceHttpRequestHandler files && files.getSupportedMethods() != null) {
             return Set.of(files.getSupportedMethods());

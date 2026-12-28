@@ -17,7 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/**
+/*
  * Finds the run of a request by values in the request, such as a payment ID. Anybody can guess such a value, so the
  * answer never shows whether a run has it. Decision 30 has the rules.
  */
@@ -25,9 +25,9 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
 
     private static final UUID NO_VERSION = new UUID(0, 0);
 
-    /**
-     * Whether a lookup has to find the run of this request. A version that only waits is no reason to ask the store,
-     * unless the run of the client has it, because then it has started elsewhere.
+    /*
+     * A version that only waits is no reason to ask the store, unless the run of the client has it, because then it has
+     * started elsewhere.
      */
     boolean isNeeded(Flow flow, FoundRun found) {
         return flow.versions().values().stream()
@@ -35,14 +35,13 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
                 .anyMatch(version -> !stages(version, found.isNothingSent()).isEmpty());
     }
 
-    /** The stages of a version that a request can be, and that find their run by a lookup. */
     private List<Stage> stages(FlowVersion version, boolean isNothingSent) {
         return matcher.find(version).stages().stream()
                 .filter(stage -> stage.findsRunByLookup(isNothingSent))
                 .toList();
     }
 
-    /** Finds the run and checks it. Starts a new one instead when the request can do that. */
+    // Starts a new run instead when the request can do that.
     Optional<FlowResult> check(Flow flow, boolean isNothingSent) {
         NewRuns newRuns = runCheck.newRuns();
         try {
@@ -73,8 +72,10 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
         FlowVersion version = answered.get(0).version();
         ExpressionException error = matcher.find(version).error();
         if (error != null) {
-            // As with a run that the client sent, the version of the run decides. Another stage may be meant, so no
-            // stage is certain.
+            /*
+             * As with a run that the client sent, the version of the run decides. Another stage may be meant, so no
+             * stage is certain.
+             */
             lock.release();
             return runCheck.newRuns()
                     .start(flow)
@@ -145,11 +146,7 @@ record RunLookup(Map<String, ?> request, StageMatcher matcher, RunStore store, S
         return new RunLockException(Verdict.RUN_NOT_FOUND, problem);
     }
 
-    /**
-     * What a stage looks for.
-     *
-     * @param error why it cannot look for anything, or null
-     */
+    // error says why the stage cannot look for anything.
     private record Question(
             FlowVersion version,
             Stage stage,

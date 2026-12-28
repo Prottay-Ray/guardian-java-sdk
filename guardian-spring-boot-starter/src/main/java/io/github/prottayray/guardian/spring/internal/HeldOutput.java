@@ -6,7 +6,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import org.jspecify.annotations.Nullable;
 
-/** Keeps a body in memory until it is released or gets too large. From then on, it passes everything on. */
+// Keeps a body in memory until it is released or gets too large. From then on, it passes everything on.
 final class HeldOutput extends ServletOutputStream {
 
     private final ByteArrayOutputStream held = new ByteArrayOutputStream();
@@ -20,7 +20,6 @@ final class HeldOutput extends ServletOutputStream {
         this.release = release;
     }
 
-    /** What the body has so far. */
     byte[] toByteArray() {
         return held.toByteArray();
     }
@@ -33,7 +32,6 @@ final class HeldOutput extends ServletOutputStream {
         held.reset();
     }
 
-    /** Sends what was held. */
     void releaseTo(ServletOutputStream output) throws IOException {
         target = output;
         held.writeTo(output);
@@ -57,7 +55,7 @@ final class HeldOutput extends ServletOutputStream {
         }
     }
 
-    /** Ignored while the body is held, because sending it would also send the headers. Events cannot wait. */
+    // Ignored while the body is held, because sending it would also send the headers. Events cannot wait.
     @Override
     public void flush() throws IOException {
         if (target == null && release.isUrgent()) {
@@ -92,12 +90,11 @@ final class HeldOutput extends ServletOutputStream {
         }
     }
 
-    /** Ends holding the body, and calls {@link #releaseTo}. */
     interface Release {
 
         void now() throws IOException;
 
-        /** Whether the client waits for the parts of the body. */
+        // Whether the client waits for the parts of the body.
         boolean isUrgent();
     }
 }

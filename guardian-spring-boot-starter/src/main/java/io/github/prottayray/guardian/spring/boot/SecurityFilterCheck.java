@@ -6,14 +6,14 @@ import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.web.servlet.AbstractFilterRegistrationBean;
 
-/**
- * Makes sure that Spring Security finds the user before Guardian asks for them. Otherwise everybody would be nobody, and
- * every run would be open to everybody with its cookie. Runs before the application accepts requests.
+/*
+ * Makes sure that Spring Security finds the user before Guardian asks for them. Otherwise everybody would be nobody,
+ * and every run would be open to everybody with its cookie. Runs before the application accepts requests.
  */
 record SecurityFilterCheck(ListableBeanFactory beans, AbstractFilterRegistrationBean<?> guardianFilter)
         implements SmartInitializingSingleton {
 
-    /** The name that Spring Security always uses for its filter. */
+    // Spring Security always uses this name for its filter.
     private static final String SECURITY_FILTER = "springSecurityFilterChain";
 
     private static final String BEGIN = "is authenticated-user, but the filter of Spring Security ";

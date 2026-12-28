@@ -5,7 +5,6 @@ import io.github.prottayray.guardian.spring.test.RunAssert;
 import org.assertj.core.api.WritableAssertionInfo;
 import org.assertj.core.description.Description;
 
-/** Compares the state of a run with what a test expects. */
 final class StateAssert implements RunAssert {
 
     private final RunState state;

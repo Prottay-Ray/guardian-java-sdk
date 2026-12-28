@@ -7,11 +7,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import org.jspecify.annotations.Nullable;
 
-/**
- * The user to whom a run belongs. Only the encrypted run contains it.
- *
- * @param fingerprint short text that says nothing about the name, but is different for every name
- */
+// Only the encrypted run contains it. The fingerprint says nothing about the name, but is different for every name.
 public record Owner(String fingerprint) {
 
     // Nobody finds another name with the same 128 bits, and a run that the client keeps has little room.
@@ -26,7 +22,7 @@ public record Owner(String fingerprint) {
         }
     }
 
-    /** Takes the same time wherever the difference is. */
+    // Takes the same time wherever the difference is.
     @Override
     public boolean equals(@Nullable Object other) {
         return other instanceof Owner owner
@@ -40,7 +36,7 @@ public record Owner(String fingerprint) {
         return fingerprint.hashCode();
     }
 
-    /** Without the fingerprint, because somebody could try out names. */
+    // Without the fingerprint, because somebody could try out names.
     @Override
     public String toString() {
         return "Owner";

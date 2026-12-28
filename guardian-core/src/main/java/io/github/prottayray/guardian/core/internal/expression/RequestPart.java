@@ -7,11 +7,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Something that every request has and that needs no work to read.
- *
- * @param index which segment, for {@link Kind#SEGMENT}
- */
+// Something that every request has and that needs no work to read. The index says which segment.
 record RequestPart(Kind kind, long index) {
 
     enum Kind {
@@ -21,7 +17,6 @@ record RequestPart(Kind kind, long index) {
         SEGMENT_COUNT
     }
 
-    /** What an expression reads, or null when it is something else. */
     static @Nullable RequestPart of(CelExpr expression) {
         if (isField(expression, "method")) {
             return new RequestPart(Kind.METHOD, 0);
@@ -45,7 +40,7 @@ record RequestPart(Kind kind, long index) {
         };
     }
 
-    /** The text or the number, or null when this request does not have it, which is an error in CEL. */
+    // Null when this request does not have it, which is an error in CEL.
     @Nullable Object read(Map<?, ?> request) {
         return switch (kind) {
             case METHOD -> request.get("method");
@@ -59,7 +54,6 @@ record RequestPart(Kind kind, long index) {
         };
     }
 
-    /** A constant text or whole number, or null. */
     static @Nullable Object constantOf(CelExpr expression) {
         if (expression.getKind() != CelExpr.ExprKind.Kind.CONSTANT) {
             return null;

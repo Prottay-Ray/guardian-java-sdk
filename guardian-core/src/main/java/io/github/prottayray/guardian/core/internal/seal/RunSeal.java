@@ -6,10 +6,7 @@ import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.run.FoundRun;
 import io.github.prottayray.guardian.core.internal.run.Run;
 
-/**
- * Turns runs into encrypted texts and back, so that nobody can read or change them where they are kept. Texts of one
- * purpose or scope are worthless in every other one.
- */
+// Nobody can read or change runs where they are kept. Texts of one purpose or scope are worthless in every other one.
 public final class RunSeal {
 
     private final Cipher cipher;
@@ -24,17 +21,15 @@ public final class RunSeal {
         return cipher.encrypt(codec.write(flowId, run));
     }
 
-    /** Only refers to the run. */
     public String sealReference(long flowId, Run run) {
         return cipher.encrypt(codec.writeReference(flowId, run));
     }
 
-    /** Characters of the encrypted text. */
     public int sizeOf(long flowId, Run run) {
         return cipher.lengthFor(codec.write(flowId, run).length);
     }
 
-    /** Returns a run or a reference to one. It can have expired. */
+    // Returns a run or a reference to one. It can have expired.
     public FoundRun open(long flowId, String text) throws UnreadableRunException {
         return codec.read(flowId, cipher.decrypt(text));
     }

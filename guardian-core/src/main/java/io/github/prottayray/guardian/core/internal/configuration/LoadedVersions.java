@@ -14,10 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/**
- * The versions that this instance has. A version never changes, so it is loaded and compiled only once. Only one
- * thread may use it.
- */
+// A version never changes, so it is loaded and compiled only once. Only one thread may use this.
 final class LoadedVersions {
 
     private final SharedExpressions expressions = new SharedExpressions();
@@ -28,7 +25,7 @@ final class LoadedVersions {
         this.reader = new FlowVersionReader(serviceName, expressions);
     }
 
-    /** Loads those that are missing. The server leaves out a version that is no longer in the settings. */
+    // The server leaves out a version that is no longer in the settings.
     void load(ConfigurationDelivery delivery, List<UUID> ids) throws ConfigurationLoadException, JsonException {
         List<UUID> missing =
                 ids.stream().filter(id -> !versions.containsKey(id)).distinct().toList();
@@ -54,7 +51,7 @@ final class LoadedVersions {
         return versions.keySet().containsAll(ids);
     }
 
-    /** The older versions of all flows that otherwise have no version for new runs. */
+    // The older versions of all flows that otherwise have no version for new runs.
     List<UUID> insteadOfUnusable(List<FlowSetting> flows) {
         return flows.stream()
                 .filter(flow -> !flow.versionsForNewRuns().isEmpty()
@@ -72,13 +69,12 @@ final class LoadedVersions {
         return versions.get(id);
     }
 
-    /** Forgets all others, which no run can have any more. */
     void keepOnly(Collection<UUID> ids) {
         versions.keySet().retainAll(Set.copyOf(ids));
         expressions.removeUnused();
     }
 
-    /** These versions as they are saved. Each of them has to be there. */
+    // Each of them has to be there.
     List<String> packed(Collection<UUID> ids) {
         return ids.stream()
                 .map(id -> Objects.requireNonNull(versions.get(id)).packed())

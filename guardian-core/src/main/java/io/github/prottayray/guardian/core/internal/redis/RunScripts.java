@@ -1,15 +1,11 @@
 package io.github.prottayray.guardian.core.internal.redis;
 
-/**
- * What Guardian does in Redis. Decisions 14, 15, 27 and 30 explain the rules.
+/*
+ * Decisions 14, 15, 27 and 30 explain the rules. All scripts except FIND begin with the same three keys:
  *
- * <p>All scripts except {@link #FIND} begin with the same three keys:
- *
- * <ol>
- *   <li>The lock: the owner while a request has it, and for a moment after saving a plus sign and the last owner.
- *   <li>The run: a hash with its revision and the encrypted run.
- *   <li>The marker: how often the run moved to Redis.
- * </ol>
+ * 1. The lock: the owner while a request has it, and for a moment after saving a plus sign and the last owner.
+ * 2. The run: a hash with its revision and the encrypted run.
+ * 3. The marker: how often the run moved to Redis.
  */
 final class RunScripts {
 
@@ -18,7 +14,7 @@ final class RunScripts {
     static final String MISSING = "MISSING";
     static final String OUTDATED = "OUTDATED";
 
-    /** Keeps the run and its marker for as long as the lock, so that they cannot expire while the handler runs. */
+    // Keeps the run and its marker for as long as the lock, so that they cannot expire while the handler runs.
     static final String KEEP = """
             local function keep(ms)
               for i = 2, 3 do
@@ -28,12 +24,12 @@ final class RunScripts {
             end
             """;
 
-    /**
+    /*
      * Arguments: owner, milliseconds of the lock, and then either nothing for a new run, "open" for a run in Redis, or
      * "enter" with the visit number and the end of the stay in the cookie. Answers with the time of Redis, and for a
      * run in Redis with its revision and content, also when another request has it.
      *
-     * <p>A run that cannot enter is only outdated when the marker proves that it has moved on. When the stay is over and
+     * A run that cannot enter is only outdated when the marker proves that it has moved on. When the stay is over and
      * the marker is gone, or Redis has lost it, nobody knows, and the run is missing.
      */
     static final Script LOCK = Script.of(KEEP + """
@@ -54,7 +50,7 @@ final class RunScripts {
             return {'OK', now, run[1] or '', run[2] or ''}
             """);
 
-    /** Arguments: owner, milliseconds of the lock. */
+    // Arguments: owner, milliseconds of the lock.
     static final Script RENEW = Script.of(KEEP + """
             if redis.call('GET', KEYS[1]) ~= ARGV[1] then return {'MISSING'} end
             redis.call('PEXPIRE', KEYS[1], ARGV[2])
@@ -62,20 +58,20 @@ final class RunScripts {
             return {'OK'}
             """);
 
-    /** Arguments: owner. */
+    // Arguments: owner.
     static final Script RELEASE = Script.of("""
             if redis.call('GET', KEYS[1]) == ARGV[1] then redis.call('DEL', KEYS[1]) end
             return {'OK'}
             """);
 
-    /**
+    /*
      * Arguments, each of them empty when it does not apply: owner, revision that the run has to have, visit number that
      * the marker has to have, new revision, new content, its expiry, visit number for the marker, time until which the
      * marker is needed, ID of the run, number of index entries to remove. Without new content, the run is deleted.
      *
-     * <p>More keys follow the first three: the index entries that no longer apply, and then those that apply now.
+     * More keys follow the first three: the index entries that no longer apply, and then those that apply now.
      *
-     * <p>It always begins with a delete. After that, Redis accepts the other writes even when it is full, so what the
+     * It always begins with a delete. After that, Redis accepts the other writes even when it is full, so what the
      * handler did is not lost.
      */
     static final Script SAVE = Script.of("""
@@ -113,7 +109,7 @@ final class RunScripts {
             return {'OK'}
             """);
 
-    /**
+    /*
      * The keys are index entries. Answers for each run with the number of the key and the ID of the run. Two runs of a
      * key are enough to know that there is not exactly one.
      */

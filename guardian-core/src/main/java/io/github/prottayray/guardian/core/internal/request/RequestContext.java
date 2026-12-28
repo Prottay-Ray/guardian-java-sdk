@@ -9,11 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 
-/**
- * The context of all runs of one request.
- *
- * <p>Flows that are not enforced never cause an exception, because they must not change what the application does.
- */
+// Flows that are not enforced never cause an exception, because they must not change what the application does.
 public final class RequestContext {
 
     private static final Logger LOG = LoggerFactory.getLogger(RequestContext.class);
@@ -31,7 +27,7 @@ public final class RequestContext {
         return runs;
     }
 
-    /** Stores a value in every run, or in no enforced one when it does not fit into one of them. */
+    // Stores the value in no enforced run when it does not fit into one of them.
     public void put(String key, Object value) {
         Map<RunContext, Map<String, Object>> changes = new LinkedHashMap<>();
         for (RunContext run : runs) {
@@ -63,17 +59,16 @@ public final class RequestContext {
         }
     }
 
-    /** From now on, no value can be stored. Returns false when this was so already. */
+    // Returns false when it was closed already.
     boolean close() {
         boolean wasOpen = !closed;
         closed = true;
         return wasOpen;
     }
 
-    /**
-     * Returns a value on which all runs agree. Enforced flows decide when there are some that have it.
-     *
-     * @throws IllegalStateException when enforced flows have different values
+    /*
+     * Returns a value on which all runs agree. Enforced flows decide when some of them have it. Throws when they have
+     * different values.
      */
     public <T> Optional<T> get(String key, Class<T> type) {
         return get(key, type, true).or(() -> get(key, type, false));

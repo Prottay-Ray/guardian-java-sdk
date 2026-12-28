@@ -13,17 +13,12 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 
-/** A request with other cookies of Guardian. Those of the application stay. */
+// The cookies of the application stay.
 final class UserRequest extends HttpServletRequestWrapper {
 
     private final List<Cookie> cookies = new ArrayList<>();
 
-    /**
-     * Changes a request.
-     *
-     * @param prefix what the names of all cookies of Guardian start with
-     * @param guardianCookies the names and values of the new ones
-     */
+    // The names of all cookies of Guardian start with the prefix.
     UserRequest(HttpServletRequest request, String prefix, Map<String, String> guardianCookies) {
         super(request);
         Stream.of(request.getCookies())

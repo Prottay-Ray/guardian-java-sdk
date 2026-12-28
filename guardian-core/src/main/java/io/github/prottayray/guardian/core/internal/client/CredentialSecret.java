@@ -7,7 +7,7 @@ import java.util.Optional;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-/** The secret that signs requests to guardian-server. It can sign a text, but it never shows itself. */
+// It can sign a text, but it never shows itself.
 public final class CredentialSecret {
 
     private static final String ALGORITHM = "HmacSHA256";
@@ -19,7 +19,6 @@ public final class CredentialSecret {
         key = new SecretKeySpec(value, ALGORITHM);
     }
 
-    /** Empty when the text is not a secret as the console shows it. */
     public static Optional<CredentialSecret> parse(String text) {
         try {
             byte[] value = Base64.getUrlDecoder().decode(text);

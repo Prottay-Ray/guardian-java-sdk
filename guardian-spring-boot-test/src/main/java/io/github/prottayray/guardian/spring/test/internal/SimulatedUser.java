@@ -12,10 +12,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** A user with the cookies that a browser would have. */
 final class SimulatedUser implements TestUser {
 
-    /** The name of the cookie that says which user sends a request. */
+    // Says which user sends a request.
     static final String COOKIE = "guardian-test-user";
 
     private final String id = UUID.randomUUID().toString();
@@ -81,7 +80,7 @@ final class SimulatedUser implements TestUser {
         return this;
     }
 
-    /** What AssertJ calls for {@code assertThat(user)}. */
+    // AssertJ calls this for assertThat(user).
     @Override
     public RunAssert assertThat() {
         return new StateAssert(runs.stateOf(flows.choose(flowName), jar.current(), lastRequest.hint()));

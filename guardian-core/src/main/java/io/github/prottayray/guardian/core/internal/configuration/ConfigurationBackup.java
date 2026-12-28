@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Saves each complete configuration in every place, and tries again later when this fails. */
+// Saves each complete configuration in every place, and tries again later when this fails.
 final class ConfigurationBackup {
 
     private static final Logger LOG = LoggerFactory.getLogger(ConfigurationBackup.class);
@@ -20,17 +20,12 @@ final class ConfigurationBackup {
     private final Clock clock;
     private boolean saidThatEnvironmentsDiffer;
 
-    /**
-     * Creates it.
-     *
-     * @param stores in the order in which they are read
-     */
+    // The stores are in the order in which they are read.
     ConfigurationBackup(List<ConfigurationStore> stores, Clock clock) {
         this.places = stores.stream().map(Place::new).toList();
         this.clock = clock;
     }
 
-    /** Saves a configuration when all of its versions are there, wherever it is not saved already. */
     void save(@Nullable FlowSettings settings, LoadedVersions versions) {
         if (settings == null || !versions.hasAll(settings.allVersions())) {
             return;
@@ -44,9 +39,9 @@ final class ConfigurationBackup {
         }
     }
 
-    /**
-     * Loads what was saved, the newest first. Empty when there is nothing, or when nobody can know which environment is
-     * the one of this application.
+    /*
+     * The newest first. Empty when there is nothing, or when nobody can know which environment is the one of this
+     * application.
      */
     List<Copy> load() {
         List<Copy> copies = new ArrayList<>();
@@ -83,7 +78,6 @@ final class ConfigurationBackup {
         }
     }
 
-    /** One of the places, and what is known about it. */
     private final class Place {
 
         private final ConfigurationStore store;
@@ -138,12 +132,6 @@ final class ConfigurationBackup {
         }
     }
 
-    /**
-     * A saved configuration.
-     *
-     * @param place where it is, for the log
-     * @param problems hears why it cannot be used
-     */
     record Copy(String place, SavedConfiguration saved, Problems problems) {
 
         private Object environmentId() {
@@ -151,7 +139,6 @@ final class ConfigurationBackup {
         }
     }
 
-    /** Writes to the log why something cannot be used. */
     @FunctionalInterface
     interface Problems {
         void report(Exception problem);

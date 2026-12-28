@@ -7,9 +7,9 @@ import org.springframework.test.context.ContextCustomizer;
 import org.springframework.test.context.ContextCustomizerFactory;
 import org.springframework.test.context.TestContextAnnotationUtils;
 
-/**
- * Prepares every application context of a test. Only the test framework of Spring reads the file
- * {@code spring.factories} that names this class, so nothing here can have an effect in a real application.
+/*
+ * Only the test framework of Spring reads the file spring.factories that names this class, so nothing here can have an
+ * effect in a real application.
  */
 public final class GuardianCustomizerFactory implements ContextCustomizerFactory {
 

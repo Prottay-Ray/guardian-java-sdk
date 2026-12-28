@@ -19,19 +19,17 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/** What Guardian keeps in Redis: the runs, and the last configuration. */
 public interface RedisStores extends RunStores, AutoCloseable {
 
-    /** Keeps the last configuration in the same Redis. Empty when there is none. */
+    // Empty without Redis.
     Optional<ConfigurationStore> configurationStore(ConfigurationFormat format);
 
-    /** Whether Redis can be used now. Never waits. */
+    // Never waits.
     RedisState state();
 
     @Override
     void close();
 
-    /** Keeps runs in Redis. */
     static RedisStores in(ScriptRunner runner, KeyRing keyRing, LimitedLog log) {
         PausingScripts scripts = new PausingScripts(runner, System::nanoTime);
         LockRenewal renewal = new LockRenewal(log).start();
@@ -60,12 +58,11 @@ public interface RedisStores extends RunStores, AutoCloseable {
         };
     }
 
-    /** For an application without Redis. Stages that need it are not available. */
+    // Stages that need Redis are then not available.
     static RedisStores none() {
         return new NoRedisStores();
     }
 
-    /** Refuses every run. */
     final class NoRedisStores implements RedisStores, RunStore {
 
         private NoRedisStores() {}
@@ -112,8 +109,6 @@ public interface RedisStores extends RunStores, AutoCloseable {
         }
 
         @Override
-        public void close() {
-            // There is nothing to close.
-        }
+        public void close() {}
     }
 }

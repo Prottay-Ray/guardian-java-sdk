@@ -8,16 +8,14 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 
-/**
- * What decides when something happens. With another one, a test does not have to wait.
- *
- * @param executors creates what runs the refreshes, once for each start of the application
- */
+// What decides when something happens. With another one, a test does not have to wait.
 record Timing(Clock clock, RandomGenerator random, Supplier<ScheduledExecutorService> executors) {
 
     static Timing of(Clock clock) {
-        // Not Random, whose first numbers are alike when the seeds are, as with instances that start at the same
-        // moment.
+        /*
+         * Not Random, whose first numbers are alike when the seeds are, as with instances that start at the same
+         * moment.
+         */
         return new Timing(clock, new SplittableRandom(), Timing::newExecutor);
     }
 

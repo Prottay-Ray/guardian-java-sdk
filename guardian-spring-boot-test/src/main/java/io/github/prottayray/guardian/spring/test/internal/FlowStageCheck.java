@@ -8,11 +8,6 @@ import java.time.Duration;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Finds what is wrong with a single stage.
- *
- * @param problems where to add it
- */
 record FlowStageCheck(FileFlow flow, FileStage stage, List<String> problems) {
 
     private static final int DAYS_OF_RUN = 30;

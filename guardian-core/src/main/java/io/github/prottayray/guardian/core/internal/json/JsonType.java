@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** What a JSON value has to be, and how to turn it into a Java value. */
 @FunctionalInterface
 public interface JsonType<T> {
 
@@ -36,14 +35,9 @@ public interface JsonType<T> {
         throw new JsonException(path + " is not a UUID");
     };
 
-    /**
-     * Converts a value.
-     *
-     * @param path where the value is, for the message of an exception
-     */
+    // The path says where the value is, for the message of an exception.
     T convert(String path, Object value) throws JsonException;
 
-    /** A list in which every element has the same type. */
     static <T> JsonType<List<T>> listOf(JsonType<T> elementType) {
         return (path, value) -> {
             List<T> elements = new ArrayList<>();
@@ -54,7 +48,6 @@ public interface JsonType<T> {
         };
     }
 
-    /** The name of a constant. */
     static <E extends Enum<E>> JsonType<E> constantOf(Class<E> type) {
         return (path, value) -> {
             String name = TEXT.convert(path, value);

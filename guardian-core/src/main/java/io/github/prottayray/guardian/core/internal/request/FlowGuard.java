@@ -23,7 +23,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Checks requests against the current configuration. */
 public final class FlowGuard {
 
     private static final Logger LOG = LoggerFactory.getLogger(FlowGuard.class);
@@ -48,7 +47,7 @@ public final class FlowGuard {
         this.log = log;
     }
 
-    /** Checks a request. Empty when it belongs to no flow, or when there is no configuration yet. */
+    // Empty when the request belongs to no flow, or when there is no configuration yet.
     public Optional<GuardedRequest> check(IncomingRequest request) {
         // Before the flows are read, because a refresh can end in between. Then the time must not be the newer one.
         Instant askedAt = source.askedAt();

@@ -13,7 +13,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
 
-/** Turns the properties into a connection, or says everything that is wrong with them. */
 final class ConnectionFactory {
 
     private static final Logger LOG = LoggerFactory.getLogger(ConnectionFactory.class);
@@ -30,12 +29,9 @@ final class ConnectionFactory {
         this.checker = checker;
     }
 
-    /**
-     * Creates the connection.
-     *
-     * @param checker knows the problems of all other properties
-     * @param applicationName {@code spring.application.name}, the default for the name of the service
-     * @throws InvalidPropertiesException with all problems at once
+    /*
+     * Throws with the problems of all properties at once. The application name is the default for the name of the
+     * service.
      */
     static ServerConnection create(
             GuardianProperties properties, PropertyChecker checker, @Nullable String applicationName) {

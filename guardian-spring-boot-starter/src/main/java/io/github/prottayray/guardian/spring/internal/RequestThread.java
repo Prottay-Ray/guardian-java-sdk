@@ -7,7 +7,7 @@ import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.Nullable;
 
-/**
+/*
  * Where the thread of a request is. The response of a server is not made for two threads, and filters before Guardian
  * still add headers after an asynchronous handler returned. Another thread must not add cookies at that moment.
  */
@@ -28,7 +28,7 @@ final class RequestThread {
         this.isLeavingSeen = isLeavingSeen;
     }
 
-    /** For the first filter of all, which also calls {@link #leave}. */
+    // For the first filter of all, which also calls leave.
     static RequestThread arrive(ServletRequest request) {
         if (request.getAttribute(ATTRIBUTE) instanceof RequestThread thread) {
             thread.arriveAt(Place.OTHER_FILTERS);
@@ -40,20 +40,18 @@ final class RequestThread {
         return thread;
     }
 
-    /** For a request that may not have been in the first filter. */
+    // For a request that may not have been in the first filter.
     static RequestThread of(ServletRequest request) {
         return request.getAttribute(ATTRIBUTE) instanceof RequestThread thread ? thread : new RequestThread(false);
     }
 
-    /** The application gets the request now. */
     void enterApplication() {
         arriveAt(Place.APPLICATION);
     }
 
-    /**
-     * The application returned. Ends the request if it asked for that meanwhile.
-     *
-     * @param failed whether it failed afterwards. Then the server ends the request
+    /*
+     * Ends the request if the application asked for that meanwhile. When it failed afterwards, the server ends the
+     * request.
      */
     void leaveApplication(boolean failed) {
         if (failed) {
@@ -62,12 +60,12 @@ final class RequestThread {
         moveTo(isLeavingSeen ? Place.OTHER_FILTERS : Place.GONE);
     }
 
-    /** All filters returned. Ends the request if the application asked for that meanwhile. */
+    // All filters returned. Ends the request if the application asked for that meanwhile.
     void leave() {
         moveTo(Place.GONE);
     }
 
-    /** Ends the request at once, or on its own thread as long as that one is still busy with it. */
+    // Ends the request at once, or on its own thread as long as that one is still busy with it.
     void end(Runnable newEnding) {
         lock.lock();
         try {
@@ -83,14 +81,14 @@ final class RequestThread {
         newEnding.run();
     }
 
-    /** Whether the application ended the request, although this did not happen yet. */
+    // Whether the application ended the request, although this did not happen yet.
     boolean isEnding() {
         return ending.get() != null;
     }
 
-    /**
-     * Adds headers while no other filter does. When the application still has the request, nobody waits for it, because it
-     * may wait for the calling thread.
+    /*
+     * Adds headers while no other filter does. When the application still has the request, nobody waits for it, because
+     * it may wait for the calling thread.
      */
     void addHeaders(Runnable work) {
         lock.lock();

@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
-/** Starts and reads runs in the same way and in the same places as the requests of the application. */
+// In the same way and in the same places as the requests of the application.
 final class UserRuns {
 
     private final UserFlows flows;
@@ -39,12 +39,12 @@ final class UserRuns {
         this.time = time;
     }
 
-    /** What the names of all cookies of Guardian start with. The ID of the flow follows. */
+    // The names of all cookies of Guardian start with it. The ID of the flow follows.
     String cookiePrefix() {
         return storage.cookies().namePrefix();
     }
 
-    /** Starts a run that is after a stage, and returns its cookie. */
+    // Returns the cookie of a run that is after the stage.
     CookieChange start(Flow flow, Stage stage, Map<String, Object> values) {
         StageExecution execution = StageExecution.first(flows.version(flow), stage, null);
         if (stage.isStoredIn(StoragePolicy.CLIENT)) {
@@ -74,7 +74,7 @@ final class UserRuns {
         }
     }
 
-    /** The next stage can only follow when this one was done often enough. */
+    // The next stage can only follow when this one was done often enough.
     private static Run repeated(StageExecution execution, Map<String, Object> values, Instant now) {
         Run run = execution.succeed(values, now).orElseThrow();
         return new Run(
@@ -97,13 +97,11 @@ final class UserRuns {
                 .requireFits(flow.id(), run, "stage \"" + stage.name() + "\"");
     }
 
-    /** The run that a browser with these cookies has, or null. */
     @Nullable Run find(Flow flow, Map<String, String> browser) {
         FoundRun found = cookies().find(new RequestCookies(browser, 0), Map.of(), flow.id(), time.instant());
         return found.reference() == null ? found.run() : findInRedis(flow, found.reference());
     }
 
-    /** What an assertion needs to know about a browser with these cookies. */
     RunState stateOf(Flow flow, Map<String, String> browser, String hint) {
         FlowVersion version = flows.version(flow);
         Map<Boolean, List<String>> stages = version.stages().stream()

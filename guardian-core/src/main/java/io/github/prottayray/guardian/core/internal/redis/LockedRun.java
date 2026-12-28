@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
 
-/** The lock of a run in Redis. */
 final class LockedRun implements RunLock {
 
     static final Duration DURATION = Duration.ofSeconds(30);
@@ -106,7 +105,6 @@ final class LockedRun implements RunLock {
         }
     }
 
-    /** Called again and again while the handler runs. */
     void renew() {
         scripts.send(RunScripts.RENEW, keys.all(), List.of(owner, Long.toString(DURATION.toMillis())));
     }

@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Notices when all other filters are done with an asynchronous request. */
+// Notices when all other filters are done with an asynchronous request.
 public final class FirstFilter extends OncePerRequestFilter {
 
     @Override

@@ -13,15 +13,14 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
-/**
+/*
  * Why this instance does not do what the console shows for a version.
  *
- * @param unusable the versions that cannot be used, by their ID
- * @param unreadable the flows whose setting cannot be read, by the versions that it names for new runs
+ * unreadable: the flows whose setting cannot be read, by the versions that it names for new runs
  */
 record VersionProblems(Map<UUID, Kind> unusable, Map<UUID, UnreadableSetting> unreadable) {
 
-    /** guardian-server shows a code that it does not know with the advice to update the SDK, which is right here. */
+    // guardian-server shows a code that it does not know with the advice to update the SDK, which is right here.
     static final String SETTING_UNREADABLE = "SETTING_UNREADABLE";
 
     static VersionProblems of(Configuration configuration) {
@@ -40,7 +39,6 @@ record VersionProblems(Map<UUID, Kind> unusable, Map<UUID, UnreadableSetting> un
         return unreadable.containsKey(versionId);
     }
 
-    /** The name of the problem, or null when there is none. */
     @Nullable String of(Flow flow, UUID versionId) {
         if (flow.version(versionId).isEmpty()) {
             return unusable.getOrDefault(versionId, Kind.NOT_LOADED).name();
@@ -48,7 +46,7 @@ record VersionProblems(Map<UUID, Kind> unusable, Map<UUID, UnreadableSetting> un
         return isUnreadable(versionId) ? SETTING_UNREADABLE : null;
     }
 
-    /** Versions that new runs do not use here, because the setting that names them cannot be read. */
+    // Versions that new runs do not use here, because the setting that names them cannot be read.
     List<InstanceState.Version> withoutFlow(Configuration configuration, List<InstanceState.Version> reported) {
         Set<UUID> known = reported.stream().map(InstanceState.Version::id).collect(Collectors.toSet());
         return unreadable.entrySet().stream()

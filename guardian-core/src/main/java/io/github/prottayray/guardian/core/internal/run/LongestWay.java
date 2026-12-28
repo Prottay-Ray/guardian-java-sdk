@@ -7,9 +7,9 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Calculates how long a run can stay in one storage: the longest way through the stages that keep it there. Decision
- * 27 explains why this has to be fixed when the client gets the run.
+/*
+ * Calculates how long a run can stay in one storage: the longest way through the stages that keep it there. Decision 27
+ * explains why this has to be fixed when the client gets the run.
  */
 final class LongestWay {
 

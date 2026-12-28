@@ -30,7 +30,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
-/** Sets up Guardian in a Servlet application. */
 @AutoConfiguration(
         afterName = {
             // They create the registry for metrics. Spring Boot 4 moved it.
@@ -40,14 +39,13 @@ import org.springframework.core.env.Environment;
 @Import(ReactiveApplicationCheck.class)
 class GuardianAutoConfiguration {
 
-    /** Always there, so that code which uses it also runs without Guardian. */
+    // Always there, so that code which uses it also runs without Guardian.
     @Bean
     @ConditionalOnMissingBean
     FlowContext guardianFlowContext() {
         return new CurrentFlowContext();
     }
 
-    /** Everything that checks requests. */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     @ConditionalOnProperty(name = "guardian.enabled", matchIfMissing = true)
@@ -113,7 +111,6 @@ class GuardianAutoConfiguration {
         }
     }
 
-    /** Only when the application has the actuator. */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(SanitizingFunction.class)
     static class ActuatorConfiguration {

@@ -12,7 +12,6 @@ import java.util.Optional;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-/** Turns a delivered stage into one that can be enforced. */
 record StageReader(String serviceName, SharedExpressions expressions) {
 
     Stage read(JsonObject stage, boolean hasSuccessor) throws JsonException, UnusableVersionException {

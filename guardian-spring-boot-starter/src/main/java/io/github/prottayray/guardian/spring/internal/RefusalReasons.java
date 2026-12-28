@@ -7,7 +7,6 @@ import io.github.prottayray.guardian.core.internal.run.Verdict;
 import io.github.prottayray.guardian.spring.RefusalReason;
 import java.util.Map;
 
-/** Says in the words of the public API why a flow refused a request. */
 public final class RefusalReasons {
 
     private static final Map<Rule, RefusalReason> BY_RULE = Map.ofEntries(
@@ -27,7 +26,7 @@ public final class RefusalReasons {
 
     private RefusalReasons() {}
 
-    /** The real reason, also for a lookup. The client must not see it. */
+    // The real reason, also for a lookup. The client must not see it.
     public static RefusalReason of(FlowResult refused) {
         Problem problem = refused.problem();
         if (problem == null) {

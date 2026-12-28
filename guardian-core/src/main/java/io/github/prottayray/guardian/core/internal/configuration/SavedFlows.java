@@ -9,11 +9,12 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
-/** Gets the saved flows back, together with their versions. */
 record SavedFlows(ConfigurationBackup backup, LoadedVersions versions) {
 
-    /** Uses the newest saved flows that can be used, and says which ones they were. Empty when there are none. */
-    // Whatever is wrong with them, guardian-server can still answer the next attempt.
+    /*
+     * The newest that can be used. Empty when there are none. Whatever is wrong with them, guardian-server can still
+     * answer the next attempt.
+     */
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     Optional<UsedBackup> use(Consumer<FlowSettings> user) {
         for (ConfigurationBackup.Copy copy : backup.load()) {
@@ -27,7 +28,7 @@ record SavedFlows(ConfigurationBackup backup, LoadedVersions versions) {
         return Optional.empty();
     }
 
-    /** Reads an answer of guardian-server. A flow that cannot be read goes on with its last setting. */
+    // A flow that cannot be read goes on with its last setting.
     FlowSettings read(DeliveredSettings delivered, @Nullable FlowSettings last) throws JsonException {
         FlowSettings loaded = new SettingsReader(last, versions::has).read(delivered);
         if (last != null || loaded.unreadable().isEmpty()) {

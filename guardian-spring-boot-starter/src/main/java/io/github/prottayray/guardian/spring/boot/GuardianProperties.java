@@ -54,9 +54,7 @@ record GuardianProperties(
      */
     record Run(@Nullable Owner owner) {}
 
-    /** Who can own a run. */
     enum Owner {
-        /** The user whom Spring Security has signed in. */
         AUTHENTICATED_USER
     }
 
@@ -144,7 +142,7 @@ record GuardianProperties(
             return StringUtils.hasText(url) || StringUtils.hasText(host) || StringUtils.hasText(sentinel.master());
         }
 
-        /** Without the password, so that it cannot get into a log. */
+        // Without the password, so that it cannot get into a log.
         @Override
         public String toString() {
             return "Redis[host=" + host + ", port=" + port + "]";
@@ -180,14 +178,14 @@ record GuardianProperties(
             @Nullable String username,
             @Nullable String password) {
 
-        /** Without the password, so that it cannot get into a log. */
+        // Without the password, so that it cannot get into a log.
         @Override
         public String toString() {
             return "Sentinel[master=" + master + ", nodes=" + nodes + "]";
         }
     }
 
-    /** Without the secret and the keys, so that it cannot get into a log. */
+    // Without the secret and the keys, so that they cannot get into a log.
     @Override
     public String toString() {
         return "GuardianProperties[serverUrl=" + serverUrl + ", serviceName=" + serviceName + ", credentialId="

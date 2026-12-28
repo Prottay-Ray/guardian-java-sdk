@@ -7,12 +7,12 @@ import java.util.Map;
 import java.util.function.BiPredicate;
 import java.util.stream.Stream;
 
-/**
+/*
  * Says for most requests without CEL that a condition is false. An application can have hundreds of matchers, and
  * almost every request fails all of them because of its method or path.
  *
- * <p>It only knows comparisons of {@code request.method}, {@code request.path}, a part of {@code request.segments} and
- * their number with a constant, joined with {@code &&} and {@code ||}. In CEL, {@code false && x} is false whatever x is, also when x fails. So the answer is
+ * It only knows comparisons of request.method, request.path, a part of request.segments and their number with a
+ * constant, joined with && and ||. In CEL, false && x is false whatever x is, also when x fails. So the answer is
  * always the one of CEL.
  */
 @FunctionalInterface
@@ -20,7 +20,7 @@ interface QuickCheck {
 
     QuickCheck UNKNOWN = request -> false;
 
-    /** Whether the condition is false. When it is not, CEL has to say what it is. */
+    // When it is not false, CEL has to say what it is.
     boolean isFalse(Map<?, ?> request);
 
     static QuickCheck of(CelExpr condition) {
@@ -44,9 +44,10 @@ interface QuickCheck {
         };
     }
 
-    // CEL always gives two sides. Without streams, because every request runs hundreds of these checks, and their
-    // garbage
-    // was most of what a request cost.
+    /*
+     * CEL always gives two sides. Without streams, because every request runs hundreds of these checks, and their
+     * garbage was most of what a request cost.
+     */
     private static QuickCheck anyFalse(QuickCheck left, QuickCheck right) {
         return request -> left.isFalse(request) || right.isFalse(request);
     }

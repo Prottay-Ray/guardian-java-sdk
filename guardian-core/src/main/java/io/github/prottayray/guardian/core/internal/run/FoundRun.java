@@ -4,14 +4,11 @@ import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/**
- * The run that a request belongs to.
- *
- * @param run the run itself, null when the client sent none
- * @param reference where the run is in the store, null when it is not there
- * @param startedAt when the run started, null when there is none
- * @param problem why there is no run at all, for the log
- * @param isNothingSent whether the client sent nothing of the flow at all
+/*
+ * run: null when the client sent none
+ * reference: where the run is in the store, null when it is not there
+ * problem: why there is no run at all, for the log
+ * isNothingSent: whether the client sent nothing of the flow at all
  */
 public record FoundRun(
         @Nullable Run run,
@@ -32,12 +29,11 @@ public record FoundRun(
         return new FoundRun(null, null, null, problem, false);
     }
 
-    /** The client sent nothing. The problem says it in the words of the place where a run should have been. */
+    // The problem says it in the words of the place where a run should have been.
     public static FoundRun nothingSent(String problem) {
         return new FoundRun(null, null, null, problem, true);
     }
 
-    /** The version that the run started with, null when there is no run. */
     public @Nullable UUID flowVersionId() {
         if (run != null) {
             return run.flowVersionId();

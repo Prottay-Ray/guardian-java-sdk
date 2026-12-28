@@ -4,14 +4,11 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/**
- * What an assertion knows about a user.
- *
- * @param flow the name of the flow
- * @param stages names of the stages after which a run can be
- * @param lastStages names of the stages that end a run
- * @param stage the last stage that was done, null without a run
- * @param hint what happened before, empty when it says nothing
+/*
+ * stages: names of the stages after which a run can be
+ * lastStages: names of the stages that end a run
+ * stage: the last stage that was done, null without a run
+ * hint: what happened before, empty when it says nothing
  */
 record RunState(
         String flow,
@@ -21,7 +18,7 @@ record RunState(
         Map<String, Object> context,
         String hint) {
 
-    /** Says why no run can ever be at this stage, or null. */
+    // Null when a run can be at this stage.
     @Nullable String problemWithStage(String name) {
         if (stages.contains(name)) {
             return null;
@@ -32,7 +29,7 @@ record RunState(
                         + lastStages;
     }
 
-    /** The end of a sentence, such as "it is at ...". */
+    // The end of a sentence, such as "it is at ...".
     String describe() {
         return (stage == null ? "there is no run of \"" + flow + "\"" : "it is at \"" + stage + "\"")
                 + (hint.isEmpty() ? "" : ".\n" + hint);

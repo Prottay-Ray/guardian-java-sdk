@@ -11,7 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 
-/**
+/*
  * Keeps the headers of the next request small enough. A web server refuses a request with too many headers before
  * Guardian or the application can do something about it, so the user could not reach the application any more.
  */
@@ -34,7 +34,7 @@ final class CookieBudget {
         this.sizeOfOtherHeaders = request.headersSize() - sizeOfAll();
     }
 
-    /** Returns the changes that the response can make, with more removals if they are needed. */
+    // Returns the wanted changes, with more removals if they are needed.
     static List<CookieChange> fit(
             CookieSettings settings, RequestCookies request, List<CookieChange> wanted, LimitedLog log) {
         CookieBudget budget = new CookieBudget(settings, request, log);

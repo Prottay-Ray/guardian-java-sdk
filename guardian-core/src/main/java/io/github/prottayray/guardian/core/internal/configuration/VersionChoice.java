@@ -8,12 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Decides which version new runs of a flow start with. Decision 4 has the reasons.
- *
- * @param versions those that are there, by their ID
- * @param lastUsed the version that new runs of this instance used so far, or null
- */
+// Decision 4 has the reasons. lastUsed is the version that new runs of this instance used so far, or null.
 record VersionChoice(
         FlowSetting setting,
         Map<UUID, CompiledVersion> versions,

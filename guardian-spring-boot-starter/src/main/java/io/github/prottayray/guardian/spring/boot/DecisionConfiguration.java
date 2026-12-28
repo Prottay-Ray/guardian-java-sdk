@@ -8,7 +8,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Sets up who hears what flows say about requests. */
 @Configuration(proxyBeanMethods = false)
 class DecisionConfiguration {
 

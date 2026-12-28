@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
-/** Has the versions of one flow. */
 final class DeliveredFlow {
 
     private final FlowSetting setting;
@@ -20,12 +19,7 @@ final class DeliveredFlow {
     private final Map<UUID, CompiledVersion> versions = new LinkedHashMap<>();
     private final VersionForNewRuns forNewRuns;
 
-    /**
-     * Creates it.
-     *
-     * @param isMonitoredHere whether this application never enforces the flow
-     * @param lastUsed the version that new runs of this instance used so far, or null
-     */
+    // lastUsed is the version that new runs of this instance used so far, or null.
     DeliveredFlow(FlowSetting setting, boolean isMonitoredHere, LoadedVersions loaded, @Nullable FlowVersion lastUsed) {
         this.setting = isMonitoredHere ? setting.monitored() : setting;
         this.isMonitoredHere = isMonitoredHere;

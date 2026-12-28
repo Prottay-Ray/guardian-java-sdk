@@ -7,7 +7,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Optional;
 
-/** Saves the configuration in a file. */
 public final class ConfigurationFile implements ConfigurationStore {
 
     private final Path path;

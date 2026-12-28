@@ -11,10 +11,7 @@ import java.util.Base64;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
-/**
- * JSON as a short text. Versions are kept like this to save them, because their JSON needs about ten times as much
- * memory.
- */
+// Versions are kept like this to save them, because their JSON needs about ten times as much memory.
 final class PackedJson {
 
     private PackedJson() {}

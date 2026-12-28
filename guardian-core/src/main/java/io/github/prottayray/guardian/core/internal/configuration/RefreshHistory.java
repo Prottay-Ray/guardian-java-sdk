@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-/** How loading the configuration went so far. One thread writes it, and all others can read. */
+// One thread writes it, and all others can read.
 public final class RefreshHistory {
 
     private final AtomicLong successes = new AtomicLong();
@@ -16,11 +16,7 @@ public final class RefreshHistory {
     private volatile Instant askedAt = Instant.MIN;
     private volatile Optional<Reason> lastFailure = Optional.empty();
 
-    /**
-     * A refresh has ended well.
-     *
-     * @param begin when it began. guardian-server answered later, so this instance knows everything from before
-     */
+    // guardian-server answered after the begin, so this instance knows everything from before it.
     void succeeded(Instant begin, Instant now) {
         askedAt = begin;
         successes.incrementAndGet();
@@ -45,20 +41,16 @@ public final class RefreshHistory {
         return failures.getOrDefault(reason, 0L);
     }
 
-    /**
-     * When the configuration was up to date for the last time. When the application started with a saved one, this is
-     * when it was saved. Empty when there is none.
-     */
+    // When the application started with a saved configuration, this is when it was saved. Empty when there is none.
     public Optional<Instant> upToDateAt() {
         return upToDateAt;
     }
 
-    /** When the last refresh that ended well began. {@link Instant#MIN} when there is none. */
+    // When the last refresh that ended well began. Instant.MIN when there is none.
     Instant askedAt() {
         return askedAt;
     }
 
-    /** Why the last refresh failed. Empty when it did not. */
     public Optional<Reason> lastFailure() {
         return lastFailure;
     }

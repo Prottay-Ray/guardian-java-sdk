@@ -14,13 +14,9 @@ import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-/** The two places for runs, in one environment and audience. */
 record RunStorage(RunCookies cookies, RunStore store, ContextSize contextSize) {
 
-    /**
-     * Moves a run on, and returns what to do with its cookie, if anything. Redis comes first, because the cookie must never be ahead
-     * of it.
-     */
+    // Returns what to do with the cookie, if anything. Redis comes first, because the cookie must never be ahead of it.
     Optional<CookieChange> moveOn(
             long flowId, StageExecution execution, Map<String, Object> context, Clock clock, LimitedLog log)
             throws RunLockException {

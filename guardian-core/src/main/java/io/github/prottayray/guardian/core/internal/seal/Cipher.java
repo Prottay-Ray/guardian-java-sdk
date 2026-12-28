@@ -16,11 +16,10 @@ import java.text.ParseException;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Encrypts and authenticates runs as JWE with {@code dir} and {@code A256CBC-HS512}. Decision 26
- * explains the choice.
+/*
+ * Encrypts and authenticates runs as JWE with dir and A256CBC-HS512. Decision 26 explains the choice.
  *
- * <p>Nothing in an encrypted text decides how it is read. Its header has to be exactly one that this class writes.
+ * Nothing in an encrypted text decides how it is read. Its header has to be exactly one that this class writes.
  */
 final class Cipher {
 
@@ -56,7 +55,6 @@ final class Cipher {
         }
     }
 
-    /** The length of the encrypted text. */
     int lengthFor(int contentBytes) {
         // CBC always adds at least one byte to fill the last block.
         int encryptedBytes = (contentBytes / BLOCK_BYTES + 1) * BLOCK_BYTES;
@@ -73,7 +71,6 @@ final class Cipher {
         return (bytes * bitsPerByte + bitsPerCharacter - 1) / bitsPerCharacter;
     }
 
-    /** Returns the content, or fails without saying more than the log may contain. */
     // The messages of the library could contain parts of the text, so its exceptions are not kept as the cause.
     @SuppressWarnings("PMD.PreserveStackTrace")
     byte[] decrypt(String value) throws UnreadableRunException {

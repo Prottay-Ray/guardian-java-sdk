@@ -16,7 +16,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpMethod;
 
-/** Lets expressions read the body and the parameters before the application does, which still gets all of them. */
+// Lets expressions read the body and the parameters before the application does, which still gets all of them.
 class RereadableRequest extends HttpServletRequestWrapper {
 
     private final int bodyLimit;
@@ -32,11 +32,7 @@ class RereadableRequest extends HttpServletRequestWrapper {
         this.bodyLimit = bodyLimit;
     }
 
-    /**
-     * Reads the body for an expression.
-     *
-     * @throws UnreadableValueException when it is too large, or when the connection breaks
-     */
+    // Fails when the body is too large, or when the connection breaks.
     final byte[] readBody() {
         if (getContentLengthLong() > bodyLimit) {
             throw new UnreadableValueException(Problem.TOO_LARGE);
@@ -64,9 +60,9 @@ class RereadableRequest extends HttpServletRequestWrapper {
         return body;
     }
 
-    /**
-     * Reads the parameters for an expression. A server would use up the body of a form for them, and then a handler that
-     * checks a signature over the body would find nothing.
+    /*
+     * A server would use up the body of a form for its parameters, and then a handler that checks a signature over the
+     * body would find nothing.
      */
     final Map<String, String[]> readParameters(boolean isForm) {
         long length = getContentLengthLong();
@@ -126,12 +122,12 @@ class RereadableRequest extends HttpServletRequestWrapper {
         return Collections.enumeration(getParameterMap().keySet());
     }
 
-    /** How long the client took to send the body. The application would have waited for it too. */
+    // How long the client took to send the body. The application would have waited for it too.
     final long nanosecondsOfReading() {
         return nanosecondsOfReading;
     }
 
-    /** Whether the application has to get this request instead of the original one. */
+    // Whether the application has to get this request instead of the original one.
     final boolean isNeeded() {
         return body != null || parameterFailure != null;
     }

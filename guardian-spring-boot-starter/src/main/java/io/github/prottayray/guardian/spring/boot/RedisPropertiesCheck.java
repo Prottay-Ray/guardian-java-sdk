@@ -10,7 +10,7 @@ import org.springframework.util.ClassUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.util.unit.DataSize;
 
-/** Checks the properties below {@code guardian.redis}. No message contains a password. */
+// No message contains a password.
 final class RedisPropertiesCheck {
 
     private static final String PREFIX = "guardian.redis.";

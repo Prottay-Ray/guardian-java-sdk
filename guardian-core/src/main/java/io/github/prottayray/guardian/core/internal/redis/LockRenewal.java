@@ -11,7 +11,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 
-/** Keeps the locks of all requests that are being handled. */
 final class LockRenewal implements AutoCloseable {
 
     // Twice before a lock would end, so that one lost renewal does no harm.

@@ -13,7 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 
-/**
+/*
  * Calculates by which values lookups find a run. They follow from the run and its version, which never change, so
  * nobody has to store them with the run.
  */
@@ -27,7 +27,7 @@ final class RunIndex {
         return new IndexChange(version.id(), valuesOf(version, before), valuesOf(version, after, log));
     }
 
-    /** Empty when no lookup can find the run. */
+    // Empty when no lookup can find the run.
     static Set<ValueGroup> valuesOf(FlowVersion version, @Nullable Run run) {
         return valuesOf(version, run, null);
     }

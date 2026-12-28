@@ -5,11 +5,9 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.test.context.ContextCustomizer;
 import org.springframework.test.context.MergedContextConfiguration;
 
-/**
- * Lets an application start without guardian-server. Spring reuses an application context for tests whose customizers are
- * equal, so tests with the same files share one.
- *
- * @param files where the flows are, empty for none
+/*
+ * Lets an application start without guardian-server. Spring reuses an application context for tests whose customizers
+ * are equal, so tests with the same files share one.
  */
 record GuardianCustomizer(List<String> files) implements ContextCustomizer {
 

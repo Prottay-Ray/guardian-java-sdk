@@ -5,7 +5,7 @@ import java.util.Set;
 import org.springframework.boot.actuate.endpoint.SanitizableData;
 import org.springframework.boot.actuate.endpoint.SanitizingFunction;
 
-/** Hides the secret, the keys and the passwords in the endpoints env and configprops, also when the application shows all values there. */
+// Hides them also when the application shows all values in the endpoints env and configprops.
 final class SecretSanitizer implements SanitizingFunction {
 
     // The address of Redis can contain its password.

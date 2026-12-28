@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/** A compiled expression. Threads can share it. */
+// Threads can share it.
 public final class Expression {
 
     private final String source;
@@ -36,25 +36,24 @@ public final class Expression {
         this.handlerCheck = HandlerCheck.of(tree.getExpr());
     }
 
-    /**
+    /*
      * Whether the method or the path alone already make this condition false. Takes a small part of the time of
-     * {@link #evaluate}, which would return false too.
+     * evaluate, which would return false too.
      */
     public boolean isRuledOut(Map<?, ?> request) {
         return quickCheck.isFalse(request);
     }
 
-    /** Whether a handler could answer a request for which this is true. Only false when that is certain. */
+    // Whether a handler could answer a request for which this is true. Only false when that is certain.
     public boolean canBeHandledBy(HandledRequests handler) {
         return handlerCheck.fits(handler);
     }
 
-    /** Whether this was true for a request. */
     public MatchMemory matchMemory() {
         return matchMemory;
     }
 
-    /** Reads what the expression needs of the body, for an evaluation after the application has read it. */
+    // Reads what the expression needs of the body, for an evaluation after the application has read it.
     public void readBodyNow(Map<?, ?> request) {
         // All other maps have their values already.
         if (request instanceof BodyUse.Source source) {
@@ -62,20 +61,12 @@ public final class Expression {
         }
     }
 
-    /**
-     * Evaluates the expression.
-     *
-     * @param variables a value for every variable of the {@link ExpressionKind}
-     */
+    // Needs a value for every variable of the ExpressionKind.
     public Object evaluate(Map<String, ?> variables) throws ExpressionException {
         return evaluate(variables, parts.newAnswers(workLimit.newCounter()));
     }
 
-    /**
-     * Evaluates a check.
-     *
-     * @return empty when it is true, otherwise the part of it that is not, for the log
-     */
+    // Returns the part that is not true, for the log.
     public Optional<String> findFailedPart(Map<String, ?> variables) throws ExpressionException {
         CheckParts.Answers answers = parts.newAnswers(workLimit.newCounter());
         return Boolean.TRUE.equals(evaluate(variables, answers))
@@ -96,7 +87,6 @@ public final class Expression {
         }
     }
 
-    /** Evaluates an expression that returns groups of values. */
     public Set<ValueGroup> evaluateGroups(Map<String, ?> variables) throws ExpressionException {
         return ValueGroup.read(evaluate(variables));
     }
@@ -107,7 +97,6 @@ public final class Expression {
         }
     }
 
-    /** The text for the log, in one line and not too long. */
     public String shortText() {
         return CheckParts.shorten(source);
     }

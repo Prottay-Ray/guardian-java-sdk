@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** Reads a flow file. A misspelled field is an error, because it would otherwise have no effect. */
+// A misspelled field is an error, because it would otherwise have no effect.
 final class FlowFileReader {
 
     private static final long FORMAT_VERSION = 1;

@@ -14,11 +14,10 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Sets up how the flows are loaded and kept up to date. */
 @Configuration(proxyBeanMethods = false)
 class RefreshConfiguration {
 
-    /** The name of the store that guardian-server knows. */
+    // guardian-server knows the store by this name.
     private static final String REDIS = "REDIS";
 
     @Bean

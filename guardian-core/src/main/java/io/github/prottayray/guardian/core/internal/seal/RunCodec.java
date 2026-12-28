@@ -13,9 +13,9 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Writes a run as JSON and reads it again. The names are short, because a cookie has little room. A reference is a run
- * without a stage. It only says where the run is, and when it started.
+/*
+ * The names are short, because a cookie has little room. A reference is a run without a stage. It only says where the
+ * run is, and when it started.
  */
 final class RunCodec {
 

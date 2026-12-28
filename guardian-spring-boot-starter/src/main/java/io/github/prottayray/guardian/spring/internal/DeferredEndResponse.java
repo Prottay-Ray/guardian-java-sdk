@@ -6,8 +6,10 @@ import java.io.IOException;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-/** Remembers an error or a redirect, because the original would send the headers at once. */
-// The Servlet API decides how many methods there are.
+/*
+ * Remembers an error or a redirect, because the original would send the headers at once. The Servlet API decides how
+ * many methods there are.
+ */
 @SuppressWarnings("PMD.TooManyMethods")
 abstract class DeferredEndResponse extends HttpServletResponseWrapper {
 
@@ -21,18 +23,17 @@ abstract class DeferredEndResponse extends HttpServletResponseWrapper {
         super(response);
     }
 
-    /** Whether the headers can be sent already. */
+    // Whether the headers can be sent already.
     abstract boolean isReleased();
 
-    /** Takes what the application wrote so far. */
     abstract byte[] takeBody();
 
-    /** Whether the application answered with an error or a redirect. */
+    // Whether the application answered with an error or a redirect.
     final boolean hasEnding() {
         return ending != null;
     }
 
-    /** Where the application redirects to. The header is not there yet. */
+    // The header is not there yet.
     final Optional<String> redirectLocation() {
         return Optional.ofNullable(redirectLocation);
     }
@@ -86,7 +87,7 @@ abstract class DeferredEndResponse extends HttpServletResponseWrapper {
         sendRedirect(location, SC_FOUND, clearBuffer);
     }
 
-    /** Works like the original, except that a relative location stays relative, which every browser accepts. */
+    // Works like the original, except that a relative location stays relative, which every browser accepts.
     @SuppressWarnings("PMD.PublicMemberInNonPublicType")
     public void sendRedirect(String location, int status, boolean clearBuffer) throws IOException {
         requireOpen();
@@ -111,7 +112,6 @@ abstract class DeferredEndResponse extends HttpServletResponseWrapper {
         endingStatus = status;
     }
 
-    /** Sends the end of a response to the server. */
     @FunctionalInterface
     private interface Ending {
 

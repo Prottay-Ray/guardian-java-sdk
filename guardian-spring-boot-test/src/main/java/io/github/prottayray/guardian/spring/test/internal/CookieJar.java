@@ -10,7 +10,7 @@ import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BinaryOperator;
 
-/** The cookies of Guardian that the browser of a user would have. Several requests can use it at the same time. */
+// Several requests can use it at the same time.
 final class CookieJar {
 
     private final Map<String, StoredCookie> cookies = new LinkedHashMap<>();
@@ -21,7 +21,7 @@ final class CookieJar {
         this.time = time;
     }
 
-    /** Does what a browser does with a header {@code Set-Cookie}. */
+    // Does what a browser does with a header Set-Cookie.
     void receive(String header) {
         for (HttpCookie cookie : HttpCookie.parse("Set-Cookie: " + header)) {
             put(cookie.getName(), cookie.getValue(), Duration.ofSeconds(cookie.getMaxAge()));
@@ -41,7 +41,7 @@ final class CookieJar {
         }
     }
 
-    /** Names and values of the cookies that have not expired. */
+    // Names and values of those that have not expired.
     Map<String, String> current() {
         lock.lock();
         try {
@@ -55,11 +55,7 @@ final class CookieJar {
         }
     }
 
-    /**
-     * Lets time pass.
-     *
-     * @param change gets the name and the value of a cookie, and returns the value after this time
-     */
+    // change gets the name and the value of a cookie, and returns the value after this time.
     void letTimePass(Duration duration, BinaryOperator<String> change) {
         lock.lock();
         try {

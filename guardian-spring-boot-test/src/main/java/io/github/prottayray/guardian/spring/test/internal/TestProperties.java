@@ -17,11 +17,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.util.StringUtils;
 
-/**
+/*
  * Replaces what a test does not have: the server, the credential, the keys and Redis. Everything is new for every
  * application context, so nothing from a test works anywhere else.
- *
- * @param values the properties by name
  */
 record TestProperties(Map<String, Object> values, KeyRing keyRing) {
 
@@ -92,7 +90,7 @@ record TestProperties(Map<String, Object> values, KeyRing keyRing) {
         return new MapPropertySource("Guardian in tests", values);
     }
 
-    /** Without the keys, like everywhere else. */
+    // Without the keys, like everywhere else.
     @Override
     public String toString() {
         return "TestProperties" + values.keySet();

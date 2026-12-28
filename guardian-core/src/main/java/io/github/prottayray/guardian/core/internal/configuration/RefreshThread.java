@@ -8,7 +8,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
 
-/** The thread that refreshes the configuration. Spring can start a context again that it stopped, so this can too. */
+// Spring can start a context again that it stopped, so this can too.
 final class RefreshThread {
 
     private final Timing timing;
@@ -32,7 +32,7 @@ final class RefreshThread {
         return executor.get() != null;
     }
 
-    /** Runs it once more after a pause. Does nothing when the thread is not running. */
+    // Does nothing when the thread is not running.
     void execute(Runnable refresh, Duration pause) {
         ScheduledExecutorService running = executor.get();
         if (running != null) {
@@ -40,13 +40,13 @@ final class RefreshThread {
         }
     }
 
-    /** Runs it once more after a random pause, because many instances can have the same reason at the same moment. */
+    // After a random pause, because many instances can have the same reason at the same moment.
     void executeWithin(Runnable refresh, Duration longestPause) {
         // Any thread can come here.
         execute(refresh, Duration.ofMillis(ThreadLocalRandom.current().nextLong(longestPause.toMillis())));
     }
 
-    /** Runs it once more after a pause, unless something else runs it earlier and calls {@link #cancelExtra()}. */
+    // Unless something else runs it earlier and calls cancelExtra().
     void executeExtra(Runnable refresh, Duration pause) {
         ScheduledExecutorService running = executor.get();
         if (running != null) {

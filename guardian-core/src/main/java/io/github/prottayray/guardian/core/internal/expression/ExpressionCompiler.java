@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Checks and compiles expressions with the same CEL version, functions and macros as guardian-server. */
+// Checks and compiles expressions with the same CEL version, functions and macros as guardian-server.
 public final class ExpressionCompiler {
 
     // A second limit next to WorkLimit, which ends loops that read almost nothing.

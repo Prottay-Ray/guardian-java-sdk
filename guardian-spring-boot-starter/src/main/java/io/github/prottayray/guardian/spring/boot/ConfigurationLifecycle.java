@@ -4,7 +4,7 @@ import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadExcep
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
 import org.springframework.context.SmartLifecycle;
 
-/** Loads the first configuration before the web server accepts requests, and stops refreshing after it stopped. */
+// Loads the first configuration before the web server accepts requests, and stops refreshing after it stopped.
 final class ConfigurationLifecycle implements SmartLifecycle {
 
     // Spring Boot starts the web server in the phase DEFAULT_PHASE - 2048, and stops it in the opposite order.

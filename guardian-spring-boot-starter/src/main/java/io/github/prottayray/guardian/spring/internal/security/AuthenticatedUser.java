@@ -7,7 +7,7 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
 
-/** The user whom Spring Security has found before. */
+// The user whom Spring Security has found before.
 public record AuthenticatedUser(SecurityContextHolderStrategy contexts) implements RunOwnerProvider {
 
     @Override

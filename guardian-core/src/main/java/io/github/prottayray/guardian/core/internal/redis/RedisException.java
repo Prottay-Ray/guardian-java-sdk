@@ -2,7 +2,7 @@ package io.github.prottayray.guardian.core.internal.redis;
 
 import java.io.Serial;
 
-/** Redis did not do what it should. The message continues "Redis", and contains neither keys nor values. */
+// The message continues "Redis", and contains neither keys nor values.
 public final class RedisException extends Exception {
 
     @Serial

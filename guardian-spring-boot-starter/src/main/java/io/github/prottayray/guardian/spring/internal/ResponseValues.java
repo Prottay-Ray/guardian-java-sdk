@@ -6,16 +6,11 @@ import io.github.prottayray.guardian.core.internal.expression.UnreadableValueExc
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/** Shows responses to expressions. */
 final class ResponseValues {
 
     private ResponseValues() {}
 
-    /**
-     * Shows a response.
-     *
-     * @param isComplete false when the body is too large to be read
-     */
+    // Not complete when the body is too large to be read.
     static Map<String, Object> of(HeldResponse response, boolean isComplete) {
         return new LazyValues(Map.of(
                 "statusCode", () -> (long) response.getStatus(),

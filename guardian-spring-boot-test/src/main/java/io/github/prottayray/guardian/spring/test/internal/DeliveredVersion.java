@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Writes a flow in the form in which guardian-server delivers versions. */
 final class DeliveredVersion {
 
     private DeliveredVersion() {}

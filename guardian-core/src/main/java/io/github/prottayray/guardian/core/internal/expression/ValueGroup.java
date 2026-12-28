@@ -7,18 +7,15 @@ import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-/**
+/*
  * Values that together say which run is meant, such as a payment ID. Two groups are the same when their names, the
  * types of their values and the values are the same. So the number 5 is not the text "5".
- *
- * @param values texts, whole numbers and flags
  */
 public record ValueGroup(String name, List<Object> values) {
 
     // Each group is a question to Redis, and a caller could send many of them.
     private static final int MAX_GROUPS = 10;
 
-    /** Reads what an expression returned. */
     static Set<ValueGroup> read(Object result) throws ExpressionException {
         if (!(result instanceof Map<?, ?> groups) || groups.size() > MAX_GROUPS) {
             throw new ExpressionException("The expression has to return at most " + MAX_GROUPS + " groups of values");
@@ -52,7 +49,7 @@ public record ValueGroup(String name, List<Object> values) {
         return value instanceof String text ? !text.isEmpty() : value instanceof Long || value instanceof Boolean;
     }
 
-    /** Without the values, which can be private. */
+    // Without the values, which can be private.
     @Override
     public String toString() {
         return "ValueGroup[" + name + "]";

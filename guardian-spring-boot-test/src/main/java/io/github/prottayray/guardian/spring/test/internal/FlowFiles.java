@@ -19,11 +19,10 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 
-/** Delivers flows from files instead of guardian-server. The number of a file is the ID of its flow. */
+// The number of a file is the ID of its flow.
 final class FlowFiles implements ConfigurationDelivery {
 
     private static final String SNAPSHOT = "files";
-    // Every new run uses the version, however far a clock is behind.
 
     // Flows that a test uses together are of one project, so that they can share requests.
     private static final long PROJECT = 1;
@@ -32,11 +31,7 @@ final class FlowFiles implements ConfigurationDelivery {
     private final List<String> places;
     private final List<FileFlow> flows = new ArrayList<>();
 
-    /**
-     * Reads the files.
-     *
-     * @throws IllegalStateException when one of them cannot be used. The message says what to change
-     */
+    // Throws when a file cannot be used. The message says what to change.
     FlowFiles(List<String> places, ResourceLoader resources, String serviceName) {
         this.serviceName = serviceName;
         this.places = places;
@@ -78,7 +73,6 @@ final class FlowFiles implements ConfigurationDelivery {
         }
     }
 
-    /** Says that a file cannot be used. */
     IllegalStateException invalid(long flowId, String problem) {
         return invalid(places.get((int) flowId - 1), problem);
     }

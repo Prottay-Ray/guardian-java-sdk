@@ -5,7 +5,6 @@ import io.github.prottayray.guardian.core.internal.configuration.StoragePolicy;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/** A flow as its file describes it. */
 record FileFlow(
         String name,
         long version,
@@ -14,12 +13,10 @@ record FileFlow(
         List<FileStage> stages,
         List<FileConnector> connectors) {
 
-    /** Whether a connector leads from this stage to another one. */
     boolean hasNext(FileStage stage) {
         return connectors.stream().anyMatch(connector -> connector.from().equals(stage.key()));
     }
 
-    /** Whether a connector leads to this stage. */
     boolean hasPrevious(FileStage stage) {
         return connectors.stream().anyMatch(connector -> connector.to().equals(stage.key()));
     }
@@ -32,10 +29,9 @@ record FileFlow(
         return stages.stream().map(FileStage::service).distinct().toList();
     }
 
-    /** Connects two stages by their keys. */
     record FileConnector(String from, String to) {}
 
-    /** One request. Storage, TTL and whitelist are null on a last stage. */
+    // Storage, TTL and whitelist are null on a last stage.
     record FileStage(
             String key,
             String name,
@@ -46,14 +42,12 @@ record FileFlow(
             FileIdentifier identifier,
             FileValidator validator) {}
 
-    /** Which requests are the stage, and how to find their run. */
     record FileIdentifier(
             String requestMatcher,
             ResolutionPolicy resolutionPolicy,
             @Nullable String lookupParams,
             @Nullable String indexParams) {}
 
-    /** What has to be true for the stage. */
     record FileValidator(
             long delayMinMs,
             @Nullable Long delayMaxMs,
@@ -62,7 +56,7 @@ record FileFlow(
             @Nullable String requestValidator,
             @Nullable String responseValidator) {
 
-        /** For a stage without a validator. */
+        // For a stage without a validator.
         static final FileValidator DEFAULT = new FileValidator(0, null, 1, 1L, null, null);
 
         boolean allowsRepetition() {

@@ -8,21 +8,14 @@ import java.util.Set;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Values of a request or a response that are read when an expression needs them, and only once. Only one thread at a
- * time may use it.
- */
+// Reads each value when an expression needs it, and only once. Only one thread at a time may use it.
 public final class LazyValues extends AbstractMap<String, Object> implements BodyUse.Source {
 
     private final Map<String, Supplier<?>> sources;
     private final Map<String, Object> values = new HashMap<>();
     private final Map<String, UnreadableValueException> problems = new HashMap<>();
 
-    /**
-     * Creates the values.
-     *
-     * @param sources reads each value, or throws an {@link UnreadableValueException}
-     */
+    // A source throws an UnreadableValueException when it cannot give its value.
     public LazyValues(Map<String, Supplier<?>> sources) {
         super();
         this.sources = Map.copyOf(sources);

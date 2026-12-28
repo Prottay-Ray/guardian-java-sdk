@@ -16,7 +16,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.util.ClassUtils;
 
-/** Sets up to whom runs belong. */
 @Configuration(proxyBeanMethods = false)
 class OwnerConfiguration {
 

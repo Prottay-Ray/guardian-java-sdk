@@ -21,7 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 
-/** A request that was checked, from the decision until its runs move on. */
+// A request that was checked, from the decision until its runs move on.
 public final class GuardedRequest {
 
     private static final Logger LOG = LoggerFactory.getLogger(GuardedRequest.class);
@@ -73,12 +73,11 @@ public final class GuardedRequest {
                 .forEach(RunLock::release);
     }
 
-    /** Why the request must not reach the application, or empty. */
     public Optional<Verdict> blockedWith() {
         return decision.blockedWith();
     }
 
-    /** Whether the response can move a run on. If not, nobody has to look at it. */
+    // If not, nobody has to look at the response.
     public boolean canMoveRuns() {
         return !context.runs().isEmpty();
     }
@@ -87,14 +86,10 @@ public final class GuardedRequest {
         return context;
     }
 
-    /**
-     * Moves the runs on after the handler succeeded. Never fails, because the response of the application counts.
-     *
-     * @param status status of the response
-     * @param response what expressions read as {@code response}
-     * @return the cookies to set or to remove
+    /*
+     * Moves the runs on after the handler succeeded, and returns the cookies to set or to remove. Never fails, because
+     * the response of the application counts, and a defect in Guardian must not replace it.
      */
-    // A defect in Guardian must not replace the response of an application that has done its work.
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     public List<CookieChange> complete(int status, Map<String, ?> response) {
         context.close();
@@ -144,7 +139,7 @@ public final class GuardedRequest {
         }
     }
 
-    /** Leaves all runs where they are, because the handler failed. Has no effect after {@link #complete}. */
+    // The handler failed, so all runs stay where they are. Has no effect after complete().
     public void abandon() {
         if (context.close()) {
             context.runs().forEach(run -> listener.handled(run.flow(), run.execution(), Rule.RESPONSE_STATUS));

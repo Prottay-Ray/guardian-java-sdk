@@ -8,7 +8,7 @@ import java.util.function.LongSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
+/*
  * Stops asking Redis for a moment when it fails again and again. Otherwise every request would wait for it, until the
  * application has no threads left.
  */
@@ -29,20 +29,20 @@ final class PausingScripts {
         this.nanoTime = nanoTime;
     }
 
-    /** A clock that never jumps. Tests replace it. */
+    // A clock that never jumps. Tests replace it.
     long nanoTime() {
         return nanoTime.getAsLong();
     }
 
-    /** Runs a script, or fails at once during a pause. */
+    // Fails at once during a pause.
     List<String> run(Script script, List<String> keys, List<String> arguments) throws RedisException {
         requireNoPause();
         return runNow(script, keys, arguments);
     }
 
-    /**
-     * Runs a script for a request whose handler has already done its work: also during a pause, and once more when it
-     * fails. Redis may have run it the first time although it did not answer in time, so the script has to notice that.
+    /*
+     * For a request whose handler has already done its work: also during a pause, and once more when it fails. Redis
+     * may have run the script the first time although it did not answer in time, so the script has to notice that.
      */
     List<String> runTwice(Script script, List<String> keys, List<String> arguments) throws RedisException {
         try {
@@ -63,12 +63,12 @@ final class PausingScripts {
         }
     }
 
-    /** Sends something that is sent once for a request, also during a pause. Never waits. */
+    // Also during a pause. Never waits.
     void sendOnce(Script script, List<String> keys, List<String> arguments) {
         runner.send(script, keys, arguments);
     }
 
-    /** Sends something that is sent again and again. Does nothing during a pause, so that nothing piles up. */
+    // For what is sent again and again. Does nothing during a pause, so that nothing piles up.
     void send(Script script, List<String> keys, List<String> arguments) {
         if (!isPaused()) {
             runner.send(script, keys, arguments);

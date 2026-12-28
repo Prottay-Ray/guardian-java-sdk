@@ -3,13 +3,13 @@ package io.github.prottayray.guardian.core.internal.configuration;
 import java.time.Duration;
 import java.util.random.RandomGenerator;
 
-/**
+/*
  * When one instance refreshes its configuration. Both times have a random part, so that instances that started together
- * do not ask together. The pause stays the same for an instance and differs between them, so they also drift apart again
- * after guardian-server answered many of them at the same moment.
+ * do not ask together. The pause stays the same for an instance and differs between them, so they also drift apart
+ * again after guardian-server answered many of them at the same moment.
  *
- * @param first how long after the start
- * @param pause between the end of a refresh and the next one
+ * first: how long after the start
+ * pause: between the end of a refresh and the next one
  */
 record RefreshTimes(Duration first, Duration pause) {
 

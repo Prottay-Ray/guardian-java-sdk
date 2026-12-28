@@ -14,7 +14,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
-/** Loads configurations and holds the current one. Only one thread may load, and all others can read. */
+// Only one thread may load, and all others can read.
 final class ConfigurationLoader {
 
     private static final int MAX_ATTEMPTS = 3;
@@ -58,15 +58,11 @@ final class ConfigurationLoader {
         listener = newListener;
     }
 
-    /** Lets go of the connections to guardian-server until the next load. */
     void disconnect() {
         delivery.disconnect();
     }
 
-    /**
-     * Asks guardian-server for new settings, and loads the versions that new runs need now or soon. Older ones can be
-     * missing afterwards.
-     */
+    // Loads the versions that new runs need now or soon. Older ones can be missing afterwards.
     void load() throws ConfigurationLoadException {
         boolean isUpToDate = false;
         for (int attempt = 0; attempt < MAX_ATTEMPTS && !isUpToDate; attempt++) {
@@ -88,7 +84,7 @@ final class ConfigurationLoader {
         backup.save(settings, versions);
     }
 
-    /** Loads the versions that only runs in progress still need. */
+    // Loads the versions that only runs in progress still need.
     void loadOlderVersions() throws ConfigurationLoadException {
         FlowSettings used = settings;
         if (used == null || versions.hasAll(used.allVersions())) {
@@ -104,7 +100,7 @@ final class ConfigurationLoader {
         backup.save(settings, versions);
     }
 
-    /**
+    /*
      * Whether to ask once more at once. guardian-server only learns from the next request that this instance has all
      * versions or a new mode. A version waits for that, and so does whoever changed something. True only once for the
      * same settings, because a proxy can keep them from ever being confirmed.
@@ -120,12 +116,11 @@ final class ConfigurationLoader {
         return isNew;
     }
 
-    /** Uses the saved configuration, and says which one it was. Empty when there is none that can be used. */
     Optional<UsedBackup> loadSaved() {
         return saved.use(this::activate);
     }
 
-    /** Returns false when the settings have changed since they were delivered. */
+    // Returns false when the settings have changed since they were delivered.
     private boolean use(DeliveredSettings delivered) throws ConfigurationLoadException {
         try {
             FlowSettings loaded = saved.read(delivered, settings);

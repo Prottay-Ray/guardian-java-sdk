@@ -5,11 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/**
- * A Lua script, which Redis runs as one step. It always returns a list of texts.
- *
- * @param sha the name under which Redis remembers it
- */
+// Redis runs it as one step, and remembers it by its sha. It always returns a list of texts.
 public record Script(String source, String sha) {
 
     static Script of(String source) {

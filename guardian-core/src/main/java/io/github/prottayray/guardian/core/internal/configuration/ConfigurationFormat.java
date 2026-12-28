@@ -21,7 +21,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.jspecify.annotations.Nullable;
 
-/**
+/*
  * Writes a saved configuration as text. The first line has a signature, so that nobody without the key can change what
  * is enforced. The rest is JSON.
  */
@@ -37,12 +37,7 @@ public final class ConfigurationFormat {
     private final @Nullable String audienceId;
     private final String credentialId;
 
-    /**
-     * Creates the format.
-     *
-     * @param audienceId the audience in the properties of this application, or null
-     * @param credentialId the credential of this application, which belongs to one environment
-     */
+    // The credential belongs to one environment.
     public ConfigurationFormat(KeyRing keyRing, String serviceName, @Nullable String audienceId, String credentialId) {
         this.keyRing = keyRing;
         this.serviceName = serviceName;
@@ -50,7 +45,7 @@ public final class ConfigurationFormat {
         this.credentialId = credentialId;
     }
 
-    /** Differs for applications that get different flows in the same environment. Neither name can have a slash. */
+    // Differs for applications that get different flows in the same environment. Neither name can have a slash.
     public String owner() {
         return serviceName + "/" + Objects.requireNonNullElse(audienceId, "");
     }
@@ -59,7 +54,6 @@ public final class ConfigurationFormat {
         return credentialId;
     }
 
-    /** Names the format and the key that signs. */
     public String id() {
         return NAME + " " + keyRing.activeId();
     }
@@ -79,11 +73,7 @@ public final class ConfigurationFormat {
         }
     }
 
-    /**
-     * Reads what {@link #write} returned.
-     *
-     * @throws IOException when it is something else, or was changed. The message says which
-     */
+    // Throws when the text is something else, or was changed. The message says which.
     public SavedConfiguration read(String text) throws IOException {
         String[] parts = text.split("\n", 2);
         String[] header = parts[0].split(" ", -1);

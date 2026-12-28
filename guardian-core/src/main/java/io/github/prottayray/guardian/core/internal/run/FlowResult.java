@@ -7,15 +7,13 @@ import io.github.prottayray.guardian.core.internal.configuration.NamedStage;
 import io.github.prottayray.guardian.core.internal.configuration.UncheckableStage;
 import org.jspecify.annotations.Nullable;
 
-/**
- * What one flow says about a request that belongs to it.
- *
- * @param problem what is wrong. Null when the request is allowed
- * @param stage the stage that the request is, null when this is not certain
- * @param version null when nobody knows the version of its run, or when there is no run and this instance can use no
- *     version for new ones
- * @param execution null when the request changes no run
- * @param isShared whether another flow can allow the request instead, because this one has no run for it and shares its
+/*
+ * problem: what is wrong. Null when the request is allowed
+ * stage: the stage that the request is, null when this is not certain
+ * version: null when nobody knows the version of its run, or when there is no run and this instance can use no version
+ *     for new ones
+ * execution: null when the request changes no run
+ * isShared: whether another flow can allow the request instead, because this one has no run for it and shares its
  *     requests
  */
 public record FlowResult(
@@ -49,7 +47,7 @@ public record FlowResult(
                 false);
     }
 
-    /** Without an execution, because no run can follow what happens. */
+    // Without an execution, because no run can follow what happens.
     static FlowResult withoutRun(Flow flow, Verdict verdict, Problem problem, @Nullable NamedStage stage) {
         return new FlowResult(flow, verdict, problem, stage, null, null, false);
     }
@@ -63,7 +61,7 @@ public record FlowResult(
         return withoutRun(flow, Verdict.UNAVAILABLE, new Problem(Rule.UNAVAILABLE, problem), null);
     }
 
-    /** The request is this stage, but this instance cannot use a version that has its rules. */
+    // The request is this stage, but this instance cannot use a version that has its rules.
     static FlowResult uncheckable(Flow flow, UncheckableStage stage) {
         return withoutRun(
                 flow,
@@ -74,7 +72,7 @@ public record FlowResult(
                 stage);
     }
 
-    /** The same for a run with a version that this instance has but cannot use, so asking for it again does not help. */
+    // The same for a run with a version that this instance has but cannot use, so asking for it again does not help.
     static FlowResult unusable(Flow flow, long versionNumber) {
         return withoutRun(
                         flow,
@@ -87,12 +85,11 @@ public record FlowResult(
                 .ofVersion(versionNumber);
     }
 
-    /** Adds the version of the run, when this result does not know one. */
     FlowResult ofVersion(long number) {
         return versionOfRun() != null ? this : with(new DecidingVersion(number, true));
     }
 
-    /** Says that the version for new runs decided, because the request has no run that it can continue. */
+    // The request has no run that it can continue, so the version for new runs decided.
     FlowResult forNewRuns(FlowVersion newRuns) {
         return with(new DecidingVersion(newRuns.number(), false));
     }
@@ -101,22 +98,21 @@ public record FlowResult(
         return new FlowResult(flow, verdict, problem, stage, newVersion, execution, isShared);
     }
 
-    /** The number of the version of the run, null when there is no run or nobody knows its version. */
+    // Null when there is no run, or when nobody knows its version.
     public @Nullable Long versionOfRun() {
         return version != null && version.isOfRun() ? version.number() : null;
     }
 
-    /** The number of the version whose rules decided, null when no version did. */
     public @Nullable Long versionNumber() {
         return version == null ? null : version.number();
     }
 
-    /** Whether loading the flows again at once can help. */
+    // Whether loading the flows again at once can help.
     public boolean canPassWithRefresh() {
         return verdict == Verdict.UNAVAILABLE && (problem == null || problem.rule() != Rule.VERSION);
     }
 
-    /** Hides from the caller what is wrong with a run that a lookup found. The log still says it. */
+    // The caller must not learn what is wrong with a run that a lookup found. The log still says it.
     FlowResult withoutHints() {
         return execution == null || !execution.isLookedUp() || verdict == Verdict.ALLOWED
                 ? this
@@ -128,12 +124,10 @@ public record FlowResult(
                 flow, verdict, problem, stage, version, execution == null ? null : execution.with(lock), isShared);
     }
 
-    /** The lock of the run, null when it has none. */
     public @Nullable RunLock lock() {
         return execution == null ? null : execution.lock();
     }
 
-    /** Whether this flow alone is a reason to block the request. */
     boolean isRefused() {
         return isEnforced() && verdict != Verdict.ALLOWED;
     }
@@ -142,7 +136,7 @@ public record FlowResult(
         return flow.enforcementMode() == EnforcementMode.ENFORCE;
     }
 
-    /**
+    /*
      * Whether a request passes that has no run of the other flow. Only a run from before counts, because anybody can
      * start one.
      */

@@ -8,7 +8,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
-/** Shows headers to expressions, and measures them. */
 final class HeaderValues {
 
     private static final int SEPARATORS = ": \r\n".length();
@@ -16,14 +15,14 @@ final class HeaderValues {
 
     private HeaderValues() {}
 
-    /** All headers with names in lower case. Repeated ones are joined. */
+    // Names are in lower case, and repeated headers are joined.
     static Map<String, String> toMap(Collection<String> names, Function<String, Collection<String>> values) {
         Map<String, String> headers = new HashMap<>();
         names.forEach(name -> headers.put(name.toLowerCase(Locale.ROOT), String.join(", ", values.apply(name))));
         return headers;
     }
 
-    /** How much of its limit for headers a web server needs for this request. */
+    // How much of its limit for headers a web server needs for this request.
     static long sizeOf(HttpServletRequest request) {
         String query = request.getQueryString();
         long size = REQUEST_LINE_EXTRAS

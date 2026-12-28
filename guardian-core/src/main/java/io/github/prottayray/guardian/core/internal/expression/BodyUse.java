@@ -9,10 +9,10 @@ import dev.cel.common.ast.CelExprVisitor;
 import java.util.HashSet;
 import java.util.Set;
 
-/**
+/*
  * The values of a request that an expression reads and that can come from its body.
  *
- * <p>A body can be read only once. Whoever needs it after the application has to read it before.
+ * A body can be read only once. Whoever needs it after the application has to read it before.
  */
 record BodyUse(Set<String> names) {
 
@@ -53,11 +53,10 @@ record BodyUse(Set<String> names) {
         names.forEach(request::readForLater);
     }
 
-    /** A request that still has its body. */
     @FunctionalInterface
     interface Source {
 
-        /** Reads a value and keeps it. A problem only matters to an expression that needs the value. */
+        // A problem only matters to an expression that needs the value.
         void readForLater(String name);
     }
 }

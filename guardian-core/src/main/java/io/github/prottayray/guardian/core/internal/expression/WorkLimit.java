@@ -15,12 +15,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
-/**
- * Ends an evaluation that is too expensive. Callers of the application choose the body, and an expression can read
- * it again and again.
+/*
+ * Ends an evaluation that is too expensive. Callers of the application choose the body, and an expression can read it
+ * again and again.
  *
- * <p>It counts work and not time, so the same request always gets the same answer. Every value costs its size each
- * time an operation gets it. A text for a regular expression costs its length times the size of the pattern.
+ * It counts work and not time, so the same request always gets the same answer. Every value costs its size each time an
+ * operation gets it. A text for a regular expression costs its length times the size of the pattern.
  */
 final class WorkLimit {
 
@@ -116,7 +116,6 @@ final class WorkLimit {
         return List.of(loop.iterRange(), loop.accuInit(), loop.loopCondition(), loop.loopStep(), loop.result());
     }
 
-    /** Counts the work of one evaluation. */
     final class Counter implements CelEvaluationListener {
 
         private long work;
@@ -131,7 +130,7 @@ final class WorkLimit {
             }
         }
 
-        /** CEL can ignore an exception on one side of {@code ||} or {@code &&}. */
+        // CEL can ignore an exception on one side of || or &&.
         boolean isExceeded() {
             return work > MAX_WORK;
         }

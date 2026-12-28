@@ -7,7 +7,7 @@ import java.util.Arrays;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-/** HKDF-SHA-512 of RFC 5869. The JDK has it only since Java 25. */
+// HKDF-SHA-512 of RFC 5869. The JDK has it only since Java 25.
 final class Hkdf {
 
     private static final String ALGORITHM = "HmacSHA512";

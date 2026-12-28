@@ -15,7 +15,7 @@ import org.springframework.boot.ssl.SslBundle;
 import org.springframework.boot.ssl.SslBundles;
 import org.springframework.util.StringUtils;
 
-/** Connects to the Redis of Guardian. Only loaded when Lettuce is there. */
+// Only loaded when Lettuce is there.
 final class RedisFactory {
 
     private static final int DEFAULT_SENTINEL_PORT = 26_379;
@@ -27,7 +27,7 @@ final class RedisFactory {
         this.properties = properties;
     }
 
-    /** The properties were checked before. */
+    // The properties were checked before.
     static RedisStores create(
             GuardianProperties.Redis properties,
             KeyRing keyRing,

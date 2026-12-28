@@ -17,9 +17,7 @@ import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Keeps the configuration up to date in the background. Requests only read {@link #current()}, which never waits.
- */
+// Requests only read current(), which never waits.
 public final class ConfigurationRefresher implements ConfigurationSource, AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(ConfigurationRefresher.class);
@@ -42,11 +40,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
     private final AtomicReference<String> startedElsewhere = new AtomicReference<>("");
     private volatile Predicate<Configuration> reporter = configuration -> true;
 
-    /**
-     * Creates the refresher. Nothing is loaded before {@link #start()}.
-     *
-     * @param stores where to save the configuration, in the order in which they are read
-     */
+    // The stores are in the order in which they are read. Nothing is loaded before start().
     public ConfigurationRefresher(
             ConfigurationDelivery delivery, List<ConfigurationStore> stores, RefreshSettings settings, Clock clock) {
         this(delivery, stores, settings, Timing.of(clock));
@@ -69,22 +63,18 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         return loader.current();
     }
 
-    /** How loading went so far. */
     public RefreshHistory history() {
         return history;
     }
 
-    /** Tells somebody about every new configuration, in the thread that loads it. Call it before {@link #start()}. */
+    // The listener runs in the thread that loads. Call this before start().
     public void tell(Consumer<Configuration> listener) {
         loader.tell(listener);
     }
 
-    /**
-     * Runs something after every successful refresh, in the same thread. No request waits for that thread. Call it before
-     * {@link #start()}.
-     *
-     * @param task returns false when guardian-server did not take what it sent. Then the next refresh comes at the usual
-     *     time
+    /*
+     * Runs in the thread that refreshes, after every success. Call this before start(). The task returns false when
+     * guardian-server did not take what it sent. Then the next refresh comes at the usual time.
      */
     public void afterRefresh(Predicate<Configuration> task) {
         reporter = task;
@@ -113,14 +103,13 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         }
     }
 
-    /**
-     * Loads the first configuration, and refreshes it from then on. Versions that only older runs need are loaded in
-     * the background, or as soon as a request needs one. Can be called again after {@link #close()}.
+    /*
+     * Versions that only older runs need are loaded in the background, or as soon as a request needs one. Can be called
+     * again after close().
      *
-     * <p>When guardian-server gives none, for whatever reason, the saved one is used. Decision 3 explains why this also
-     * holds for a credential that it refuses.
-     *
-     * @throws ConfigurationLoadException when there is no saved one either and the settings require one
+     * When guardian-server gives no configuration, for whatever reason, the saved one is used. Decision 3 explains why
+     * this also holds for a credential that it refuses. Throws when there is no saved one either and the settings
+     * require one.
      */
     public void start() throws ConfigurationLoadException {
         loading.lock();

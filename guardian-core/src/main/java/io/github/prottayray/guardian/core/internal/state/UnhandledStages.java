@@ -16,7 +16,7 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
+/*
  * Finds stages of this service that no handler of the application can answer, mostly because of a wrong path. A false
  * alarm would be worse than none, so there are three conditions: no known handler fits, this was also so at the last
  * search, because an application can register handlers later, and no request has done such a stage yet.
@@ -38,7 +38,7 @@ final class UnhandledStages {
         this.handlers = handlers;
     }
 
-    /** A request has done the stage, so something answers it. */
+    // A request has done the stage, so something answers it.
     void stageDone(Stage stage) {
         String matcher = stage.requestMatcher().toString();
         // Every request comes here, and mostly it is known already.
@@ -47,7 +47,7 @@ final class UnhandledStages {
         }
     }
 
-    /** Searches in the versions that new runs use now or soon, and writes to the log what is new. */
+    // In the versions that new runs use now or soon. Writes what is new to the log.
     void search(Configuration configuration) {
         Map<Place, Case> found = new LinkedHashMap<>();
         handlers.find()

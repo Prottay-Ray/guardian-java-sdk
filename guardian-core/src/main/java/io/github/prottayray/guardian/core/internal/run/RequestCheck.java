@@ -8,7 +8,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/** Checks one request against flows. */
 public final class RequestCheck {
 
     private final RunSource runs;
@@ -18,15 +17,6 @@ public final class RequestCheck {
     private final RunOwners owners;
     private final RunLookup lookup;
 
-    /**
-     * Prepares the check.
-     *
-     * @param request what expressions read as {@code request}
-     * @param runs finds the runs that the client sent
-     * @param store locks and reads the runs with server-side storage
-     * @param owners knows who sent the request
-     * @param moment when the request came
-     */
     public RequestCheck(Map<String, ?> request, RunSource runs, RunStore store, RunOwners owners, Moment moment) {
         Instant now = moment.now();
         this.runs = runs;
@@ -39,9 +29,9 @@ public final class RequestCheck {
         this.sentRunCheck = new SentRunCheck(matcher, store, locks, runCheck, lookup, moment);
     }
 
-    /**
-     * Checks a flow. Empty when the request does not belong to it. A result that can move a run on has its lock, and
-     * whoever receives it has to save or release it.
+    /*
+     * Empty when the request does not belong to the flow. A result that can move a run on has its lock, and whoever
+     * receives it has to save or release it.
      */
     public Optional<FlowResult> check(Flow flow) {
         if (!flow.enabled() || !flow.hasStarted()) {
@@ -67,9 +57,10 @@ public final class RequestCheck {
                 : newRuns.startOr(flow, problem);
     }
 
-    /**
-     * The run when only the version that waits here has this stage. It has started elsewhere when there is a run of it, so
-     * the request counts. Without such a run, the version changes nothing yet, and its matchers are not even evaluated.
+    /*
+     * The run when only the version that waits here has this stage. It has started elsewhere when there is a run of it,
+     * so the request counts. Without such a run, the version changes nothing yet, and its matchers are not even
+     * evaluated.
      */
     private @Nullable FoundRun findWaitingRun(Flow flow) {
         if (flow.waitingMatchers().isEmpty()) {

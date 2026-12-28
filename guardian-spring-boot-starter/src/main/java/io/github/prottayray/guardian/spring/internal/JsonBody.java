@@ -11,16 +11,12 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 
-/** Reads a body as Spring reads it for the handler. */
+// Reads a body as Spring reads it for the handler.
 final class JsonBody {
 
     private JsonBody() {}
 
-    /**
-     * Returns the JSON value, or an empty map for an empty body.
-     *
-     * @throws UnreadableValueException when it is anything else
-     */
+    // Returns an empty map for an empty body.
     static @Nullable Object read(byte[] body, @Nullable String contentType) {
         if (body.length == 0) {
             return Map.of();

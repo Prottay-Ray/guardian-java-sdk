@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 
-/** Counts what flows say about requests, for each version of a flow. */
 public final class DecisionMetrics implements DecisionListener {
 
     private static final String REQUESTS = "guardian.requests";
@@ -78,7 +77,7 @@ public final class DecisionMetrics implements DecisionListener {
                 .and("stage", stage == null ? UNKNOWN : stage.name());
     }
 
-    /**
+    /*
      * Forgets what it counted for flows and versions that are gone. Otherwise every publication would leave series
      * behind until the application ends. A request that began before can bring one back, until the next change.
      */

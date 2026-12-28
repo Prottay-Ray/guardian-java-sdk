@@ -7,11 +7,9 @@ import java.io.InputStream;
 import java.io.SequenceInputStream;
 import org.jspecify.annotations.Nullable;
 
-/**
- * The beginning of a body that was read before the application reads it.
- *
- * @param start has one byte more than the limit when the body is too large
- * @param failure why the body ended too early, or null
+/*
+ * The beginning of a body that was read before the application reads it. It has one byte more than the limit when the
+ * body is too large. The failure says why the body ended too early.
  */
 record KeptBody(byte[] start, @Nullable IOException failure) {
 
@@ -34,12 +32,11 @@ record KeptBody(byte[] start, @Nullable IOException failure) {
         }
     }
 
-    /** The whole body for the application, which gets the same failure at the same place. */
+    // The application gets the same failure at the same place.
     InputStream replay(InputStream rest) {
         return new SequenceInputStream(new ByteArrayInputStream(start), failure == null ? rest : new Failing(failure));
     }
 
-    /** Fails like the connection did. */
     private static final class Failing extends InputStream {
 
         private final IOException failure;

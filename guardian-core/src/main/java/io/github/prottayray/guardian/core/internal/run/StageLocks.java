@@ -4,10 +4,9 @@ import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.NamedStage;
 import org.jspecify.annotations.Nullable;
 
-/** Locks the runs that a request brings to the store. */
 record StageLocks(RunStore store) {
 
-    /** Adds the lock when the stage needs one. A request that is refused anyway writes nothing. */
+    // A request that is refused anyway writes nothing.
     FlowResult lock(FlowResult result) throws RunLockException {
         StageExecution execution = result.execution();
         if (execution == null || result.isRefused() || !execution.needsLock()) {

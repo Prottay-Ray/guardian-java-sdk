@@ -5,7 +5,7 @@ import org.springframework.beans.factory.BeanFactory;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.event.ContextRefreshedEvent;
 
-/**
+/*
  * Stops the test when an expression in a file does not compile. A real application goes on without the flow, but a test
  * would then check nothing.
  */

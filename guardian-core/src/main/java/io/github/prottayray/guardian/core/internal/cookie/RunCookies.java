@@ -14,10 +14,9 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/** Keeps runs in encrypted cookies, one for each flow. */
 public final class RunCookies {
 
-    /** Longest name and value of one cookie. Browsers accept 4,096 characters with the attributes. */
+    // Longest name and value of one cookie. Browsers accept 4,096 characters with the attributes.
     public static final int MAX_SIZE = 3_800;
 
     private final CookieSettings settings;
@@ -28,10 +27,9 @@ public final class RunCookies {
         this.seal = new RunSeal(keyRing, KeyPurpose.COOKIE, scope);
     }
 
-    /**
-     * Finds the run of a flow. The problem that it returns is only for the log.
-     *
-     * @param values what expressions read as {@code request}. They only help to say why there is no cookie
+    /*
+     * The problem that it returns is only for the log. The values, which expressions read as request, only help to say
+     * why there is no cookie.
      */
     public FoundRun find(RequestCookies request, Map<String, ?> values, long flowId, Instant now) {
         String name = settings.nameFor(flowId);
@@ -60,7 +58,6 @@ public final class RunCookies {
                 : "";
     }
 
-    /** Characters of the cookie that this run needs. */
     public int sizeOf(long flowId, Run run) {
         return settings.nameFor(flowId).length() + seal.sizeOf(flowId, run);
     }
@@ -69,7 +66,7 @@ public final class RunCookies {
         return new CookieChange(settings.nameFor(flowId), seal.seal(flowId, run), maxAge(now, run.endsAt()));
     }
 
-    /** Only refers to a run that the store keeps. */
+    // Only refers to a run that the store keeps.
     public CookieChange refer(long flowId, Run run, Instant now, Instant endsAt) {
         return new CookieChange(settings.nameFor(flowId), seal.sealReference(flowId, run), maxAge(now, endsAt));
     }
@@ -83,7 +80,6 @@ public final class RunCookies {
         return CookieChange.remove(settings.nameFor(flowId));
     }
 
-    /** Makes sure that the headers of the next request do not get too long. */
     public List<CookieChange> fit(RequestCookies request, List<CookieChange> changes, LimitedLog log) {
         return CookieBudget.fit(settings, request, changes, log);
     }

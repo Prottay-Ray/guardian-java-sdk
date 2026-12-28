@@ -6,19 +6,10 @@ import io.github.prottayray.guardian.core.internal.run.Run;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Makes sure that a run fits where it is kept.
- *
- * @param maxServerSide the largest context with server-side storage, in bytes of JSON
- */
+// maxServerSide is the largest context with server-side storage, in bytes of JSON.
 public record ContextSize(RunCookies cookies, int maxServerSide) {
 
-    /**
-     * Fails when the context is too large.
-     *
-     * @param stage name of the stage, for the message
-     * @throws IllegalArgumentException with everything that helps to find the reason, except the values
-     */
+    // The message of the exception has everything that helps to find the reason, except the values.
     public void requireFits(long flowId, Run run, String stage) {
         if (run.isServerSide()) {
             int size = JsonWriter.write(run.context()).length;

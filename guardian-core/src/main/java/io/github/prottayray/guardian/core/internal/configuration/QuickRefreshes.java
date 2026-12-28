@@ -8,7 +8,7 @@ import java.util.UUID;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 
-/**
+/*
  * Decides when to refresh before the usual time: right after a change, to confirm it, and more often while a version
  * waits, because it can start at any moment and somebody mostly watches. Decision 5 has the reasons for the times. Only
  * the thread that loads may use it.
@@ -32,11 +32,7 @@ final class QuickRefreshes {
         this.random = random;
     }
 
-    /**
-     * How long to wait until the next refresh. Empty when the usual one is soon enough.
-     *
-     * @param hasToConfirm whether guardian-server does not know yet that this instance has the configuration
-     */
+    // Empty when the usual refresh is soon enough.
     Optional<Duration> pauseAfter(Configuration configuration, boolean hasToConfirm, Instant now) {
         boolean isQuick = isQuick(configuration, now);
         if (hasToConfirm) {

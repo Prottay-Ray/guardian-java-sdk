@@ -9,7 +9,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Checks a request with the run that the client sent, or to which it refers. */
 record SentRunCheck(
         StageMatcher matcher, RunStore store, StageLocks locks, RunCheck runCheck, RunLookup lookup, Moment moment) {
 

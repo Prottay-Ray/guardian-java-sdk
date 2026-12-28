@@ -9,7 +9,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-/** Measures how long Guardian and its Redis take. */
 public final class TimeMetrics implements TimeListener {
 
     private final Map<Step, Timer> steps;

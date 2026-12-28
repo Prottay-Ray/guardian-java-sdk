@@ -5,7 +5,7 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 
-/**
+/*
  * Without it, a reactive application would start as if its flows were protected. Runs before other beans can fail for
  * reasons of their own.
  */

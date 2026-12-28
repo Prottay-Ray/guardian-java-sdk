@@ -24,13 +24,13 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.util.StringUtils;
 
-/**
+/*
  * Replaces two beans of the starter, the one that loads flows and the one that connects to Redis, and adds what tests
  * use. All other beans are the real ones.
  */
 final class GuardianBeans implements BeanFactoryPostProcessor {
 
-    /** The time for everything in the test module. Only the tests of the SDK replace it. */
+    // The time for everything in the test module. Only the tests of the SDK replace it.
     static final String TIME = "guardianTestTime";
 
     private static final String REFRESHER = "guardianConfigurationRefresher";

@@ -11,15 +11,10 @@ import java.time.Duration;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Makes single runs older. A clock that a test moves would do this to the runs of all other tests at the same time.
- *
- * @param cookieKeys the keys of the application
- * @param redisKeys the keys for the content of Redis
- */
+// A clock that a test moves would make the runs of all other tests older at the same time.
 record OlderRuns(RedisAge redis, KeyRing cookieKeys, KeyRing redisKeys) {
 
-    /** Returns the new value of the cookie. When the run is in Redis, it becomes older there. */
+    // Returns the new value of the cookie. When the run is in Redis, it becomes older there.
     String makeOlder(KeyScope scope, long flowId, String cookie, Duration duration) {
         RunSeal seal = new RunSeal(cookieKeys, KeyPurpose.COOKIE, scope);
         FoundRun found = open(seal, flowId, cookie);

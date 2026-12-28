@@ -9,15 +9,13 @@ import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-/** Checks what a request may do with a run that was found. */
 record RunCheck(Map<String, ?> request, NewRuns newRuns, RunOwners owners) {
 
-    /** What the request can do with a run that its caller can have. */
     StageCandidates candidates(FlowVersion version, Run run, @Nullable RunLock lock, boolean isLookedUp) {
         return new StageCandidates(version, run, lock, owners.after(run, isLookedUp), isLookedUp);
     }
 
-    /** Checks a run that is locked, and ends the lock when nobody needs it any more. */
+    // Ends the lock when nobody needs it any more.
     Optional<FlowResult> checkLocked(Flow flow, StageCandidates candidates, List<Stage> stages, RunLock lock) {
         Optional<FlowResult> result = Optional.empty();
         try {
@@ -31,7 +29,7 @@ record RunCheck(Map<String, ?> request, NewRuns newRuns, RunOwners owners) {
         }
     }
 
-    /** Checks a run at a point in time. Empty when no stage is possible with it at all. */
+    // Empty when no stage is possible with the run at all.
     Optional<FlowResult> check(Flow flow, StageCandidates candidates, List<Stage> stages, Instant time) {
         StageCheck stageCheck = new StageCheck(request, time);
         List<StageExecution> executions = candidates.inOrder(stages);

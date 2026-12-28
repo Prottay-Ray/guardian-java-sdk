@@ -16,8 +16,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Runs scripts with Lettuce, over one connection that all requests share. */
-// The exceptions of Lettuce can contain the command, and with it a run. So they are not passed on as a cause.
+/*
+ * All requests share one connection. The exceptions of Lettuce can contain the command, and with it a run. So they are
+ * not passed on as a cause.
+ */
 @SuppressWarnings("PMD.PreserveStackTrace")
 public final class LettuceScripts implements ScriptRunner {
 
@@ -32,7 +34,7 @@ public final class LettuceScripts implements ScriptRunner {
         this.timeout = timeout;
     }
 
-    /** Connects, or keeps trying in the background when this takes too long. Never fails. */
+    // Keeps trying in the background when this takes too long. Never fails.
     public static LettuceScripts connect(RedisSettings settings) {
         RedisConnector connector = new RedisConnector(settings);
         connector.connect();
@@ -110,8 +112,10 @@ public final class LettuceScripts implements ScriptRunner {
         return CompletableFuture.failedFuture(problem);
     }
 
-    // After a failover, the address can lead to another server, while this one still answers.
-    // The message of Redis 6 does not begin with the code.
+    /*
+     * After a failover, the address can lead to another server, while this one still answers. The message of Redis 6
+     * does not begin with the code.
+     */
     private static boolean isReplica(Throwable problem) {
         return problem instanceof RedisCommandExecutionException
                 && problem.getMessage() != null
@@ -122,7 +126,7 @@ public final class LettuceScripts implements ScriptRunner {
         return problem instanceof RedisNoScriptException || problem.getCause() instanceof RedisNoScriptException;
     }
 
-    /** Says what went wrong without the command, which contains the run. */
+    // Without the command, which contains the run.
     static String describe(Throwable problem) {
         Throwable cause = problem;
         while (cause.getCause() != null && !(cause instanceof RedisCommandExecutionException)) {

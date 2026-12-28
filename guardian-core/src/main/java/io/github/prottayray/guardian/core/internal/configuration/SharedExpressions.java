@@ -8,7 +8,7 @@ import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
+/*
  * Compiles each expression once. The versions of a flow mostly have the same ones, and a compiled expression needs much
  * more memory than its text.
  */
@@ -29,7 +29,6 @@ final class SharedExpressions {
         return expression;
     }
 
-    /** Forgets the texts of expressions that no version has any more. */
     void removeUnused() {
         known.values().removeIf(reference -> reference.get() == null);
     }

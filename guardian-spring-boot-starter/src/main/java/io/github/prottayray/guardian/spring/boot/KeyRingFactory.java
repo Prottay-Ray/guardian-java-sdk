@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.StringUtils;
 
-/** Reads the keys of the deployment, or reports what is wrong with them. No message contains a key. */
+// No message contains a key.
 final class KeyRingFactory {
 
     private static final String KEYS = "guardian.keys";
@@ -27,7 +27,7 @@ final class KeyRingFactory {
         this.checker = checker;
     }
 
-    /** Returns the keys. Empty when a problem was reported. */
+    // Empty when a problem was reported.
     static Optional<KeyRing> create(GuardianProperties properties, PropertyChecker checker) {
         return new KeyRingFactory(properties, checker).create();
     }

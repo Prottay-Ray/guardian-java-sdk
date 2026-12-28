@@ -7,7 +7,6 @@ import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import io.github.prottayray.guardian.core.internal.state.InstanceReporter;
 import org.jspecify.annotations.Nullable;
 
-/** Tells the report to guardian-server which stages the application has handled. */
 public final class StageReports implements DecisionListener {
 
     // Null in a test, which has no guardian-server.

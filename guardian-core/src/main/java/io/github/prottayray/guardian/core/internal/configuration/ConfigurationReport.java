@@ -9,7 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 
-/** Writes what is new in a configuration to the log. A lasting problem is reported once. */
+// A lasting problem is reported once.
 final class ConfigurationReport {
 
     private static final Logger LOG = LoggerFactory.getLogger(ConfigurationReport.class);

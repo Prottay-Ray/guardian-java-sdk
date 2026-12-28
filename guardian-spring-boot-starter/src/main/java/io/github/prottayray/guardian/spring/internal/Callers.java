@@ -7,11 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Finds out who sent a request.
- *
- * @param provider null when the application does not say who its users are
- */
+// provider is null when the application does not say who its users are.
 public record Callers(@Nullable RunOwnerProvider provider) {
 
     Caller of(HttpServletRequest request) {

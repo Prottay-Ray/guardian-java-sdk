@@ -10,14 +10,13 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Chooses where the configuration is saved. */
 final class ConfigurationStores {
 
     private static final Logger LOG = LoggerFactory.getLogger(ConfigurationStores.class);
 
     private ConfigurationStores() {}
 
-    /** The file comes first, because reading it does not need a network. */
+    // The file comes first, because reading it does not need a network.
     static List<ConfigurationStore> create(
             GuardianProperties.Configuration configuration, GuardianSettings settings, RedisStores stores) {
         ServerConnection connection = settings.connection();

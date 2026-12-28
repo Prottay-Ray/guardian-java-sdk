@@ -6,7 +6,7 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 
-/** Lets the held response end with an asynchronous context. */
+// Lets the held response end with an asynchronous context.
 final class GuardedServletRequest extends RereadableRequest {
 
     private @Nullable HeldResponse response;
@@ -37,7 +37,7 @@ final class GuardedServletRequest extends RereadableRequest {
         return new HeldAsyncContext(context, response, thread);
     }
 
-    /** Also false when the application completed the request, but its thread has not ended it yet. */
+    // Also false when the application completed the request, but its thread has not ended it yet.
     @Override
     public boolean isAsyncStarted() {
         return super.isAsyncStarted() && (thread == null || !thread.isEnding());

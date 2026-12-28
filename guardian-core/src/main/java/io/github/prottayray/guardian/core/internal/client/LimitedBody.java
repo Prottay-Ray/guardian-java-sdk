@@ -11,10 +11,10 @@ import java.util.concurrent.Flow;
 import java.util.zip.GZIPInputStream;
 import org.jspecify.annotations.Nullable;
 
-/** Receives a body up to a size, so that a wrong answer cannot fill the memory of the application. */
+// Has a limit, so that a wrong answer cannot fill the memory of the application.
 final class LimitedBody implements BodySubscriber<byte[]> {
 
-    /** Far more than 100 versions need, which have about 0.3 MB. */
+    // Far more than 100 versions need, which have about 0.3 MB.
     static final int MAX_SIZE = 64 * 1024 * 1024;
 
     private final BodySubscriber<byte[]> all = HttpResponse.BodySubscribers.ofByteArray();
@@ -55,7 +55,7 @@ final class LimitedBody implements BodySubscriber<byte[]> {
         all.onComplete();
     }
 
-    /** A small packed body can become very large, so its limit is the same. */
+    // A small packed body can become very large, so its limit is the same.
     static byte[] unpack(byte[] packed) throws IOException {
         try (GZIPInputStream input = new GZIPInputStream(new ByteArrayInputStream(packed))) {
             byte[] unpacked = input.readNBytes(MAX_SIZE + 1);

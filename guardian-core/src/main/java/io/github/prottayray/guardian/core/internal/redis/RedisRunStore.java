@@ -23,7 +23,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-/** The runs of one environment and audience in Redis. Everything in them is encrypted. */
+// The runs of one environment and audience in Redis. Everything in them is encrypted.
 final class RedisRunStore implements RunStore {
 
     private static final int REVISION = 2;

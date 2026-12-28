@@ -2,7 +2,6 @@ package io.github.prottayray.guardian.spring.internal.metrics;
 
 import io.micrometer.core.instrument.Tags;
 
-/** How metrics name a flow. */
 final class FlowTags {
 
     static final String FLOW = "flow";

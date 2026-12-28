@@ -3,7 +3,7 @@ package io.github.prottayray.guardian.spring.internal;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
 
-/** Leaves the runs where they are when an asynchronous request ended and nobody sent the held response. */
+// Leaves the runs where they are when an asynchronous request ended and nobody sent the held response.
 record AbandonedAsync(HeldResponse response) implements AsyncListener {
 
     @Override

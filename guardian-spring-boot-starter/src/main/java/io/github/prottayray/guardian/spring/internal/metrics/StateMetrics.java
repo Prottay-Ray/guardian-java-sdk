@@ -19,7 +19,6 @@ import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.function.ToDoubleFunction;
 
-/** Shows the state of the configuration and of Redis. */
 public final class StateMetrics {
 
     private static final double MILLISECONDS = 1_000.0;
@@ -30,10 +29,7 @@ public final class StateMetrics {
         this.registry = registry;
     }
 
-    /**
-     * Shows how old the configuration is, how refreshing goes, and which versions cannot be used. Forgets what was
-     * counted for versions that are gone.
-     */
+    // Also forgets what was counted for versions that are gone.
     public void show(ConfigurationRefresher refresher) {
         RefreshHistory history = refresher.history();
         TimeGauge.builder("guardian.configuration.age", history, TimeUnit.SECONDS, StateMetrics::age)
@@ -102,7 +98,6 @@ public final class StateMetrics {
         return value.name().toLowerCase(Locale.ROOT);
     }
 
-    /** Shows whether Redis can be used. */
     public void show(RedisStores stores) {
         if (stores.state() != RedisState.NOT_CONFIGURED) {
             showState("guardian.redis.available", "1 when Guardian can use Redis", stores, RedisState.AVAILABLE);
@@ -116,7 +111,6 @@ public final class StateMetrics {
                 .register(registry);
     }
 
-    /** Shows how many refusals a slow listener missed. */
     public void show(RefusalDispatcher dispatcher) {
         if (dispatcher.hasListeners()) {
             FunctionCounter.builder("guardian.refusals.dropped", dispatcher, RefusalDispatcher::dropped)

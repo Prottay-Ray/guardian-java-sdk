@@ -10,7 +10,7 @@ import java.io.IOException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Sends the held response before a request ends without coming back to the filter. */
+// Sends the held response before a request ends without coming back to the filter.
 record HeldAsyncContext(AsyncContext context, HeldResponse response, RequestThread thread) implements AsyncContext {
 
     private static final Logger LOG = LoggerFactory.getLogger(HeldAsyncContext.class);

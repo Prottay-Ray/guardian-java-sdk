@@ -7,12 +7,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 
-/** Decides whether a run belongs to the caller of a request. Decision 23 has the rules. */
+// Decision 23 has the rules.
 public record RunOwners(Caller caller, LimitedLog log) {
 
     private static final Logger LOG = LoggerFactory.getLogger(RunOwners.class);
 
-    /** Finds out who sent the request. Returns why this is not possible, or null. */
+    // Returns why this is not possible, or null.
     @Nullable String identifyCaller(Flow flow) {
         try {
             caller.identify();
@@ -26,10 +26,9 @@ public record RunOwners(Caller caller, LimitedLog log) {
         }
     }
 
-    /**
-     * Says why the caller cannot have a run, or null. The client must not learn that the run exists.
-     *
-     * @param isLookedUp whether a lookup found the run. A webhook has no user, so it can use every run
+    /*
+     * Null when the caller can have the run. Otherwise the client must not learn that it exists. A lookup can use every
+     * run, because a webhook has no user.
      */
     @Nullable Problem problemWith(Flow flow, Run run, boolean isLookedUp) {
         if (run.owner() == null) {
@@ -47,7 +46,7 @@ public record RunOwners(Caller caller, LimitedLog log) {
                 : new Problem(Rule.OWNER, "its run belongs to another user than the one who is signed in");
     }
 
-    /** To whom a run belongs after a stage. A lookup gives it to nobody, because everybody can guess a value. */
+    // A lookup gives the run to nobody, because everybody can guess a value.
     @Nullable Owner after(Run before, boolean isLookedUp) {
         return before.owner() != null || isLookedUp ? before.owner() : caller.owner();
     }

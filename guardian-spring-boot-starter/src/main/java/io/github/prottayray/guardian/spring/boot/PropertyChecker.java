@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.StringUtils;
 
-/** Collects everything that is wrong with the properties, so that one start shows all of it. */
+// Collects all problems, so that one start shows everything that is wrong.
 final class PropertyChecker {
 
     // guardian-server accepts only these characters in its headers.
@@ -14,7 +14,7 @@ final class PropertyChecker {
 
     private final List<String> problems = new ArrayList<>();
 
-    /** Reports a problem of a property. The text continues the name of the property. */
+    // The text continues the name of the property.
     void report(String name, String problem) {
         problems.add("- " + name + " " + problem);
     }
@@ -25,7 +25,6 @@ final class PropertyChecker {
         }
     }
 
-    /** Returns the value, or reports that it is missing. */
     @Nullable String required(String name, @Nullable String value, String advice) {
         if (!StringUtils.hasText(value)) {
             report(name, "is missing. " + advice);
@@ -34,7 +33,7 @@ final class PropertyChecker {
         return value.trim();
     }
 
-    /** Returns the value, or reports that guardian-server would not accept it. Null and blank are the same. */
+    // Reports what guardian-server would not accept. Null and blank are the same.
     @Nullable String identifier(String name, @Nullable String value) {
         if (!StringUtils.hasText(value)) {
             return null;

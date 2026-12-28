@@ -20,7 +20,6 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
 
-/** Sends signed requests to guardian-server and waits for the complete answer. */
 final class SignedHttpClient {
 
     private static final String USER_AGENT = "guardian-java-sdk/"
@@ -67,7 +66,7 @@ final class SignedHttpClient {
         return request;
     }
 
-    /**
+    /*
      * Java 17 cannot close the client. Its threads end when nothing refers to it anymore, even if something still holds
      * the application that stopped.
      */

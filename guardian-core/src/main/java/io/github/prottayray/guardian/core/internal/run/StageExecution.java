@@ -11,14 +11,12 @@ import java.util.Optional;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-/**
- * A stage that the handler of a request is about to do.
- *
- * @param before the run so far, null when this stage starts one
- * @param lock the lock of the run, null when it is not in the store before or after the stage
- * @param owner to whom the run belongs after the stage, null for nobody
- * @param deviates whether the request breaks a rule that is not enforced, or is not checked at all
- * @param isLookedUp whether a lookup found the run. Then nobody knows who sent the request, so the client gets nothing
+/*
+ * before: the run so far, null when this stage starts one
+ * lock: the lock of the run, null when it is not in the store before or after the stage
+ * owner: to whom the run belongs after the stage, null for nobody
+ * deviates: whether the request breaks a rule that is not enforced, or is not checked at all
+ * isLookedUp: whether a lookup found the run. Then nobody knows who sent the request, so the client gets nothing
  */
 public record StageExecution(
         FlowVersion version,
@@ -29,7 +27,6 @@ public record StageExecution(
         boolean deviates,
         boolean isLookedUp) {
 
-    /** A stage that starts a run. */
     public static StageExecution first(FlowVersion version, Stage stage, @Nullable Owner owner) {
         return new StageExecution(version, stage, null, null, owner, false, false);
     }
@@ -38,39 +35,31 @@ public record StageExecution(
         return new StageExecution(version, stage, before, newLock, owner, deviates, isLookedUp);
     }
 
-    /** The same stage, after which {@code ENFORCE} does not accept the run any more. */
+    // ENFORCE does not accept the run any more after such a stage.
     public StageExecution deviating() {
         return new StageExecution(version, stage, before, lock, owner, true, isLookedUp);
     }
 
-    /** Ends the lock of the run, if it has one and nothing was saved. */
     public void release() {
         if (lock != null) {
             lock.release();
         }
     }
 
-    /** Whether the run still has to be locked, because this stage brings it or its end to the store. */
+    // Whether this stage brings the run or its end to the store.
     boolean needsLock() {
         return lock == null && (stage.isStoredIn(StoragePolicy.SERVER) || before != null && stage.storesEnd());
     }
 
-    /** The context that the handler sees. */
     public Map<String, Object> context() {
         return before == null || !version.contextPropagationEnabled() ? Map.of() : before.context();
     }
 
-    /** Whether something of the context is kept after this stage. */
     public boolean keepsContext() {
         return version.contextPropagationEnabled() && stage.state() != null;
     }
 
-    /**
-     * Moves the run on.
-     *
-     * @param context what the handler left, before the whitelist
-     * @return empty after a last stage
-     */
+    // The context is what the handler left. Not all of it has to be kept. Empty after a last stage.
     public Optional<Run> succeed(Map<String, Object> context, Instant now) {
         Stage.StoredState state = stage.state();
         if (state == null) {
@@ -80,7 +69,6 @@ public record StageExecution(
         return Optional.of(before == null ? start(state, kept, now) : moveOn(before, state, kept, now));
     }
 
-    /** By which values lookups find the run from now on. */
     public IndexChange indexChange(@Nullable Run next, LimitedLog log) {
         return RunIndex.change(version, before, next, log);
     }
@@ -125,7 +113,7 @@ public record StageExecution(
                 : run.clientStayEndsAt();
     }
 
-    /** Until when the client needs the reference. A webhook can move the run on without the client. */
+    // Until when the client needs the reference. A webhook can move the run on without it.
     public Instant referenceEndsAt(Run next) {
         Instant longest = next.lastTransitionAt().plus(LongestWay.onServerSide(version, stage));
         return earliest(longest, next.startedAt().plus(Run.LONGEST));

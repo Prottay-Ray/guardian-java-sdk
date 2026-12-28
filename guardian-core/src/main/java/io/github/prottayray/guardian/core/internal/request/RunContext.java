@@ -13,7 +13,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 
-/** The context of one run while the handler works with it. */
 public final class RunContext {
 
     private static final Logger LOG = LoggerFactory.getLogger(RunContext.class);
@@ -46,7 +45,7 @@ public final class RunContext {
         return flow.name();
     }
 
-    /** When it does not enforce its flow, it never throws an exception. */
+    // When it does not enforce its flow, it never throws an exception.
     public <T> Optional<T> get(String key, Class<T> type) {
         Object value = values.get(key);
         try {
@@ -72,11 +71,7 @@ public final class RunContext {
         return values;
     }
 
-    /**
-     * Returns the values together with a new one, without changing anything yet.
-     *
-     * @throws IllegalArgumentException when the new value is not allowed or does not fit
-     */
+    // Changes nothing yet. Throws when the new value is not allowed or does not fit.
     Map<String, Object> with(String key, Object value) {
         if (!execution.version().contextPropagationEnabled()) {
             return values;
@@ -89,9 +84,9 @@ public final class RunContext {
         return changed;
     }
 
-    /**
-     * Remembers that a value is missing. In {@code ENFORCE} the handler would have failed, so the run must not go on
-     * there with an older value, such as an earlier price.
+    /*
+     * Remembers that a value is missing. In ENFORCE the handler would have failed, so the run must not go on there with
+     * an older value, such as an earlier price.
      */
     void leaveOut() {
         execution = execution.deviating();
@@ -101,7 +96,6 @@ public final class RunContext {
         values = newValues;
     }
 
-    /** The stage and the flow, for messages. */
     String name() {
         Stage stage = execution.stage();
         return "stage \"" + stage.name() + "\" of flow \"" + flow.name() + "\" (ID " + flow.id() + ")";

@@ -10,7 +10,6 @@ import java.util.random.RandomGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Loads the first configuration, and tries again for some time when that fails. */
 record FirstLoad(
         ConfigurationLoader loader,
         RefreshHistory history,
@@ -36,8 +35,10 @@ record FirstLoad(
                 return;
             } catch (ConfigurationLoadException exception) {
                 history.failed(exception.getReason());
-                // Before the next attempt, because it decides how long to try. When the application only starts again,
-                // there is still the last one, and it stays.
+                /*
+                 * Before the next attempt, because it decides how long to try. When the application only starts again,
+                 * there is still the last one, and it stays.
+                 */
                 if (loader.current().isEmpty()) {
                     loader.loadSaved().ifPresent(backup -> {
                         history.startedFromSaved(backup.savedAt());
@@ -82,7 +83,6 @@ record FirstLoad(
         }
     }
 
-    /** Lets a test wait without losing time. */
     @FunctionalInterface
     interface Sleeper {
         void sleep(long milliseconds) throws InterruptedException;

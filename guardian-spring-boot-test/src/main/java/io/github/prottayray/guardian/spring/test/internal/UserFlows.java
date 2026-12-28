@@ -9,14 +9,9 @@ import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import java.util.List;
 import java.util.Set;
 
-/** The flows of an application context. */
 record UserFlows(ConfigurationSource source) {
 
-    /**
-     * Returns the flow that a test means.
-     *
-     * @param name empty for the only one
-     */
+    // An empty name means the only flow.
     Flow choose(String name) {
         List<Flow> flows = configuration().flows();
         List<String> names = flows.stream().map(Flow::name).toList();
@@ -37,16 +32,11 @@ record UserFlows(ConfigurationSource source) {
                                 "There is no flow \"" + name + "\". This test has " + names));
     }
 
-    /** The only version of a flow. */
     FlowVersion version(Flow flow) {
         return flow.versionForNewRuns().orElseThrow();
     }
 
-    /**
-     * Returns the stage with this name.
-     *
-     * @throws IllegalArgumentException when no run can be after it with these values
-     */
+    // Throws when no run can be after the stage with these values.
     Stage requireRunAfter(Flow flow, String name, Set<String> values) {
         FlowVersion version = version(flow);
         Stage stage = version.stages().stream()

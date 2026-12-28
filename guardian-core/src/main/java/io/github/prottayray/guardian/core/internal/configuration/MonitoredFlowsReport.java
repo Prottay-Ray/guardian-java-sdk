@@ -7,7 +7,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Warns about the flows that only this application does not enforce, so that nobody forgets them. */
+// Warns about the flows that only this application does not enforce, so that nobody forgets them.
 final class MonitoredFlowsReport {
 
     private static final Logger LOG = LoggerFactory.getLogger(MonitoredFlowsReport.class);
@@ -16,11 +16,6 @@ final class MonitoredFlowsReport {
     private String reportedFlows = "";
     private Set<Long> reportedAsUnknown = Set.of();
 
-    /**
-     * Creates the report.
-     *
-     * @param ids the flows in the property
-     */
     MonitoredFlowsReport(Set<Long> ids) {
         this.ids = ids;
     }

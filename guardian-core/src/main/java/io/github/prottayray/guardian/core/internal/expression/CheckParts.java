@@ -14,9 +14,9 @@ import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-/**
- * The parts of a check that {@code &&} joins, so that the log can say which one failed. It shows the text of the
- * expression, never a value of a request.
+/*
+ * The parts of a check that && joins, so that the log can say which one failed. It shows the text of the expression,
+ * never a value of a request.
  */
 final class CheckParts {
 
@@ -60,7 +60,7 @@ final class CheckParts {
         }
     }
 
-    /** The comparisons that can be the reason why a part is false. */
+    // The comparisons that can be the reason why a part is false.
     private static List<Equality> equalitiesIn(CelExpr expression) {
         if (expression.getKind() != Kind.CALL) {
             return List.of();
@@ -74,7 +74,6 @@ final class CheckParts {
         };
     }
 
-    /** Shortens the text of an expression to one line for the log. */
     static String shorten(String text) {
         String line = text.replaceAll("[\\s\\p{Cntrl}]+", " ");
         return line.length() <= LONGEST_TEXT ? line : line.substring(0, LONGEST_TEXT) + "...";
@@ -113,7 +112,7 @@ final class CheckParts {
         }
     }
 
-    /** What the parts were in one evaluation. Keeps no values. */
+    // Keeps no values.
     final class Answers implements CelEvaluationListener {
 
         private final WorkLimit.Counter counter;
@@ -147,7 +146,6 @@ final class CheckParts {
             return counter.isExceeded();
         }
 
-        /** The first part that is false. */
         Optional<String> falsePart() {
             return parts.stream()
                     .filter(part -> known.get(part.id()) == Answer.FALSE)
@@ -156,7 +154,7 @@ final class CheckParts {
                             + (part.equalities().stream().anyMatch(this::hasMixedTypes) ? MIXED_TYPES : ""));
         }
 
-        /** The first part without an answer, because it had an error. */
+        // The first part without an answer, because it had an error.
         Optional<String> brokenPart() {
             return parts.stream()
                     .filter(part -> known.get(part.id()) == null)

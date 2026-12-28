@@ -12,10 +12,9 @@ import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-/**
- * Says whether Guardian can protect everything that it should. It only reads what is known already, so it never waits.
- *
- * <p>There is no answer for "down" on purpose: it would take an application out of service that still works.
+/*
+ * It only reads what is known already, so it never waits. There is no answer for "down" on purpose: it would take an
+ * application out of service that still works.
  */
 public final class GuardianHealth {
 
@@ -27,7 +26,6 @@ public final class GuardianHealth {
         this.stores = stores;
     }
 
-    /** Looks at the state now. */
     public Report report() {
         RefreshHistory history = refresher.history();
         Configuration configuration = refresher.current().orElse(null);
@@ -95,11 +93,6 @@ public final class GuardianHealth {
         }
     }
 
-    /**
-     * The state of Guardian.
-     *
-     * @param works whether nothing needs attention
-     * @param details without secrets and addresses
-     */
+    // works says whether nothing needs attention. The details have neither secrets nor addresses.
     public record Report(boolean works, Map<String, Object> details) {}
 }

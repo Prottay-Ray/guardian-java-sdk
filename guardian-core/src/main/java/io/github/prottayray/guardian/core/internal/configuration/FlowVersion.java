@@ -4,11 +4,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * One version of a flow, with all of its stages, also those of other services. It never changes.
+/*
+ * Has all stages, also those of other services.
  *
- * @param number for people. Only the ID says which version it is
- * @param sharesRequests whether another flow of the project can allow a request that has no run of this one
+ * number: for people. Only the ID says which version it is
+ * sharesRequests: whether another flow of the project can allow a request that has no run of this one
  */
 public record FlowVersion(
         UUID id,
@@ -26,13 +26,13 @@ public record FlowVersion(
         return connectors.contains(new Connector(from.key(), to.key()));
     }
 
-    /** Whether runs use both storages, so that a client could bring an older state back to the store. */
+    // Whether runs use both storages, so that a client could bring an older state back to the store.
     public boolean usesBothStorages() {
         return stages.stream().anyMatch(stage -> stage.isStoredIn(StoragePolicy.CLIENT))
                 && stages.stream().anyMatch(stage -> stage.isStoredIn(StoragePolicy.SERVER) || stage.storesEnd());
     }
 
-    /** The stages of this service whose run or its end is in the store before or after them, or that look for it there. */
+    // The stages of this service whose run or its end is in the store before or after them, or that look for it there.
     List<Stage> stagesWithServerSideStorage() {
         return stages.stream()
                 .filter(Stage::ownedByThisService)

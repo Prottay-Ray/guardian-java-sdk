@@ -29,7 +29,6 @@ public enum RefusalReason {
     REPETITION,
     TOO_EARLY,
     TOO_LATE,
-    /** The request check of the stage failed. */
     REQUEST_CHECK,
     /** A request matcher failed, so nobody knows which stage the request is. */
     MATCHER,

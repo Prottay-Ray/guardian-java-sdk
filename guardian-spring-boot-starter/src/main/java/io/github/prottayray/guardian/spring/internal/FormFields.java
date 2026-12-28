@@ -9,14 +9,14 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/** Reads the fields of a form as a server does, but without using up the body. */
+// Like a server, but without using up the body.
 final class FormFields {
 
     private static final String[] NONE = {};
 
     private FormFields() {}
 
-    /** Adds the fields of a form to the parameters of the address, which come first. */
+    // The parameters of the address come first.
     static Map<String, String[]> addTo(
             Map<String, String[]> parameters, @Nullable String query, String form, Charset charset) {
         Map<String, List<String>> fields = read(form, charset);
@@ -32,7 +32,7 @@ final class FormFields {
         return Collections.unmodifiableMap(all);
     }
 
-    /** The requests of MockMvc have a body and the fields in it at the same time. */
+    // The requests of MockMvc have a body and the fields in it at the same time.
     private static boolean hasFields(
             Map<String, String[]> parameters, Map<String, List<String>> query, Map<String, List<String>> fields) {
         return fields.keySet().stream()
