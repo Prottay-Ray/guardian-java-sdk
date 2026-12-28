@@ -28,7 +28,7 @@ final class MonitoredFlowsReport {
     void report(Configuration configuration) {
         String flows = configuration.flows().stream()
                 .filter(Flow::monitoredByService)
-                .map(flow -> "\"" + flow.name() + "\" (" + flow.id() + ")")
+                .map(flow -> "\"" + flow.name() + "\" (ID " + flow.id() + ")")
                 .collect(Collectors.joining(", "));
         if (!flows.isEmpty() && !flows.equals(reportedFlows)) {
             LOG.warn(
@@ -49,7 +49,7 @@ final class MonitoredFlowsReport {
             List<Long> known = configuration.flows().stream().map(Flow::id).toList();
             LOG.warn(
                     "guardian.monitored-flows has IDs of flows that this application does not get: {}. They change"
-                            + " nothing. The flows of this application are {}. The ID is in the log after the name of the"
+                            + " nothing. The flows of this application have the IDs {}. The ID is in the log after the name of the"
                             + " flow, and in the address of its page in the console",
                     unknown,
                     known);

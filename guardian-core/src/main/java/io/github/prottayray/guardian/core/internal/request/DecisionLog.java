@@ -36,7 +36,7 @@ public final class DecisionLog implements DecisionListener {
     // Names and IDs only, because the path and all values can be private.
     private static String describe(FlowResult result) {
         NamedStage stage = result.stage();
-        return "Flow \"" + result.flow().name() + "\" (" + result.flow().id() + ") "
+        return "Flow \"" + result.flow().name() + "\" (ID " + result.flow().id() + ") "
                 + (result.isEnforced() ? "blocked" : "would block") + " a request for "
                 + (stage == null ? "one of its stages" : "stage \"" + stage.name() + "\"");
     }

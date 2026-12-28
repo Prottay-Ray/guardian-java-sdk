@@ -86,7 +86,7 @@ public final class GuardianHealth {
     }
 
     private static String name(String flowName, long flowId) {
-        return "flow \"" + flowName + "\" (" + flowId + ")";
+        return "flow \"" + flowName + "\" (ID " + flowId + ")";
     }
 
     private static void putUnlessEmpty(Map<String, Object> details, String key, List<String> values) {

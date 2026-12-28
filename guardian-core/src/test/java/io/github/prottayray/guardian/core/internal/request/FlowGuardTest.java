@@ -104,7 +104,7 @@ class FlowGuardTest {
 
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> context.put("text", "private".repeat(600)))
-                .withMessageContaining("stage \"book\" of flow \"Flow 1\" (1)")
+                .withMessageContaining("stage \"book\" of flow \"Flow 1\" (ID 1)")
                 .withMessageContaining("id=4")
                 .withMessageContaining("text=4202")
                 .withMessageContaining("store an ID instead")

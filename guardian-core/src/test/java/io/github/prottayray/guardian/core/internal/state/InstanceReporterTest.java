@@ -322,7 +322,7 @@ class InstanceReporterTest {
         assertThat(messages())
                 .singleElement()
                 .asString()
-                .contains("stage \"pay\"", "\"Flow 1\" (1)", "request.path == '/pay'");
+                .contains("stage \"pay\"", "\"Flow 1\" (ID 1)", "request.path == '/pay'");
 
         handlers = handlers("/book", "/pay");
         report();

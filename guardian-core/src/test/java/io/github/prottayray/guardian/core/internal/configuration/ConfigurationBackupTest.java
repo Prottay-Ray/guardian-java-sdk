@@ -99,7 +99,7 @@ class ConfigurationBackupTest {
         assertThat(messages(Level.ERROR))
                 .singleElement()
                 .asString()
-                .contains("\"Environment 2\" (2) in the file, \"Environment 1\" (1) in Redis", "uses none");
+                .contains("\"Environment 2\" (ID 2) in the file, \"Environment 1\" (ID 1) in Redis", "uses none");
     }
 
     @Test

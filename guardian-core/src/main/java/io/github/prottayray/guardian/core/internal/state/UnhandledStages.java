@@ -93,7 +93,7 @@ final class UnhandledStages {
     private static void warn(List<Case> stages) {
         for (Case one : stages.subList(0, Math.min(stages.size(), MOST_LOGGED))) {
             LOG.warn(
-                    "No handler of this application fits stage \"{}\" of flow \"{}\" ({}), so no request can do it."
+                    "No handler of this application fits stage \"{}\" of flow \"{}\" (ID {}), so no request can do it."
                             + " Compare its matcher with the method and the path of the handler, which begins after the"
                             + " context path: {}",
                     one.stage().name(),

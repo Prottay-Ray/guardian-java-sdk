@@ -53,7 +53,7 @@ public record RunOwners(Caller caller, LimitedLog log) {
     }
 
     private static String name(Flow flow) {
-        return "flow \"" + flow.name() + "\" (" + flow.id() + ")";
+        return "flow \"" + flow.name() + "\" (ID " + flow.id() + ")";
     }
 
     private void warnAboutMissingSetting(Flow flow) {

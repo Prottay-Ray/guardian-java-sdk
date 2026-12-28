@@ -21,7 +21,7 @@ public record SavedConfiguration(
 
     /** For people. */
     public String environmentName() {
-        return "\"" + settings.environment().values().get("name") + "\" (" + environmentId() + ")";
+        return "\"" + settings.environment().values().get("name") + "\" (ID " + environmentId() + ")";
     }
 
     /** The same, when it is known in another way that the credential fits. */

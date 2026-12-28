@@ -45,7 +45,7 @@ final class ConfigurationReport {
                 // One that waits leaves every flow as it is.
                 LOG.atLevel(unusable.effect() == UnusableVersion.Effect.WAITING ? Level.WARN : Level.ERROR)
                         .log(
-                                "Version {} ({}) of flow \"{}\" (flow {}) cannot be used. {}. {}",
+                                "Version {} (ID {}) of flow \"{}\" (ID {}) cannot be used. {}. {}",
                                 unusable.versionNumber(),
                                 unusable.versionId(),
                                 unusable.flowName(),
@@ -64,8 +64,8 @@ final class ConfigurationReport {
     private void reportEnvironment(Environment current) {
         if (environment != null && environment.id() != current.id()) {
             LOG.error(
-                    "This application started with the saved flows of the environment \"{}\" ({}), but it belongs to \"{}\""
-                            + " ({}). It uses the right ones from now on. Users who started a flow in the meantime have to"
+                    "This application started with the saved flows of the environment \"{}\" (ID {}), but it belongs to \"{}\""
+                            + " (ID {}). It uses the right ones from now on. Users who started a flow in the meantime have to"
                             + " start again. Use different keys in each environment, so that this cannot happen",
                     environment.name(),
                     environment.id(),
@@ -79,7 +79,7 @@ final class ConfigurationReport {
         for (UnreadableSetting setting : unreadable) {
             if (!unreadableSettings.contains(setting)) {
                 LOG.error(
-                        "The setting of flow \"{}\" (flow {}) cannot be read. {}. {}. All other flows are up to date."
+                        "The setting of flow \"{}\" (ID {}) cannot be read. {}. {}. All other flows are up to date."
                                 + " Mostly this SDK is too old for the setting, so update it",
                         setting.flowName(),
                         setting.flowId(),
@@ -165,8 +165,8 @@ final class ConfigurationReport {
                 : configuration.flows().stream()
                         .filter(Flow::enabled)
                         .flatMap(flow -> stages.apply(flow).stream()
-                                .map(stage ->
-                                        "stage \"" + stage + "\" of flow \"" + flow.name() + "\" (" + flow.id() + ")"))
+                                .map(stage -> "stage \"" + stage + "\" of flow \"" + flow.name() + "\" (ID " + flow.id()
+                                        + ")"))
                         .toList();
     }
 }

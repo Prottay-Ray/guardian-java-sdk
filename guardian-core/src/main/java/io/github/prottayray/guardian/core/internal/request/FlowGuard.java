@@ -99,7 +99,7 @@ public final class FlowGuard {
         } catch (RuntimeException exception) {
             log.writeDefect(
                     LOG,
-                    "Checking a request against flow \"" + flow.name() + "\" (" + flow.id() + ") failed",
+                    "Checking a request against flow \"" + flow.name() + "\" (ID " + flow.id() + ") failed",
                     exception);
             return flow.enforcementMode() == EnforcementMode.CONTEXT_ONLY
                     ? Optional.empty()

@@ -78,7 +78,7 @@ class RedisConfigurationStoreTest {
         assertThat(store(keyRing, "50").load()).contains(configuration(2, "b", NOW));
         assertThatIOException()
                 .isThrownBy(store(keyRing, "43")::load)
-                .withMessageContainingAll("several environments", "\"Shop 1\" (1)", "\"Shop 2\" (2)");
+                .withMessageContainingAll("several environments", "\"Shop 1\" (ID 1)", "\"Shop 2\" (ID 2)");
     }
 
     @Test
@@ -88,7 +88,7 @@ class RedisConfigurationStoreTest {
 
         assertThat(store(keyRing, "43").load())
                 .map(SavedConfiguration::environmentName)
-                .contains("\"Shop 1\" (1)");
+                .contains("\"Shop 1\" (ID 1)");
     }
 
     @Test

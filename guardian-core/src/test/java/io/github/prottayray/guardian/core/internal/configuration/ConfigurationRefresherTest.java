@@ -201,8 +201,8 @@ class ConfigurationRefresherTest {
         start(Duration.ofSeconds(5), true);
 
         assertThat(messages(Level.ERROR))
-                .containsExactly("Version 10 (" + SampleFlow.id(10)
-                        + ") of flow \"Flow 1\" (flow 1) cannot be used. An expression of stage"
+                .containsExactly("Version 10 (ID " + SampleFlow.id(10)
+                        + ") of flow \"Flow 1\" (ID 1) cannot be used. An expression of stage"
                         + " \"Create booking\" does not compile: The expression must return true or false but returns"
                         + " dyn. There is no older one that can be used, and not even which requests are its"
                         + " stages can be read. NOTHING PROTECTS THEM: they pass unchecked, although the flow is"
@@ -482,11 +482,12 @@ class ConfigurationRefresherTest {
 
         start(Duration.ZERO, true);
 
-        assertThat(messages(Level.ERROR)).singleElement().asString().contains("the environment \"Production\" (7)");
+        assertThat(messages(Level.ERROR)).singleElement().asString().contains("the environment \"Production\" (ID 7)");
         waitUntil(() -> refresher.current().orElseThrow().environment().id() == 1);
         waitUntil(() -> messages(Level.ERROR).size() == 2);
         assertThat(messages(Level.ERROR).get(1))
-                .contains("saved flows of the environment \"Production\" (7), but it belongs to \"Development\" (1)");
+                .contains(
+                        "saved flows of the environment \"Production\" (ID 7), but it belongs to \"Development\" (ID 1)");
     }
 
     static Stream<Arguments> answersWithoutFlows() {

@@ -99,7 +99,7 @@ class MetricsAndHealthTest {
             assertThat(honest.post("/status?status=200&state=a").statusCode()).isEqualTo(200);
             assertRequests(new Monitoring(application), "status", "blocked", "before_enforce");
             assertThat(output)
-                    .contains("Flow \"Flow 4\" (4) blocked a request for stage \"status\" of version 4: before the"
+                    .contains("Flow \"Flow 4\" (ID 4) blocked a request for stage \"status\" of version 4: before the"
                             + " flow was enforced, its run broke a rule in MONITOR");
         }
     }
@@ -299,9 +299,9 @@ class MetricsAndHealthTest {
             assertThat(monitoring.get("health/guardian").body())
                     .contains(
                             UNKNOWN,
-                            "version 12 of flow \\\"Flow 1\\\" (1): OLDER_VERSION",
-                            "version 20 of flow \\\"Flow 2\\\" (2): UNAVAILABLE",
-                            "version 30 of flow \\\"Flow 3\\\" (3): UNPROTECTED");
+                            "version 12 of flow \\\"Flow 1\\\" (ID 1): OLDER_VERSION",
+                            "version 20 of flow \\\"Flow 2\\\" (ID 2): UNAVAILABLE",
+                            "version 30 of flow \\\"Flow 3\\\" (ID 3): UNPROTECTED");
         }
     }
 
@@ -318,7 +318,7 @@ class MetricsAndHealthTest {
             requireEffect(monitoring, 1, "enforce", "waiting");
             requireEffect(monitoring, 2, "enforce", "waiting");
             assertThat(monitoring.get("health/guardian").body())
-                    .contains("version 11 of flow \\\"Flow 1\\\" (1): WAITING");
+                    .contains("version 11 of flow \\\"Flow 1\\\" (ID 1): WAITING");
             for (String path : List.of("/bookings", "/payments", "/monitored-bookings")) {
                 assertThat(user.post(path).statusCode()).as(path).isEqualTo(200);
             }
@@ -359,7 +359,7 @@ class MetricsAndHealthTest {
             assertThat(monitoring.metric("guardian_unreadable_settings", "flow=\"Flow 2\"", "effect=\"unprotected\""))
                     .isEqualTo(1);
             assertThat(monitoring.get("health/guardian").body())
-                    .contains(UNKNOWN, "flow \\\"Flow 2\\\" (2): UNPROTECTED");
+                    .contains(UNKNOWN, "flow \\\"Flow 2\\\" (ID 2): UNPROTECTED");
         }
     }
 

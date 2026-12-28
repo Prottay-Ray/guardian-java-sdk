@@ -70,7 +70,7 @@ class ProtectedApplicationTest {
                 .isEqualTo(
                         "{\"type\":\"about:blank\",\"title\":\"Conflict\",\"status\":409,\"detail\":\"This step has"
                                 + " no beginning, took too long, or is already done. Check that before you start again.\",\"code\":\"FLOW_RUN_NOT_FOUND\"}");
-        assertThat(output).contains("Flow \"Flow 1\" (1) blocked a request for stage \"payments\": ");
+        assertThat(output).contains("Flow \"Flow 1\" (ID 1) blocked a request for stage \"payments\": ");
     }
 
     @Test
@@ -107,7 +107,7 @@ class ProtectedApplicationTest {
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("\"paid\":0");
-        assertThat(output).contains("Flow \"Flow 2\" (2) would block a request for stage \"monitored-payments\"");
+        assertThat(output).contains("Flow \"Flow 2\" (ID 2) would block a request for stage \"monitored-payments\"");
     }
 
     @ParameterizedTest

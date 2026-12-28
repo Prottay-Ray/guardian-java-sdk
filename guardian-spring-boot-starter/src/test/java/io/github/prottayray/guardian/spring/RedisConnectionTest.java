@@ -122,7 +122,7 @@ class RedisConnectionTest {
             assertRunsWork(withoutServer);
 
             assertThat(output)
-                    .contains("saved in the Redis of Guardian", "the environment \"Development\" (1)", "CHECK THAT");
+                    .contains("saved in the Redis of Guardian", "the environment \"Development\" (ID 1)", "CHECK THAT");
         }
     }
 

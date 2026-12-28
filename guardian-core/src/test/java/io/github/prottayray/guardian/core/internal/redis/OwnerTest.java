@@ -292,7 +292,7 @@ class OwnerTest {
         assertThat(instance.check(request(broken, NO_COOKIES, "book", Map.of())))
                 .isEmpty();
         assertThat(messages())
-                .contains("Requests of flow \"Flow 1\" (1) cannot be checked, because its provider failed");
+                .contains("Requests of flow \"Flow 1\" (ID 1) cannot be checked, because its provider failed");
     }
 
     @Test

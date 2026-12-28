@@ -104,6 +104,6 @@ public final class RunContext {
     /** The stage and the flow, for messages. */
     String name() {
         Stage stage = execution.stage();
-        return "stage \"" + stage.name() + "\" of flow \"" + flow.name() + "\" (" + flow.id() + ")";
+        return "stage \"" + stage.name() + "\" of flow \"" + flow.name() + "\" (ID " + flow.id() + ")";
     }
 }

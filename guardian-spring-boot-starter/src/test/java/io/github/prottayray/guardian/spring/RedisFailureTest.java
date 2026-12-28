@@ -270,7 +270,7 @@ class RedisFailureTest {
         try (TestApplication application = TestApplication.start(FLOWS)) {
             assertThat(output)
                     .contains(
-                            "Guardian cannot protect [stage \"echo\" of flow \"Flow 1\" (1), stage \"payments\" of flow")
+                            "Guardian cannot protect [stage \"echo\" of flow \"Flow 1\" (ID 1), stage \"payments\" of flow")
                     .contains("Set guardian.redis.url, or guardian.redis.host");
             Browser user = application.newBrowser();
             assertThat(user.post("/bookings").statusCode()).isEqualTo(200);

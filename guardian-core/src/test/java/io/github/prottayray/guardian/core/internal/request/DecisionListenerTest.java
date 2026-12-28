@@ -235,7 +235,7 @@ class DecisionListenerTest {
                 .hasSize(LimitedLog.LINES_PER_MINUTE + 2)
                 .last()
                 .asString()
-                .startsWith("95 more times in the last minute: Flow \"Flow 1\" (1) would block a request for stage"
+                .startsWith("95 more times in the last minute: Flow \"Flow 1\" (ID 1) would block a request for stage"
                         + " \"pay\": ");
 
         log.summarize();

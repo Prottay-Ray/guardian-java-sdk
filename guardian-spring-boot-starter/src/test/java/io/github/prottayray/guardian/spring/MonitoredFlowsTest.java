@@ -37,9 +37,10 @@ class MonitoredFlowsTest {
             assertThat(monitoring.get("health/guardian").body())
                     .contains(
                             "\"status\":\"UP\"",
-                            "\"monitoredFlows\":[\"flow \\\"Flow 1\\\" (1)\",\"flow \\\"Flow 3\\\" (3)\"]");
+                            "\"monitoredFlows\":[\"flow \\\"Flow 1\\\" (ID 1)\",\"flow \\\"Flow 3\\\" (ID 3)\"]");
             assertThat(output.getOut())
-                    .containsOnlyOnce("never blocks a request because of the flows \"Flow 1\" (1), \"Flow 3\" (3),")
+                    .containsOnlyOnce(
+                            "never blocks a request because of the flows \"Flow 1\" (ID 1), \"Flow 3\" (ID 3),")
                     .containsOnlyOnce("this application does not get: [99]. They change nothing");
         }
     }
