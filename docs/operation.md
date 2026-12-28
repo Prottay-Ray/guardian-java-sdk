@@ -123,6 +123,8 @@ The console calls the modes "Monitor", "Enforce" and "No checks". The last one i
 
 Without this, somebody could pay too little before the change, and confirm after it. Blocked requests of these runs have the reason `before_enforce`. They end when the users start again, or when their runs expire.
 
+**Publish the first version of a flow in `MONITOR`.** When it starts, some people are in the middle of the flow, and Guardian does not know their earlier steps. In `ENFORCE` they would be blocked. The same happens to those whose steps reach different instances while these start the version, up to 30 seconds apart. In `MONITOR`, the log and the metrics say `would block` for them, for as long as the time limits of the stages allow somebody to be in the middle. So wait that long before you judge these reports. [Decision 5](decisions.md#the-first-version-of-a-flow) has the details.
+
 1. **From `CONTEXT_ONLY`, change to `MONITOR` first.** Wait until the runs from before have ended. This takes as long as your flow usually does.
 2. **In `MONITOR`, look at `guardian_requests_total` with the result `would_block`.** These requests would fail. Correct the flow or the application until only those are left that should fail.
 3. **Change to `ENFORCE`,** and look at `blocked`.

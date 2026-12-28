@@ -295,7 +295,7 @@ A flow can span services. If service A starts a run on version 2 before service 
 | Has a run of the version before, at any instance | The run keeps its version, so nothing changes |
 | Has a run of the new version, at an instance that has not switched | Is checked with the new version, which every instance has loaded |
 | Has a run of the version before, at a stage that only the new version has | Passes at an instance that has not switched, and gets `FLOW_RUN_NOT_FOUND` at one that has |
-| Belongs to the first version of a flow, at an instance that has not switched | Passes without a check, and the run does not move on. The stage after it can then be out of order at an instance that has switched. So publish the first version of a flow in `MONITOR` |
+| Belongs to the first version of a flow, at an instance that has not switched | Passes without a check, and the run does not move on. [This needs `MONITOR`](#the-first-version-of-a-flow) |
 
 **A request that is a stage in the version for new runs never passes unchecked.** A run of an older version may not know this stage. The request then gets `FLOW_RUN_NOT_FOUND`, and the log says that the run is from an older version. Otherwise somebody could keep a run from before a publication, and use the endpoint that was just protected. So a publication that adds a stage can block users who are in the middle of a flow, when the application already sends them to the new stage.
 
@@ -310,6 +310,17 @@ A flow can span services. If service A starts a run on version 2 before service 
 **How long it takes:** 18 to 28 seconds from the publication to the start, in 9 publications with a real guardian-server and two instances. The refresh interval was 30 seconds. Up to 23 seconds later, both instances used the version. None of 33,000 requests of users who did everything right failed, although they changed between the instances at every step.
 
 **Cost:** one instance that cannot use a version stops its start for all others. The console names it, and somebody decides. Going back to an older version is not affected, because every instance reports that it still has it.
+
+#### The first version of a flow
+
+**It belongs in `MONITOR`.** In `ENFORCE`, it blocks people who did nothing wrong, because they are in the middle of the flow when it starts:
+
+- Somebody did the first step before the start, or at an instance that has not switched. They have no run, so their second step is refused.
+- Somebody did the first step at an instance that has switched, and the second one at an instance that has not. The second step passes without a check, and the run does not move on. The third step is then out of order.
+
+`MONITOR` reports these people as "would block" and lets them pass. This can go on for as long as the time limits of the stages allow somebody to be in the middle.
+
+**Rejected:** an instance that has not switched continues a run of the first version that the client sends. This only solves the second case, so the first version would still need `MONITOR`.
 
 ## Rules of a flow
 
