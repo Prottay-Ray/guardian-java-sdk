@@ -2,17 +2,21 @@ package io.github.prottayray.guardian.spring.internal.redis;
 
 import io.github.prottayray.guardian.core.internal.redis.RedisException;
 import io.lettuce.core.ClientOptions;
+import io.lettuce.core.RedisChannelHandler;
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.RedisConnectionStateListener;
 import io.lettuce.core.SocketOptions;
 import io.lettuce.core.api.StatefulRedisConnection;
 import io.lettuce.core.api.async.RedisAsyncCommands;
 import io.lettuce.core.codec.StringCodec;
 import io.lettuce.core.resource.ClientResources;
 import io.lettuce.core.resource.DefaultClientResources;
+import io.lettuce.core.resource.Delay;
 import java.time.Duration;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -25,7 +29,7 @@ import org.slf4j.LoggerFactory;
 final class RedisConnector implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(RedisConnector.class);
-    private static final Duration PAUSE_BETWEEN_ATTEMPTS = Duration.ofSeconds(5);
+    private static final Duration LONGEST_PAUSE = Duration.ofSeconds(5);
     private static final int THREADS = 2;
 
     private final RedisSettings settings;
@@ -45,6 +49,7 @@ final class RedisConnector implements AutoCloseable {
         this.resources = DefaultClientResources.builder()
                 .ioThreadPoolSize(THREADS)
                 .computationThreadPoolSize(THREADS)
+                .reconnectDelay(Delay.equalJitter(Duration.ZERO, LONGEST_PAUSE, 1, TimeUnit.MILLISECONDS))
                 .build();
         this.client = RedisClient.create(resources);
         ClientOptions.Builder options = ClientOptions.builder()
@@ -58,6 +63,14 @@ final class RedisConnector implements AutoCloseable {
             options.sslOptions(settings.ssl());
         }
         client.setOptions(options.build());
+        client.addListener(new RedisConnectionStateListener() {
+            @Override
+            public void onRedisDisconnected(RedisChannelHandler<?, ?> lost) {
+                if (!closed) {
+                    schedule(RedisConnector.this::replaceIfLost);
+                }
+            }
+        });
     }
 
     // Waits a moment for the first connection, so that the first requests already have it.
@@ -89,7 +102,7 @@ final class RedisConnector implements AutoCloseable {
                     settings,
                     current,
                     consequence,
-                    PAUSE_BETWEEN_ATTEMPTS.toSeconds());
+                    LONGEST_PAUSE.toSeconds());
         }
     }
 
@@ -116,6 +129,24 @@ final class RedisConnector implements AutoCloseable {
         }
     }
 
+    /*
+     * Lettuce reconnects at once after a short interruption, and sends what was not answered yet. In a longer outage, it
+     * would wait longer each time and write every failure to the log, so Guardian connects itself.
+     */
+    private void replaceIfLost() {
+        StatefulRedisConnection<String, String> current = connection.get();
+        if (current != null && !current.isOpen()) {
+            replace(current.async(), "closed the connection, and Guardian connects again");
+        }
+    }
+
+    // The random part keeps many instances from coming back at the same moment.
+    private void schedule(Runnable task) {
+        long longest = LONGEST_PAUSE.toMillis();
+        long pause = ThreadLocalRandom.current().nextLong(longest / 2, longest + 1);
+        resources.eventExecutorGroup().schedule(task, pause, TimeUnit.MILLISECONDS);
+    }
+
     private void tryToConnect() {
         if (!closed && connection.get() == null && connecting.compareAndSet(false, true)) {
             client.connectAsync(StringCodec.UTF8, settings.address())
@@ -136,9 +167,7 @@ final class RedisConnector implements AutoCloseable {
                 report(current, "Guardian tries again");
             }
             connecting.set(false);
-            resources
-                    .eventExecutorGroup()
-                    .schedule(this::tryToConnect, PAUSE_BETWEEN_ATTEMPTS.toMillis(), TimeUnit.MILLISECONDS);
+            schedule(this::tryToConnect);
         } else {
             LOG.info("Connected to the Redis of Guardian at {}", settings);
             reportedProblems.clear();

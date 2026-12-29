@@ -14,7 +14,7 @@
 | The setting of a flow cannot be read, because it needs a newer SDK | This flow goes on with its last setting, and all others get their changes. Without a last setting, nothing enforces it here. The log has an error, and the metric `guardian_unreadable_settings` is 1 |
 | The cookies of a user would get so large that the web server refuses the next request | Guardian removes the cookies of other flows, or does not set the new one. The user has to start these flows again, and the log says why |
 | A flow needs server-side storage, but the application has none | Enforced flows answer the stages that need it with 503. The log has an error that names them and the missing properties |
-| Redis is down, slow or full | Only the stages that need it are affected: enforced flows answer them with 503. After 5 failures in a row, Guardian asks only every 5 seconds, so requests do not wait. Everything else keeps its speed |
+| Redis is down, slow or full | Only the stages that need it are affected: enforced flows answer them with 503. After 5 failures in a row, Guardian asks only every 5 seconds, so requests do not wait. Everything else keeps its speed. When Redis can be reached again, these stages work within about 5 seconds. [A host name that was unknown can take longer](decisions.md#28-failures-and-load) |
 | Redis fails while your code runs | The user gets your response. The stage does not count, and the log has an error. The user can repeat it |
 | A lookup finds more than one run, or the values that make a run findable cannot be read | The request is treated as if it had no run. The log says why |
 | Redis restarts without its data | The users have to start their flows again |

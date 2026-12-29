@@ -57,6 +57,7 @@ The first release will be 1.0.0.
 - The log names a stage without a number, and a version with its number and its ID
 - **The earliest and the latest time of a stage are exact when its run is in Redis.** Before, 5 seconds were always tolerated, so an earliest time of up to 5 seconds had no effect. The tolerance stays for a run in the cookie, because the clocks of instances can differ, and for the expiry of every run
 - **A key that is readable text is refused at the start** as not random, for example Base64 of `0123456789abcdef0123456789abcdef`. Create keys with `openssl rand -base64 32`
+- **After an outage of Redis, stages with server-side storage work again within about 5 seconds.** Before, it could take more than 30 seconds. The log no longer has a warning with a stack trace for each attempt to connect
 - Instances that start together do not ask guardian-server again at the same moment, because the pauses between their attempts have a random part. When it is only too busy at first, the log has no warning
 
 ### Fixed

@@ -51,6 +51,9 @@ class RedisFailureTest {
     private static final String ENOUGH_ON_A_BUSY_COMPUTER = "guardian.redis.timeout=1s";
     private static final String FEW_THREADS = "server.tomcat.threads.max=20";
     private static final Duration NORMAL = Duration.ofMillis(500);
+    private static final Duration LONG_OUTAGE = Duration.ofSeconds(20);
+    // The longest pause between two attempts, and some time for a busy computer.
+    private static final Duration LONGEST_RECOVERY = Duration.ofSeconds(8);
 
     private RedisServer redis;
     private BrokenNetwork network;
@@ -213,6 +216,34 @@ class RedisFailureTest {
             // Without a new connection, this would take as long as the operating system waits: about 15 minutes.
             waitUntil(() -> isPaid(application));
             assertThat(network.connections()).isGreaterThan(before);
+        }
+    }
+
+    // Long enough that pauses which double each time would last over 10 seconds more.
+    @Test
+    void whenRedisWasAwayForLong_thenItsStagesWorkSoonAfterItIsBackAndLogStaysShort(CapturedOutput output)
+            throws InterruptedException {
+        try (TestApplication application = start()) {
+            assertThat(isPaid(application)).isTrue();
+            network.cut();
+            long end = System.nanoTime() + LONG_OUTAGE.toNanos();
+            while (System.nanoTime() < end) {
+                assertThat(isPaid(application)).isFalse();
+                Thread.sleep(100);
+            }
+
+            network.repair();
+            long back = System.nanoTime();
+            waitUntil(() -> isPaid(application));
+
+            assertThat(Duration.ofNanos(System.nanoTime() - back)).isLessThan(LONGEST_RECOVERY);
+            // One for each way in which the network ends a connection, and not one for each attempt.
+            assertThat(output.getAll().split("Guardian tries again every 5 seconds", -1).length - 1)
+                    .as("warnings of Guardian")
+                    .isBetween(1, 3);
+            assertThat(output.getAll().split("Cannot reconnect", -1).length - 1)
+                    .as("warnings of Lettuce")
+                    .isLessThanOrEqualTo(1);
         }
     }
 
