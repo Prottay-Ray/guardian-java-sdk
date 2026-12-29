@@ -25,6 +25,7 @@ public final class InMemoryRedis implements ScriptRunner {
     public int saves;
 
     public boolean isDown;
+    public boolean isConnected = true;
     // Changes a script, to show that a test notices it.
     public UnaryOperator<String> change = UnaryOperator.identity();
 
@@ -72,7 +73,7 @@ public final class InMemoryRedis implements ScriptRunner {
 
     @Override
     public boolean isConnected() {
-        return true;
+        return isConnected;
     }
 
     @Override

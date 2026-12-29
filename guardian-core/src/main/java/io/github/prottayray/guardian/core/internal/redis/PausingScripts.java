@@ -94,9 +94,14 @@ final class PausingScripts {
         if (!isFailing()) {
             return;
         }
+        boolean isConnected = runner.isConnected();
+        if (!isConnected) {
+            // The first request with a new connection does not have to wait for the end of the pause.
+            pauseEndsAt.set(nanoTime());
+        }
         long end = pauseEndsAt.get();
         // After a pause, one request tries again. The others still do not wait.
-        if (nanoTime() - end < 0 || !pauseEndsAt.compareAndSet(end, nanoTime() + PAUSE.toNanos())) {
+        if (!isConnected || nanoTime() - end < 0 || !pauseEndsAt.compareAndSet(end, nanoTime() + PAUSE.toNanos())) {
             throw new RedisException(
                     "failed " + FAILURES_BEFORE_PAUSE + " times in a row and is not asked for a moment");
         }

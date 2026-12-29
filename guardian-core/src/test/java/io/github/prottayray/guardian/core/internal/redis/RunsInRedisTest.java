@@ -304,6 +304,22 @@ class RunsInRedisTest {
         pass("pay", "confirm");
     }
 
+    @Test
+    void whenConnectionIsBack_thenNobodyWaitsForTheEndOfThePause() {
+        use(flow(1).stage("book").stage("pay", SERVER));
+        pass("book");
+        world.redis.isDown = true;
+        world.redis.isConnected = false;
+        for (int i = 0; i <= PausingScripts.FAILURES_BEFORE_PAUSE; i++) {
+            assertThat(send("pay").blockedWith()).contains(Verdict.UNAVAILABLE);
+        }
+
+        world.redis.isDown = false;
+        world.redis.isConnected = true;
+
+        pass("pay");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"MONITOR", "CONTEXT_ONLY"})
     void whenFlowIsNotEnforced_thenRedisNeverBlocksRequests(String mode) {
