@@ -20,7 +20,7 @@
  * <p>Nothing here is ever null, unless it says {@code @Nullable}. Packages called {@code internal} are not for
  * applications, and can change in every version.
  *
- * @see <a href="https://github.com/Prottay-Ray/guardian-java-sdk#readme">The documents of the SDK</a>
+ * @see <a href="https://github.com/Prottay-Ray/guardian-java-sdk">The documents of the SDK</a>
  */
 @NullMarked
 package io.github.prottayray.guardian.spring;
