@@ -108,7 +108,7 @@ What has to change then:
 
 | Part | Why |
 |---|---|
-| The code of the core and both starters | Java 11 has no records, no patterns for `instanceof`, no `switch` with a result and no text blocks. Records are most of the work: there are more than 120 |
+| The code of the core and both starters | Java 11 has no records, no patterns for `instanceof`, no `switch` with a result and no text blocks. Records are most of the work: there are almost 100 |
 | `Stream.toList`, `HexFormat`, `RandomGenerator`, `InstantSource`, `CompletableFuture.exceptionallyCompose`, `@Serial` | Newer than Java 11 |
 | Logging with `Logger.atLevel` and `atError` | Spring Boot 2.7 brings SLF4J 1.7, which does not have them |
 | Reading JSON | Spring Boot 2.7 brings Jackson 2.13, which does not limit how deep JSON can be nested. Jackson does so since 2.15, so the SDK then needs its own limit |
