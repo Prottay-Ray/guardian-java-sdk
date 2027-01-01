@@ -9,8 +9,23 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-record SentRunCheck(
-        StageMatcher matcher, RunStore store, StageLocks locks, RunCheck runCheck, RunLookup lookup, Moment moment) {
+final class SentRunCheck {
+
+    private final StageMatcher matcher;
+    private final RunStore store;
+    private final StageLocks locks;
+    private final RunCheck runCheck;
+    private final RunLookup lookup;
+    private final Moment moment;
+
+    SentRunCheck(StageMatcher matcher, RunStore store, RunCheck runCheck, RunLookup lookup, Moment moment) {
+        this.matcher = matcher;
+        this.store = store;
+        this.locks = new StageLocks(store);
+        this.runCheck = runCheck;
+        this.lookup = lookup;
+        this.moment = moment;
+    }
 
     Optional<FlowResult> check(Flow flow, FoundRun found) {
         FlowVersion version = Optional.ofNullable(found.flowVersionId())
@@ -21,7 +36,7 @@ record SentRunCheck(
         }
         StageMatcher.Matches matches = matcher.find(version);
         if (matches.error() != null) {
-            return NewRuns.matcherFailed(flow, matches.error()).map(result -> result.ofVersion(version.number()));
+            return MatcherFailure.refuse(flow, matches.error()).map(result -> result.ofVersion(version.number()));
         }
         List<Stage> candidates = matches.stages().stream()
                 .filter(stage -> stage.findsRunFromClient() || stage.startsRun() && version.hasPredecessor(stage))

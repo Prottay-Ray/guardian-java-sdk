@@ -26,7 +26,7 @@ public final class RequestCheck {
         this.newRuns = new NewRuns(request, matcher, locks, owners, now);
         RunCheck runCheck = new RunCheck(request, newRuns, owners);
         this.lookup = new RunLookup(request, matcher, store, locks, runCheck);
-        this.sentRunCheck = new SentRunCheck(matcher, store, locks, runCheck, lookup, moment);
+        this.sentRunCheck = new SentRunCheck(matcher, store, runCheck, lookup, moment);
     }
 
     /*

@@ -24,9 +24,17 @@ import org.jspecify.annotations.Nullable;
  * last: the settings to go on with, or null
  * isLoaded: whether a version is there. guardian-server may not deliver those of an older setting any more
  */
-record SettingsReader(@Nullable FlowSettings last, Predicate<UUID> isLoaded) {
+final class SettingsReader {
 
     private static final String VERSION_IDS = "versionIds";
+
+    private final @Nullable FlowSettings last;
+    private final Predicate<UUID> isLoaded;
+
+    SettingsReader(@Nullable FlowSettings last, Predicate<UUID> isLoaded) {
+        this.last = last;
+        this.isLoaded = isLoaded;
+    }
 
     // Throws when something is wrong that affects all flows.
     FlowSettings read(DeliveredSettings delivered) throws JsonException {

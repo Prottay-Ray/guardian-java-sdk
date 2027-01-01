@@ -7,7 +7,15 @@ import io.github.prottayray.guardian.spring.internal.TimeListener;
 import java.time.Duration;
 import java.util.List;
 
-public record TimedScripts(ScriptRunner runner, TimeListener listener) implements ScriptRunner {
+public final class TimedScripts implements ScriptRunner {
+
+    private final ScriptRunner runner;
+    private final TimeListener listener;
+
+    public TimedScripts(ScriptRunner runner, TimeListener listener) {
+        this.runner = runner;
+        this.listener = listener;
+    }
 
     @Override
     public List<String> run(Script script, List<String> keys, List<String> arguments) throws RedisException {

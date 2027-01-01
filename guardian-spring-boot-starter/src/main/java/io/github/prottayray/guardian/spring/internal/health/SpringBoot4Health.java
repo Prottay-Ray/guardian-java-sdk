@@ -3,7 +3,13 @@ package io.github.prottayray.guardian.spring.internal.health;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 
-public record SpringBoot4Health(GuardianHealth guardian) implements HealthIndicator {
+public final class SpringBoot4Health implements HealthIndicator {
+
+    private final GuardianHealth guardian;
+
+    public SpringBoot4Health(GuardianHealth guardian) {
+        this.guardian = guardian;
+    }
 
     @Override
     public Health health() {

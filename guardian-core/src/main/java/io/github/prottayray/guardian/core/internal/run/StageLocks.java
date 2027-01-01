@@ -4,7 +4,13 @@ import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.NamedStage;
 import org.jspecify.annotations.Nullable;
 
-record StageLocks(RunStore store) {
+final class StageLocks {
+
+    private final RunStore store;
+
+    StageLocks(RunStore store) {
+        this.store = store;
+    }
 
     // A request that is refused anyway writes nothing.
     FlowResult lock(FlowResult result) throws RunLockException {

@@ -9,7 +9,13 @@ import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import java.util.List;
 import java.util.Set;
 
-record UserFlows(ConfigurationSource source) {
+final class UserFlows {
+
+    private final ConfigurationSource source;
+
+    UserFlows(ConfigurationSource source) {
+        this.source = source;
+    }
 
     // An empty name means the only flow.
     Flow choose(String name) {

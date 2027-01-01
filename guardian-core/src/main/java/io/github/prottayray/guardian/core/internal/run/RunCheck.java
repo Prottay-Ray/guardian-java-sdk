@@ -9,7 +9,25 @@ import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-record RunCheck(Map<String, ?> request, NewRuns newRuns, RunOwners owners) {
+final class RunCheck {
+
+    private final Map<String, ?> request;
+    private final NewRuns newRuns;
+    private final RunOwners owners;
+
+    RunCheck(Map<String, ?> request, NewRuns newRuns, RunOwners owners) {
+        this.request = request;
+        this.newRuns = newRuns;
+        this.owners = owners;
+    }
+
+    NewRuns newRuns() {
+        return newRuns;
+    }
+
+    RunOwners owners() {
+        return owners;
+    }
 
     StageCandidates candidates(FlowVersion version, Run run, @Nullable RunLock lock, boolean isLookedUp) {
         return new StageCandidates(version, run, lock, owners.after(run, isLookedUp), isLookedUp);

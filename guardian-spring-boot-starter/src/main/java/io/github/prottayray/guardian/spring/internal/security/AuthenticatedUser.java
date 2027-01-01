@@ -8,7 +8,13 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
 
 // The user whom Spring Security has found before.
-public record AuthenticatedUser(SecurityContextHolderStrategy contexts) implements RunOwnerProvider {
+public final class AuthenticatedUser implements RunOwnerProvider {
+
+    private final SecurityContextHolderStrategy contexts;
+
+    public AuthenticatedUser(SecurityContextHolderStrategy contexts) {
+        this.contexts = contexts;
+    }
 
     @Override
     public Optional<String> ownerOf(HttpServletRequest request) {

@@ -1,16 +1,28 @@
 package io.github.prottayray.guardian.core.internal.run;
 
-import io.github.prottayray.guardian.core.internal.configuration.EnforcementMode;
 import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.FlowVersion;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
-import io.github.prottayray.guardian.core.internal.expression.ExpressionException;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, RunOwners owners, Instant now) {
+final class NewRuns {
+
+    private final Map<String, ?> request;
+    private final StageMatcher matcher;
+    private final StageLocks locks;
+    private final RunOwners owners;
+    private final Instant now;
+
+    NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, RunOwners owners, Instant now) {
+        this.request = request;
+        this.matcher = matcher;
+        this.locks = locks;
+        this.owners = owners;
+        this.now = now;
+    }
 
     // Empty when nothing protects the request.
     Optional<FlowResult> startOr(Flow flow, Problem problem) {
@@ -42,16 +54,13 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
         }
         StageMatcher.Matches matches = matcher.find(version);
         if (matches.error() != null) {
-            return matcherFailed(flow, matches.error()).map(refused -> decided(flow, refused));
+            return MatcherFailure.refuse(flow, matches.error()).map(refused -> decided(flow, refused));
         }
         return matches.stages().stream()
                 .filter(Stage::startsRun)
                 .findFirst()
                 .map(stage -> new StageCheck(request, now)
-                        .check(
-                                flow,
-                                StageExecution.first(
-                                        version, stage, owners.caller().owner())));
+                        .check(flow, StageExecution.first(version, stage, owners.ofNewRun())));
     }
 
     // Empty when the request is no stage of the version for new runs. Then nothing protects it any more.
@@ -81,22 +90,12 @@ record NewRuns(Map<String, ?> request, StageMatcher matcher, StageLocks locks, R
     private Optional<FlowResult> uncheckable(Flow flow) {
         StageMatcher.Uncheckable found = matcher.findUncheckable(flow.uncheckableStages());
         if (found.error() != null) {
-            return matcherFailed(flow, found.error());
+            return MatcherFailure.refuse(flow, found.error());
         }
         return Optional.ofNullable(found.stage()).map(stage -> FlowResult.uncheckable(flow, stage));
     }
 
     private FlowResult decided(Flow flow, FlowResult result) {
         return flow.versionForNewRuns().map(result::forNewRuns).orElse(result);
-    }
-
-    static Optional<FlowResult> matcherFailed(Flow flow, ExpressionException error) {
-        return flow.enforcementMode() == EnforcementMode.CONTEXT_ONLY
-                ? Optional.empty()
-                : Optional.of(FlowResult.withoutRun(flow, StageCheck.verdictFor(error), matcherProblem(error), null));
-    }
-
-    static Problem matcherProblem(ExpressionException error) {
-        return new Problem(Rule.MATCHER, "a request matcher failed. " + error.getMessage());
     }
 }

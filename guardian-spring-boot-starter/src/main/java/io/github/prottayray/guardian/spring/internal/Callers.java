@@ -8,7 +8,13 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 // provider is null when the application does not say who its users are.
-public record Callers(@Nullable RunOwnerProvider provider) {
+public final class Callers {
+
+    private final @Nullable RunOwnerProvider provider;
+
+    public Callers(@Nullable RunOwnerProvider provider) {
+        this.provider = provider;
+    }
 
     Caller of(HttpServletRequest request) {
         return provider == null ? Caller.notAsked() : Caller.from(() -> ask(provider, request));

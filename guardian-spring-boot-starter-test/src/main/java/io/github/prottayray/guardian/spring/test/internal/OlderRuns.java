@@ -13,7 +13,17 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 // A clock that a test moves would make the runs of all other tests older at the same time.
-record OlderRuns(RedisAge redis, KeyRing cookieKeys, KeyRing redisKeys) {
+final class OlderRuns {
+
+    private final RedisAge redis;
+    private final KeyRing cookieKeys;
+    private final KeyRing redisKeys;
+
+    OlderRuns(RedisAge redis, KeyRing cookieKeys, KeyRing redisKeys) {
+        this.redis = redis;
+        this.cookieKeys = cookieKeys;
+        this.redisKeys = redisKeys;
+    }
 
     // Returns the new value of the cookie. When the run is in Redis, it becomes older there.
     String makeOlder(KeyScope scope, long flowId, String cookie, Duration duration) {

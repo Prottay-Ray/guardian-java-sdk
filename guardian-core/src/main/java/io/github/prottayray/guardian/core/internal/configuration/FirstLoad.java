@@ -10,17 +10,28 @@ import java.util.random.RandomGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-record FirstLoad(
-        ConfigurationLoader loader,
-        RefreshHistory history,
-        FailureReport report,
-        Clock clock,
-        RandomGenerator random,
-        Sleeper sleeper) {
+final class FirstLoad {
 
     private static final Logger LOG = LoggerFactory.getLogger(ConfigurationRefresher.class);
     // A restart must not take much longer than usual while guardian-server is away.
     private static final Duration LONGEST_WAIT_WITH_FLOWS = Duration.ofSeconds(10);
+
+    private final ConfigurationLoader loader;
+    private final RefreshHistory history;
+    private final FailureReport report;
+    private final Clock clock;
+    private final RandomGenerator random;
+    private final Sleeper sleeper;
+
+    FirstLoad(
+            ConfigurationLoader loader, RefreshHistory history, FailureReport report, Timing timing, Sleeper sleeper) {
+        this.loader = loader;
+        this.history = history;
+        this.report = report;
+        this.clock = timing.clock();
+        this.random = timing.random();
+        this.sleeper = sleeper;
+    }
 
     void run(Duration timeout) throws ConfigurationLoadException {
         Instant begin = clock.instant();

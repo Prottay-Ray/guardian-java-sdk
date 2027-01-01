@@ -7,7 +7,15 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 // maxServerSide is the largest context with server-side storage, in bytes of JSON.
-public record ContextSize(RunCookies cookies, int maxServerSide) {
+public final class ContextSize {
+
+    private final RunCookies cookies;
+    private final int maxServerSide;
+
+    public ContextSize(RunCookies cookies, int maxServerSide) {
+        this.cookies = cookies;
+        this.maxServerSide = maxServerSide;
+    }
 
     // The message of the exception has everything that helps to find the reason, except the values.
     public void requireFits(long flowId, Run run, String stage) {

@@ -12,7 +12,15 @@ import java.util.List;
  * Reads from a version that cannot be used which requests are its stages. guardian-server promises that the fields for
  * this mean the same in all of 1.x, whatever rules a version needs.
  */
-record StageRecognizer(String serviceName, SharedExpressions expressions) {
+final class StageRecognizer {
+
+    private final String serviceName;
+    private final SharedExpressions expressions;
+
+    StageRecognizer(String serviceName, SharedExpressions expressions) {
+        this.serviceName = serviceName;
+        this.expressions = expressions;
+    }
 
     Result recognize(JsonObject version) {
         List<JsonObject> delivered;

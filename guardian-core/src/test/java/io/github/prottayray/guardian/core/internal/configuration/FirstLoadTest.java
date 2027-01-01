@@ -65,8 +65,9 @@ class FirstLoadTest {
         List<Long> attempts = new ArrayList<>();
         ConfigurationLoader loader = new ConfigurationLoader(
                 new BusyServer(() -> attempts.add(clock.millis())), List.of(), false, Set.of(), clock);
+        Timing timing = new Timing(clock, random, Timing::newExecutor);
         FirstLoad firstLoad =
-                new FirstLoad(loader, new RefreshHistory(), new FailureReport(TIMEOUT), clock, random, clock::sleep);
+                new FirstLoad(loader, new RefreshHistory(), new FailureReport(TIMEOUT), timing, clock::sleep);
 
         assertThatExceptionOfType(ConfigurationLoadException.class).isThrownBy(() -> firstLoad.run(timeout));
         return attempts;

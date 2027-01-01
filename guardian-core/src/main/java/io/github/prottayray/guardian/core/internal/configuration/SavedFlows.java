@@ -9,7 +9,15 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
-record SavedFlows(ConfigurationBackup backup, LoadedVersions versions) {
+final class SavedFlows {
+
+    private final ConfigurationBackup backup;
+    private final LoadedVersions versions;
+
+    SavedFlows(ConfigurationBackup backup, LoadedVersions versions) {
+        this.backup = backup;
+        this.versions = versions;
+    }
 
     /*
      * The newest that can be used. Empty when there are none. Whatever is wrong with them, guardian-server can still

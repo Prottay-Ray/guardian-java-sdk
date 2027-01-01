@@ -14,7 +14,29 @@ import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-record RunStorage(RunCookies cookies, RunStore store, ContextSize contextSize) {
+final class RunStorage {
+
+    private final RunCookies cookies;
+    private final RunStore store;
+    private final ContextSize contextSize;
+
+    RunStorage(RunCookies cookies, RunStore store, ContextSize contextSize) {
+        this.cookies = cookies;
+        this.store = store;
+        this.contextSize = contextSize;
+    }
+
+    RunCookies cookies() {
+        return cookies;
+    }
+
+    RunStore store() {
+        return store;
+    }
+
+    ContextSize contextSize() {
+        return contextSize;
+    }
 
     // Returns what to do with the cookie, if anything. Redis comes first, because the cookie must never be ahead of it.
     Optional<CookieChange> moveOn(

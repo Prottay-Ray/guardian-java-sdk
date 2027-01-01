@@ -9,10 +9,17 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 // Decision 4 has the reasons. lastUsed is the version that new runs of this instance used so far, or null.
-record VersionChoice(
-        FlowSetting setting,
-        Map<UUID, CompiledVersion> versions,
-        @Nullable FlowVersion lastUsed) {
+final class VersionChoice {
+
+    private final FlowSetting setting;
+    private final Map<UUID, CompiledVersion> versions;
+    private final @Nullable FlowVersion lastUsed;
+
+    VersionChoice(FlowSetting setting, Map<UUID, CompiledVersion> versions, @Nullable FlowVersion lastUsed) {
+        this.setting = setting;
+        this.versions = versions;
+        this.lastUsed = lastUsed;
+    }
 
     VersionForNewRuns choose() {
         if (setting.versionsForNewRuns().isEmpty()) {

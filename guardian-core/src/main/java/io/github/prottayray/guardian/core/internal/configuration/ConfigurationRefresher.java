@@ -55,7 +55,7 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         this.thread = new RefreshThread(timing);
         this.quickRefreshes = new QuickRefreshes(settings.hasServerSideStorage(), timing.random());
         this.report = new FailureReport(settings.interval());
-        this.firstLoad = new FirstLoad(loader, history, report, clock, timing.random(), Thread::sleep);
+        this.firstLoad = new FirstLoad(loader, history, report, timing, Thread::sleep);
     }
 
     @Override

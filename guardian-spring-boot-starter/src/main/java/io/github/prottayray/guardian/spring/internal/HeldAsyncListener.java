@@ -5,7 +5,15 @@ import jakarta.servlet.AsyncListener;
 import java.io.IOException;
 
 // Gives a listener of the application the context that sends the held response, instead of the one of the server.
-record HeldAsyncListener(AsyncListener listener, HeldAsyncContext context) implements AsyncListener {
+final class HeldAsyncListener implements AsyncListener {
+
+    private final AsyncListener listener;
+    private final HeldAsyncContext context;
+
+    HeldAsyncListener(AsyncListener listener, HeldAsyncContext context) {
+        this.listener = listener;
+        this.context = context;
+    }
 
     @Override
     public void onComplete(AsyncEvent event) throws IOException {
@@ -26,7 +34,7 @@ record HeldAsyncListener(AsyncListener listener, HeldAsyncContext context) imple
     public void onStartAsync(AsyncEvent event) throws IOException {
         // This event has the new context, which the listener can be added to.
         AsyncEvent next = new AsyncEvent(
-                new HeldAsyncContext(event.getAsyncContext(), context.response(), context.thread()),
+                context.of(event.getAsyncContext()),
                 event.getSuppliedRequest(),
                 event.getSuppliedResponse(),
                 event.getThrowable());

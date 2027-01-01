@@ -10,10 +10,29 @@ import java.io.IOException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-// Sends the held response before a request ends without coming back to the filter.
-record HeldAsyncContext(AsyncContext context, HeldResponse response, RequestThread thread) implements AsyncContext {
+/*
+ * Sends the held response before a request ends without coming back to the filter. The Servlet API decides how many
+ * methods there are.
+ */
+@SuppressWarnings("PMD.TooManyMethods")
+final class HeldAsyncContext implements AsyncContext {
 
     private static final Logger LOG = LoggerFactory.getLogger(HeldAsyncContext.class);
+
+    private final AsyncContext context;
+    private final HeldResponse response;
+    private final RequestThread thread;
+
+    HeldAsyncContext(AsyncContext context, HeldResponse response, RequestThread thread) {
+        this.context = context;
+        this.response = response;
+        this.thread = thread;
+    }
+
+    // The same for a request that became asynchronous once more.
+    HeldAsyncContext of(AsyncContext next) {
+        return new HeldAsyncContext(next, response, thread);
+    }
 
     @Override
     public void complete() {

@@ -106,6 +106,10 @@ The versions of all libraries are locked, so every build uses the same ones and 
 - CEL has the same version as in guardian-server, so that both understand the same expressions. Change both together. A new library inside the jar also belongs in `THIRD-PARTY-NOTICES.txt`.
 - Dependabot suggests updates once a week. Run the command above on its branch when a lock file is not up to date. Actions are pinned to a commit.
 
+## Records
+
+A record carries data, and can have methods about this data. What works with other objects is a final class with private fields, also when a record would be shorter. A bundle of parameters, such as `StorageSettings`, is data too.
+
 ## Null
 
 Every package is `@NullMarked`, so nothing is null unless it says `@Nullable`. NullAway checks this for the production code. It needs Java 25, which Gradle downloads when the computer does not have it. The SDK itself is still compiled with Java 17.

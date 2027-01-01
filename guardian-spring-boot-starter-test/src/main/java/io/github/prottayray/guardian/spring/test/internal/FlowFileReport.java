@@ -9,7 +9,13 @@ import org.springframework.context.event.ContextRefreshedEvent;
  * Stops the test when an expression in a file does not compile. A real application goes on without the flow, but a test
  * would then check nothing.
  */
-record FlowFileReport(BeanFactory beans) implements ApplicationListener<ContextRefreshedEvent> {
+final class FlowFileReport implements ApplicationListener<ContextRefreshedEvent> {
+
+    private final BeanFactory beans;
+
+    FlowFileReport(BeanFactory beans) {
+        this.beans = beans;
+    }
 
     @Override
     public void onApplicationEvent(ContextRefreshedEvent event) {

@@ -12,9 +12,17 @@ import java.util.Optional;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-record StageReader(String serviceName, SharedExpressions expressions) {
+final class StageReader {
 
     private static final String CONTEXT_KEYS = "contextKeys";
+
+    private final String serviceName;
+    private final SharedExpressions expressions;
+
+    StageReader(String serviceName, SharedExpressions expressions) {
+        this.serviceName = serviceName;
+        this.expressions = expressions;
+    }
 
     Stage read(JsonObject stage, boolean hasSuccessor) throws JsonException, UnusableVersionException {
         String name = stage.required("name", JsonType.TEXT);

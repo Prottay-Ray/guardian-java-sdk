@@ -8,11 +8,21 @@ import java.time.Duration;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-record FlowStageCheck(FileFlow flow, FileStage stage, List<String> problems) {
+final class FlowStageCheck {
 
     private static final int DAYS_OF_RUN = 30;
     private static final long LONGEST_RUN_MS = Duration.ofDays(DAYS_OF_RUN).toMillis();
     private static final long LONGEST_IN_COOKIE_MS = Duration.ofDays(1).toMillis();
+
+    private final FileFlow flow;
+    private final FileStage stage;
+    private final List<String> problems;
+
+    FlowStageCheck(FileFlow flow, FileStage stage, List<String> problems) {
+        this.flow = flow;
+        this.stage = stage;
+        this.problems = problems;
+    }
 
     void check() {
         checkPolicy();

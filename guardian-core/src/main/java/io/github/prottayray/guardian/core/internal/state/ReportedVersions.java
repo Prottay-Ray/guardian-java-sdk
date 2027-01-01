@@ -12,11 +12,19 @@ import org.jspecify.annotations.Nullable;
  * A new version waits until every instance has reported it, so those that wait come first, and then the published ones.
  * With the others, going back to an older version starts at once.
  */
-record ReportedVersions(UnhandledStages unhandledStages, StageMatches matches) {
+final class ReportedVersions {
 
     private static final int WAITING = 0;
     private static final int PUBLISHED = 1;
     private static final int OTHERS = 2;
+
+    private final UnhandledStages unhandledStages;
+    private final StageMatches matches;
+
+    ReportedVersions(UnhandledStages unhandledStages, StageMatches matches) {
+        this.unhandledStages = unhandledStages;
+        this.matches = matches;
+    }
 
     // Begins with those that matter most, because a report has room for only so many.
     List<InstanceState.Version> of(Configuration configuration) {

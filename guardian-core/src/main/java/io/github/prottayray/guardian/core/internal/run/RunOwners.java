@@ -8,9 +8,17 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 
 // Decision 23 has the rules.
-public record RunOwners(Caller caller, LimitedLog log) {
+public final class RunOwners {
 
     private static final Logger LOG = LoggerFactory.getLogger(RunOwners.class);
+
+    private final Caller caller;
+    private final LimitedLog log;
+
+    public RunOwners(Caller caller, LimitedLog log) {
+        this.caller = caller;
+        this.log = log;
+    }
 
     // Returns why this is not possible, or null.
     @Nullable String identifyCaller(Flow flow) {
@@ -44,6 +52,11 @@ public record RunOwners(Caller caller, LimitedLog log) {
         return caller.owner().equals(run.owner())
                 ? null
                 : new Problem(Rule.OWNER, "its run belongs to another user than the one who is signed in");
+    }
+
+    // Null for nobody.
+    @Nullable Owner ofNewRun() {
+        return caller.owner();
     }
 
     // A lookup gives the run to nobody, because everybody can guess a value.
