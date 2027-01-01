@@ -118,6 +118,10 @@ public final class TestApplication implements AutoCloseable {
         server.publish(flows.toArray(SampleFlow[]::new));
     }
 
+    public List<FakeGuardianServer.Request> requestsToServer() {
+        return server.requests();
+    }
+
     public List<String> reports() {
         return server.reports();
     }

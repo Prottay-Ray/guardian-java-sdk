@@ -35,7 +35,7 @@ import org.springframework.core.env.Environment;
             "org.springframework.boot.actuate.autoconfigure.metrics.CompositeMeterRegistryAutoConfiguration",
             "org.springframework.boot.micrometer.metrics.autoconfigure.CompositeMeterRegistryAutoConfiguration"
         })
-@Import(ReactiveApplicationCheck.class)
+@Import({ReactiveApplicationCheck.class, SwitchedOffWarning.class})
 class GuardianAutoConfiguration {
 
     // Always there, so that code which uses it also runs without Guardian.

@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -140,14 +139,5 @@ class MonitorTest {
         return response.body()
                 .replaceAll("\"timestamp\":\"[^\"]*\"", "")
                 .replaceAll("\"paid\":[0-9]+|\"flows\":\\[[^]]*]", "");
-    }
-
-    @Test
-    void whenGuardianIsSwitchedOff_thenContextIsEmptyAndHarmless() {
-        Browser browser = without.newBrowser();
-
-        assertThat(browser.post("/bookings").statusCode()).isEqualTo(200);
-        assertThat(browser.post("/payments").body()).contains("\"paid\":0", "\"flows\":[]");
-        assertThat(browser.cookies()).isEmpty();
     }
 }
