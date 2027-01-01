@@ -1,4 +1,4 @@
-package io.github.prottayray.guardian.core.internal.configuration;
+package io.github.prottayray.guardian.core.internal.saved;
 
 import java.io.IOException;
 import java.util.Optional;

@@ -1,10 +1,10 @@
 package io.github.prottayray.guardian.spring.boot;
 
 import io.github.prottayray.guardian.core.internal.client.ServerConnection;
-import io.github.prottayray.guardian.core.internal.configuration.ConfigurationFile;
-import io.github.prottayray.guardian.core.internal.configuration.ConfigurationFormat;
-import io.github.prottayray.guardian.core.internal.configuration.ConfigurationStore;
 import io.github.prottayray.guardian.core.internal.redis.RedisStores;
+import io.github.prottayray.guardian.core.internal.saved.ConfigurationFile;
+import io.github.prottayray.guardian.core.internal.saved.ConfigurationFormat;
+import io.github.prottayray.guardian.core.internal.saved.ConfigurationStore;
 import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;

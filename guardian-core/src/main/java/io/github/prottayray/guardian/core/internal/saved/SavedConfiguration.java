@@ -1,4 +1,4 @@
-package io.github.prottayray.guardian.core.internal.configuration;
+package io.github.prottayray.guardian.core.internal.saved;
 
 import io.github.prottayray.guardian.core.internal.client.DeliveredSettings;
 import java.time.Instant;

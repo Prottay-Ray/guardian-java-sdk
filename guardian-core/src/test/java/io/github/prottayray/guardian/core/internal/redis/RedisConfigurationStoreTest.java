@@ -4,12 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIOException;
 
 import io.github.prottayray.guardian.core.internal.client.DeliveredSettings;
-import io.github.prottayray.guardian.core.internal.configuration.ConfigurationFormat;
-import io.github.prottayray.guardian.core.internal.configuration.SavedConfiguration;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
 import io.github.prottayray.guardian.core.internal.json.JsonObject;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
+import io.github.prottayray.guardian.core.internal.saved.ConfigurationFormat;
+import io.github.prottayray.guardian.core.internal.saved.SavedConfiguration;
 import io.github.prottayray.guardian.fixture.InMemoryRedis;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

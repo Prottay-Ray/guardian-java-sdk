@@ -1,8 +1,8 @@
 package io.github.prottayray.guardian.core.internal.redis;
 
-import io.github.prottayray.guardian.core.internal.configuration.ConfigurationFormat;
-import io.github.prottayray.guardian.core.internal.configuration.ConfigurationStore;
-import io.github.prottayray.guardian.core.internal.configuration.SavedConfiguration;
+import io.github.prottayray.guardian.core.internal.saved.ConfigurationFormat;
+import io.github.prottayray.guardian.core.internal.saved.ConfigurationStore;
+import io.github.prottayray.guardian.core.internal.saved.SavedConfiguration;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;

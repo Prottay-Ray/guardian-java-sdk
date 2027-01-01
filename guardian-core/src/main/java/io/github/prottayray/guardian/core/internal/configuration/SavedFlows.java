@@ -2,6 +2,7 @@ package io.github.prottayray.guardian.core.internal.configuration;
 
 import io.github.prottayray.guardian.core.internal.client.DeliveredSettings;
 import io.github.prottayray.guardian.core.internal.json.JsonException;
+import io.github.prottayray.guardian.core.internal.saved.SavedConfiguration;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;

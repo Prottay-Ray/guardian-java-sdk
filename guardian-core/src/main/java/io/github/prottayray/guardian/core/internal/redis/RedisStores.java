@@ -1,7 +1,5 @@
 package io.github.prottayray.guardian.core.internal.redis;
 
-import io.github.prottayray.guardian.core.internal.configuration.ConfigurationFormat;
-import io.github.prottayray.guardian.core.internal.configuration.ConfigurationStore;
 import io.github.prottayray.guardian.core.internal.expression.ValueGroup;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
@@ -13,6 +11,8 @@ import io.github.prottayray.guardian.core.internal.run.RunReference;
 import io.github.prottayray.guardian.core.internal.run.RunStore;
 import io.github.prottayray.guardian.core.internal.run.RunStores;
 import io.github.prottayray.guardian.core.internal.run.Verdict;
+import io.github.prottayray.guardian.core.internal.saved.ConfigurationFormat;
+import io.github.prottayray.guardian.core.internal.saved.ConfigurationStore;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

@@ -6,6 +6,8 @@ import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadExcep
 import io.github.prottayray.guardian.core.internal.client.Connections;
 import io.github.prottayray.guardian.core.internal.key.KeyRing;
 import io.github.prottayray.guardian.core.internal.key.TestKeys;
+import io.github.prottayray.guardian.core.internal.saved.ConfigurationFile;
+import io.github.prottayray.guardian.core.internal.saved.ConfigurationFormat;
 import io.github.prottayray.guardian.fixture.FakeGuardianServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.io.IOException;

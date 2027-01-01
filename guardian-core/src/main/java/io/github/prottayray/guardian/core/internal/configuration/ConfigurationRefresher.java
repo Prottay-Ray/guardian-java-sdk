@@ -3,6 +3,7 @@ package io.github.prottayray.guardian.core.internal.configuration;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationDelivery;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
+import io.github.prottayray.guardian.core.internal.saved.ConfigurationStore;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

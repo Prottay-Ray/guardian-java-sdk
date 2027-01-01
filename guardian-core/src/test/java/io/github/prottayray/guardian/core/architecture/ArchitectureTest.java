@@ -64,7 +64,7 @@ class ArchitectureTest {
     void whenRulesAreChecked_thenTheyDoNotKnowWhereRunsAre() {
         noClasses()
                 .that()
-                .resideInAnyPackage("..internal.run..", "..internal.configuration..")
+                .resideInAnyPackage("..internal.run..", "..internal.configuration..", "..internal.saved..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage("..internal.redis..", "..internal.cookie..")

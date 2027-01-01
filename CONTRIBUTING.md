@@ -12,7 +12,8 @@ These rules keep the code easy to read and to change. The build enforces most of
 | `json` | Reading JSON strictly |
 | `log` | Limits how often requests can write the same to the log |
 | `expression` | Compiling and running CEL expressions |
-| `configuration` | The compiled configuration, its refresh in the background, and the saved copy in a file |
+| `configuration` | The compiled configuration, and its refresh in the background |
+| `saved` | The saved configuration: its format, and the copy in a file |
 | `run` | The rules of a flow: which stage a request is, and whether it may happen now. It knows neither Redis nor cookies, only the interfaces `RunStore`, `RunLock` and `RunSource` |
 | `key` | The keys of the deployment, and those that are derived from them |
 | `seal` | Turns runs into encrypted text and back. Only this package knows Nimbus |
