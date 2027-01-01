@@ -73,4 +73,4 @@ The first release will be 1.0.0.
 - Guardian made up to 170 KB of garbage for each request in an application with many flows, also for requests of no flow. Now it is about 4 KB for those
 - After a failover of Redis without Sentinel, Guardian stayed connected to the old master when that became a replica. No stage with server-side storage worked until a restart. Now Guardian connects again
 - An application that stops and starts again within the same process, for example a test context that Spring Framework 7 pauses, failed to start with a `RejectedExecutionException`. Now its flows are refreshed again, and it keeps the last ones while guardian-server is down
-- After a restart by `spring-boot-devtools`, threads of the connection to guardian-server stayed
+- After a restart by `spring-boot-devtools`, threads of the connection to guardian-server stayed. This could still happen when the application stopped in the middle of a refresh

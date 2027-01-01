@@ -159,6 +159,10 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
             history.failed(Reason.DEFECT);
             LOG.error("Refreshing the Guardian configuration failed unexpectedly", exception);
         } finally {
+            if (!thread.isRunning()) {
+                // After close(), this refresh may have made a new connection, which nobody else would let go of.
+                loader.disconnect();
+            }
             loading.unlock();
         }
     }

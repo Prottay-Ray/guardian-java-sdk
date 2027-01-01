@@ -930,6 +930,27 @@ class ConfigurationRefresherTest {
         });
     }
 
+    // The refresh that is running still wants to load the older version, and gets a new connection for that.
+    @Test
+    void whenRefresherIsClosedBetweenTwoRequests_thenNoThreadOfItsConnectionsStays() throws ConfigurationLoadException {
+        Set<Thread> before = connectionThreads();
+        CountDownLatch closed = new CountDownLatch(1);
+        create(INTERVAL, Duration.ofSeconds(5), true);
+        refresher.start();
+        refresher.tell(configuration -> {
+            refresher.close();
+            closed.countDown();
+        });
+
+        server.publish(versions(8, 11, 12));
+
+        waitUntil(() -> closed.getCount() == 0);
+        waitUntil(() -> {
+            System.gc();
+            return before.containsAll(connectionThreads());
+        });
+    }
+
     private static Set<Thread> connectionThreads() {
         return Thread.getAllStackTraces().keySet().stream()
                 .filter(thread -> thread.getName().endsWith("SelectorManager"))
