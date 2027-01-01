@@ -93,6 +93,19 @@ subprojects {
         options.compilerArgs.addAll(listOf("-parameters", "-Xlint:all,-processing", "-Werror"))
     }
 
+    val mainSources = the<SourceSetContainer>()["main"]
+    val compileApiForJava11 =
+        tasks.register<JavaCompile>("compileApiForJava11") {
+            group = "verification"
+            description =
+                "Fails when the public API needs more than Java 11. docs/decisions.md, number 1, explains why."
+            source = mainSources.java.matching { exclude("**/internal/**", "**/spring/boot/**") }
+            classpath = mainSources.compileClasspath
+            destinationDirectory = layout.buildDirectory.dir("classes/apiForJava11")
+            options.release = 11
+        }
+    tasks.named("check") { dependsOn(compileApiForJava11) }
+
     tasks.withType<Javadoc>().configureEach {
         // Broken references and markup still fail. A missing comment is fine when the name says it all.
         (options as StandardJavadocDocletOptions).addBooleanOption("Xdoclint:all,-missing", true)

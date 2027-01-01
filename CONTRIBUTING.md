@@ -69,6 +69,7 @@ The build needs Java 17, and Docker for the tests with a real Redis. `GUARDIAN_T
 | PMD | Code smells and likely bugs | `config/pmd/ruleset.xml` |
 | ArchUnit | Dependencies between packages, the public API and test names | `ArchitectureTest` in each module |
 | `javac` | Compiler warnings | `-Xlint:all -Werror` |
+| `compileApiForJava11` | A public API that Java 11 can use | [Decision 1](docs/decisions.md#java-11-and-spring-boot-27) |
 
 CI also checks the links between the documents. Run it after you move or rename a heading:
 
@@ -87,6 +88,10 @@ CI also runs all tests with the newest Java that has long-term support. Gradle h
 ```bash
 ./gradlew test boot4Test -PtestJavaVersion=25
 ```
+
+**To support a newer Java,** add it to `matrix.java` in [ci.yml](.github/workflows/ci.yml), and fix what fails. It needs no new module. Versions between two with long-term support are not tested.
+
+**The name of a module never contains a version,** of Java or of Spring Boot. A new module only comes when one jar cannot serve both, and its suffix names the real difference, such as `-javax`. [Decision 1](docs/decisions.md#java-11-and-spring-boot-27) has the names for Java 11, and what has to change for it.
 
 ## Dependencies
 

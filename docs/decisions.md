@@ -12,7 +12,7 @@ These are the choices that the specification leaves open, and those that the ser
 
 | # | Question | Answer | Status |
 |---|---|---|---|
-| [1](#1-supported-platforms) | Which Java and Spring Boot versions? | Java 17, Spring Boot 3 and 4 | Accepted |
+| [1](#1-supported-platforms) | Which Java and Spring Boot versions? | Java 17, Spring Boot 3 and 4. Java 11 with Spring Boot 2.7 can follow | Changed |
 | [2](#2-libraries-in-the-core) | Which libraries may the core bring along? | Jackson 2 streaming, SLF4J and Nimbus JOSE JWT. CEL is inside the jar, under our own package names | Changed |
 | [3](#3-startup-without-a-configuration) | What if no configuration can be loaded at startup? | Start from the newest one that is saved in a file or in Redis, whatever the reason is. Without one, do not start | Changed |
 | [4](#4-outdated-or-broken-configuration) | What if a later refresh fails, or a version is broken? | Keep the last valid one. A broken version affects only its flow | Changed |
@@ -60,7 +60,7 @@ These are the choices that the specification leaves open, and those that the ser
 
 **Agreed:** Java 17 or later, and both Spring Boot 3 and 4, for Servlet applications.
 
-Java 8 was considered for wider adoption and rejected. The SDK's main libraries do run on it, but it would need an older code style, Jackson 2 and a separate starter for Spring Boot 2.
+Java 11 can follow after 1.0, when a real team asks for it. [The plan](#java-11-and-spring-boot-27) keeps the way open.
 
 **How:** one starter supports Spring Boot 3.5, the last 3.x version, and 4.x. It is compiled against 3.5, and every build compiles and runs its tests with both.
 
@@ -76,6 +76,51 @@ These parts differ between 3.5.16 and 4.2.1:
 | `HealthIndicator` | In `spring-boot-actuator` | In `spring-boot-health`, in another package |
 | Jackson | 2 | 3, with 2 still available |
 | Spring Framework | 6.2 | 7.1 |
+
+#### Java 11 and Spring Boot 2.7
+
+Java 11 means Spring Boot 2.7 in practice, because Spring Boot 3 needs Java 17. Spring Boot 2.7 uses `javax.servlet` instead of `jakarta.servlet`, so it needs its own starter.
+
+**Agreed:** nothing of this exists yet, but the names are fixed, because Maven Central never forgets one.
+
+| Module | Java | For |
+|---|---|---|
+| `guardian-core` | 11 | Everybody |
+| `guardian-spring-boot-starter`, `guardian-spring-boot-test` | 17 | Spring Boot with `jakarta.servlet`, as today |
+| `guardian-spring-boot-starter-javax`, `guardian-spring-boot-test-javax` | 11 | Spring Boot 2.7 |
+
+- **There is only one core.** A flow can cross an old and a new service. Both have to read the same cookies and decide in the same way, so the core is never copied.
+- **No name contains a version.** One starter serves Spring Boot 3.5 and 4, and with `boot3` in its name, people on Spring Boot 4 would think that it is not for them. The suffix names the real difference. There is a new name only when one jar cannot serve both.
+- **All modules have the same version number,** and no version or classifier says something about Java.
+- **Packages and classes have the same names in both starters.** A team that upgrades Spring Boot changes the dependency, and `javax` to `jakarta` in its code.
+- **The public API needs nothing newer than Java 11.** The build compiles it for Java 11 and fails otherwise, because a record or a newer type could not be taken back in 1.x.
+- **A newer Java needs no new module,** only one more run of the tests.
+
+**Both starters come from the same source.** The build replaces `jakarta.servlet` with `javax.servlet` and compiles the result for Java 11 and Spring Boot 2.7. Only classes that are really different exist twice. This was tried with a copy of the code, without rewriting it for Java 11. After this replacement, 5 of the 113 files of both modules still needed a small change, and another 5 use SSL bundles. Then 770 of 790 tests passed with Spring Boot 2.7 on Java 17, and 6 were skipped. Of the 14 that failed, 9 only expect something else, such as the name of a bean. The other 5 are in the table below.
+
+**Rejected:**
+
+- A shared module for what needs no Servlet API. The filter and its wrappers are the most delicate part, and would still exist twice. It would also be one more module on Maven Central, compiled against one version of Spring and used with three.
+- Changing the finished jar. It would still need Java 17, and no compiler would see what Spring Boot 2.7 does not have.
+
+What has to change then:
+
+| Part | Why |
+|---|---|
+| The code of the core and both starters | Java 11 has no records, no patterns for `instanceof`, no `switch` with a result and no text blocks. Records are most of the work: there are more than 120 |
+| `Stream.toList`, `HexFormat`, `RandomGenerator`, `InstantSource`, `CompletableFuture.exceptionallyCompose`, `@Serial` | Newer than Java 11 |
+| Logging with `Logger.atLevel` and `atError` | Spring Boot 2.7 brings SLF4J 1.7, which does not have them |
+| Reading JSON | Spring Boot 2.7 brings Jackson 2.13, which does not limit how deep JSON can be nested. Jackson does so since 2.15, so the SDK then needs its own limit |
+| `guardian.redis.ssl.bundle` | SSL bundles exist since Spring Boot 3.1 |
+| The check that Spring Security runs before Guardian | It uses methods that the older `AbstractFilterRegistrationBean` does not have |
+| Metrics, the listener for Redis connections, reading flow files | Newer methods of Micrometer, Lettuce and Spring. Older ones do the same in all versions |
+| `GuardianProperties` | Without records, each version of Spring Boot needs another annotation for the constructor |
+| The search for handlers with lazy beans | With Spring Boot 2.7, it found nothing to report. Why is not known yet |
+| The tests | JUnit 6 needs Java 17 |
+
+CEL with its libraries, Jackson, Nimbus, Lettuce, SLF4J and Micrometer have class files for Java 8.
+
+**Java 8 stays rejected.** It would also need another HTTP client, because that of the JDK is newer.
 
 ### 2. Libraries in the core
 
