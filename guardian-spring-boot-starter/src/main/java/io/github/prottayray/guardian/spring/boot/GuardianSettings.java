@@ -42,6 +42,7 @@ record GuardianSettings(ServerConnection connection, KeyRing keyRing, CookieSett
                         LARGEST_BODY));
         RedisPropertiesCheck.check(properties.redis(), bundles, checker);
         ServerConnection connection = ConnectionFactory.create(properties, checker, applicationName);
+        warnAboutSwitch(properties);
         warnAboutCookies(cookies);
         LOG.info(
                 "Fingerprints of the Guardian keys: {}. They have to be the same in all services of a flow",
@@ -78,6 +79,17 @@ record GuardianSettings(ServerConnection connection, KeyRing keyRing, CookieSett
             checker.report(name, "must be between 1KB and " + largest.toKilobytes() + "KB");
         }
         return (int) size.toBytes();
+    }
+
+    // SwitchCondition has already read the property, but in a native image when that was built.
+    private static void warnAboutSwitch(GuardianProperties properties) {
+        if (!properties.enabled()) {
+            LOG.warn("Guardian is still on, although guardian.enabled says that it is off. This application was"
+                    + " processed ahead of time, as for a native image, and that fixed the property. To stop blocking"
+                    + " now, change the flows to MONITOR or switch them off in the console, or set"
+                    + " guardian.monitored-flows and restart. To switch Guardian off, build the application again with"
+                    + " guardian.enabled=false");
+        }
     }
 
     private static void warnAboutCookies(CookieSettings cookies) {

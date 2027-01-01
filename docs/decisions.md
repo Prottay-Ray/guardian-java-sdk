@@ -1290,6 +1290,8 @@ Whoever decides about Guardian asks first how to get rid of it when it causes tr
 - **There is a warning at every start,** because nothing else shows it: an application without Guardian has no metrics, no health and no report to guardian-server.
 - **Only this application changes.** Its stages no longer move runs on, so other services of the flow block its users. Guardian cannot prevent this, because nobody can tell such a user from one who skipped the stage.
 
+- **In a native image, a warning says that Guardian is still on** when the property is `false` only at the start. Spring chooses the beans when the image is built, so the property comes too late. Somebody in an emergency must not believe that it worked. The start does not fail, because an application that is down is worse than one with Guardian.
+
 An application without a web server never checks requests, so it ignores the property.
 
 **Rejected:** a change without a restart, for the reasons in [decision 40](#40-flows-that-an-application-only-monitors).

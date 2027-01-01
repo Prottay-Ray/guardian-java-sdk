@@ -44,6 +44,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-security")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-web")
+    // Generates and compiles what a native image would contain.
+    testImplementation("org.springframework:spring-core-test")
     /*
      * Applications that Guardian cannot protect. With both, Spring Boot starts a Servlet application. This one only has
      * to be there. No version for Spring Boot 3.5 is without known vulnerabilities.
@@ -78,6 +80,7 @@ dependencies {
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-security")
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-test")
     "boot4TestImplementation"("org.springframework.boot:spring-boot-starter-webmvc")
+    "boot4TestImplementation"("org.springframework:spring-core-test")
     "boot4TestImplementation"("org.springframework:spring-webflux")
     "boot4TestImplementation"("io.lettuce:lettuce-core")
     "boot4TestImplementation"(libs.micrometer.prometheus)

@@ -135,7 +135,7 @@ Guardian is switched off by the property guardian.enabled. No request is checked
 
 To switch Guardian on again, remove the property and restart. Users who did a stage in the meantime have to start the flow again.
 
-**In a native image, the property is fixed when you build it.** Setting it later changes nothing, so build a new image, or use one of the other ways.
+**In a native image, the property is fixed when you build it.** Setting it to `false` later does not switch Guardian off, and a warning at every start says that it is still on. Build a new image with `guardian.enabled=false`, or use one of the other ways. The same is true on the JVM with `spring.aot.enabled=true`.
 
 ## Change the mode of a flow
 
