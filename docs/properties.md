@@ -12,7 +12,7 @@ Every property can also come from an environment variable, such as `GUARDIAN_CRE
 | `guardian.service-name` | `spring.application.name` | Name of this service in the console |
 | `guardian.audience-id` | none | Separates teams that share an environment. Production ignores it |
 | `guardian.instance-id` | host name and a random suffix | Name of this instance in the logs of guardian-server |
-| `guardian.enabled` | `true` | `false` switches Guardian off. The other properties are then not read. `off`, `no` and `0` mean the same, and `true`, `on`, `yes` and `1` the opposite. With any other value, also an empty one, the application does not start |
+| `guardian.enabled` | `true` | `false` [switches Guardian off](operation.md#switch-guardian-off). The other properties are then not read. `off`, `no` and `0` mean the same, and `true`, `on`, `yes` and `1` the opposite. With any other value, also an empty one, the application does not start |
 | `guardian.monitored-flows` | none | IDs of flows that this application never enforces, such as `12,15`. [For an emergency](operation.md#a-flow-blocks-requests-that-it-should-not) |
 | `guardian.run.owner` | none | `authenticated-user` lets a run belong to the user of Spring Security, see [users.md](users.md) |
 | `guardian.cookie.domain` | none | Shares the cookies between the hosts of a domain, see [several-services.md](several-services.md) |

@@ -18,6 +18,7 @@
   <a href="docs/testing.md">Test your application</a> ·
   <a href="docs/properties.md">Properties</a> ·
   <a href="docs/operation.md">Production</a> ·
+  <a href="#switch-it-off">Switch it off</a> ·
   <a href="docs/troubleshooting.md">When something goes wrong</a>
 </p>
 
@@ -88,6 +89,23 @@ A client that pays without a booking gets the status 409 and this answer, or [on
   "code": "FLOW_RUN_NOT_FOUND"
 }
 ```
+
+## Switch it off
+
+**`guardian.enabled=false` stops everything that Guardian does in an application,** after a restart. As an environment variable, it is `GUARDIAN_ENABLED=false`. No request is checked or blocked, there is no connection to guardian-server or Redis, and the other properties do not matter, even when they are wrong. A warning at every start says that Guardian is off.
+
+- **Your code gets no values from earlier requests.** `FlowContext` is still there, but empty, so the `orElseThrow()` above fails. Decide before an emergency what your code does then.
+- **Other services go on enforcing their flows, and block users who did a step here.** To stop a whole flow, use the console, or set the property in all of its services.
+
+Often, a gentler way is enough:
+
+| Way | Applies to | How fast | What stays |
+|---|---|---|---|
+| Change the flow to Monitor in the console | One flow, in all services | Within 30 seconds, no restart | Everything, but nothing is blocked |
+| `guardian.monitored-flows=12` | The flows with these IDs, in this application | After a restart | Everything, but these flows block nothing here |
+| `guardian.enabled=false` | All flows, in this application | After a restart | Nothing |
+
+In a native image, `guardian.enabled` is fixed when you build it. [Switch Guardian off](docs/operation.md#switch-guardian-off) has the details.
 
 ## Quick start
 
@@ -168,7 +186,7 @@ Every property can also be an environment variable, such as `GUARDIAN_CREDENTIAL
 
 **All services of a flow need the same key, and every environment needs its own.** The log shows a fingerprint of it at startup, so you can compare services. [This is how you replace it](docs/operation.md#replace-the-key).
 
-Without guardian-server and these values, the application does not start. To start it before you have them, set the environment variable `GUARDIAN_ENABLED=false`. Nothing is checked then.
+Without guardian-server and these values, the application does not start. To start it before you have them, set the environment variable `GUARDIAN_ENABLED=false`. [Nothing is checked then](#switch-it-off).
 
 Guardian now checks every request that is a stage of a flow. Start a new flow in the mode `MONITOR`: it blocks nothing, and the log says what it would block.
 

@@ -52,6 +52,7 @@ These are the choices that the specification leaves open, and those that the ser
 | [38](#38-other-stores) | Can runs be somewhere else than in Redis? | Not yet. The rules do not know Redis, so another store needs no change to them | Agreed |
 | [39](#39-what-an-instance-reports) | How do people notice that a flow cannot work in an application? | Every instance reports versions that it cannot use, stages without a handler, and stages with requests | Changed |
 | [40](#40-flows-that-an-application-only-monitors) | A flow of another team blocks a service at night. What can its owner do? | Set `guardian.monitored-flows` to the ID of the flow. This application then only monitors it | Agreed |
+| [41](#41-switching-guardian-off) | How does somebody get rid of Guardian in an emergency? | `guardian.enabled=false` and a restart stop everything in this application | Agreed |
 
 ## Configuration
 
@@ -578,7 +579,7 @@ long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
 - `put` fails after the response is on its way, because the value could not be kept any more.
 - Numbers keep their value. A decimal number that a double cannot hold exactly is refused, and so are other types such as `UUID` or a date. The message says to store a text.
 - When enforced flows and others apply, only the enforced ones can make `get` or `put` fail, and their value counts.
-- The bean always exists, also with `guardian.enabled=false`.
+- The bean always exists, also with `guardian.enabled=false` ([decision 41](#41-switching-guardian-off)).
 
 ### 14. Requests at the same time
 
@@ -1276,6 +1277,22 @@ A flow can have stages in services of several teams, and only the managers of it
 `guardian-spring-boot-test` ignores the property. Its flows come from files with IDs of their own, and a test checks what a flow says, also while an application only monitors it.
 
 **Rejected:** a change without a restart, for example through an actuator endpoint. It would be a second way to switch off protection, and it would have to be secured, and each instance would have to be told. **Rejected:** a list of flows to switch off completely. `MONITOR` blocks nothing either, and keeps the context that the application needs.
+
+### 41. Switching Guardian off
+
+Whoever decides about Guardian asks first how to get rid of it when it causes trouble.
+
+**Agreed:** `guardian.enabled=false` stops everything that Guardian does in an application, after a restart. Only an empty `FlowContext` stays, so that code which uses it still starts.
+
+- **The value is read like every Boolean in Spring.** At first, everything except `false` left Guardian on. With `off`, it went on blocking, and nothing said so.
+- **Any other value stops the start,** also an empty one. This is stricter than for an unknown ID in `guardian.monitored-flows`, because nobody can guess what `flase` should do: Guardian would go on although somebody wanted it off, or nobody would check anything because of a typing mistake.
+- **No other property is read,** because a wrong one can be the reason for switching it off.
+- **There is a warning at every start,** because nothing else shows it: an application without Guardian has no metrics, no health and no report to guardian-server.
+- **Only this application changes.** Its stages no longer move runs on, so other services of the flow block its users. Guardian cannot prevent this, because nobody can tell such a user from one who skipped the stage.
+
+An application without a web server never checks requests, so it ignores the property.
+
+**Rejected:** a change without a restart, for the reasons in [decision 40](#40-flows-that-an-application-only-monitors).
 
 ## Changes needed on the server
 

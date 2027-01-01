@@ -22,3 +22,5 @@
 | Guardian itself has a defect | An enforced flow answers 503. All others let the request pass. The log has an error |
 
 **A flow blocks requests that it should not, and nobody can change it in the console?** Set `guardian.monitored-flows` to its ID and restart. [This says how](operation.md#a-flow-blocks-requests-that-it-should-not).
+
+**Guardian itself has to go, at once?** Set `guardian.enabled=false` and restart. [This says what stops, and what other services do then](operation.md#switch-guardian-off).

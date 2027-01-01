@@ -88,4 +88,4 @@ This works for hosts of the same site, such as two names below `example.com`. Fo
 An application with the starter, Spring Boot 4.2 and GraalVM 25 needs no hints for Guardian. Client-side and server-side storage, lookups, health and all messages at startup work as on the JVM. Our build does not test this, so test your own image before you rely on it.
 
 - **With Redis, add `-H:+UnlockExperimentalVMOptions -H:+SharedArenaSupport`** on GraalVM 25. Netty, which Lettuce uses, needs it. Without it, the log has an `UnsupportedFeatureError` when a connection ends.
-- As always with Spring, `guardian.enabled` and `guardian.run.owner` are fixed when you build the image.
+- As always with Spring, `guardian.enabled` and `guardian.run.owner` are fixed when you build the image. So you cannot [switch Guardian off](operation.md#switch-guardian-off) there with a restart.
