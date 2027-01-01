@@ -12,6 +12,8 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -45,6 +47,17 @@ class StartupFailureTest {
                 .contains("Guardian works only in Servlet applications (Spring MVC)")
                 .contains("remove its starter or set guardian.enabled=false")
                 .doesNotContain("guardian.server-url is missing");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"servlet, flase", "servlet, ''", "reactive, flase", "reactive, ''"})
+    void whenSwitchIsNeitherTrueNorFalse_thenMessageSaysWhatIsAllowed(
+            String type, String value, CapturedOutput output) {
+        startApplication("spring.main.web-application-type=" + type, "guardian.enabled=" + value);
+
+        assertThat(output)
+                .contains("- guardian.enabled has the value \"" + value + "\". Set it to true or false")
+                .contains("To run without Guardian, set guardian.enabled=false");
     }
 
     @Test

@@ -9,6 +9,8 @@ import io.github.prottayray.guardian.spring.FlowContext;
 import io.github.prottayray.guardian.spring.test.internal.GuardianCustomizerFactory;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,13 +46,14 @@ class WithoutFlowsTest {
         assertThat(flow.runs()).isEmpty();
     }
 
-    @Test
-    void whenGuardianIsOff_thenFlowsCannotBeUsed() {
+    @ParameterizedTest
+    @ValueSource(strings = {"false", "off"})
+    void whenGuardianIsOff_thenFlowsCannotBeUsed(String value) {
         assertThatThrownBy(() -> new SpringApplicationBuilder(Shop.class)
                         .initializers(context -> new GuardianCustomizerFactory()
                                 .createContextCustomizer(PaymentTest.class, List.of())
                                 .customizeContext(context, null))
-                        .run("--guardian.enabled=false", "--server.port=0"))
+                        .run("--guardian.enabled=" + value, "--server.port=0"))
                 .hasMessageContaining("@GuardianFlows has no effect")
                 .hasMessageContaining("guardian.enabled must not be false");
     }

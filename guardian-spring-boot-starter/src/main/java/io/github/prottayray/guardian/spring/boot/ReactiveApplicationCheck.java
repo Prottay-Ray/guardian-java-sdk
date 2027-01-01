@@ -2,7 +2,6 @@ package io.github.prottayray.guardian.spring.boot;
 
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 
 /*
@@ -10,7 +9,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
  * reasons of their own.
  */
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.REACTIVE)
-@ConditionalOnProperty(name = "guardian.enabled", matchIfMissing = true)
+@ConditionalOnSwitch(on = true)
 class ReactiveApplicationCheck implements BeanFactoryPostProcessor {
 
     @Override

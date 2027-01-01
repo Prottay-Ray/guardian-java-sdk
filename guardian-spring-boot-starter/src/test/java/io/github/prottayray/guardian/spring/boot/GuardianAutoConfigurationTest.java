@@ -9,16 +9,20 @@ import io.github.prottayray.guardian.spring.FlowContext;
 import io.github.prottayray.guardian.spring.TestApplication;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
+import java.util.Map;
 import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.ReactiveWebApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 class GuardianAutoConfigurationTest {
 
@@ -77,11 +81,38 @@ class GuardianAutoConfigurationTest {
         });
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"false", "FALSE", "off", "no", "0", " false "})
+    void whenSpringReadsValueAsFalse_thenOnlyTheContextIsThere(String value) {
+        guardianApplication()
+                .withBean(SimpleMeterRegistry.class)
+                .withPropertyValues("guardian.enabled=" + value, "guardian.redis.host=localhost")
+                .run(context -> assertThat(context.getBeanDefinitionNames())
+                        .filteredOn(name -> name.startsWith("guardian"))
+                        .containsExactlyInAnyOrder("guardianFlowContext", "guardianSecretSanitizer"));
+        new ReactiveWebApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(GuardianAutoConfiguration.class))
+                .withPropertyValues("guardian.enabled=" + value)
+                .run(context -> assertThat(context).hasNotFailed().hasSingleBean(FlowContext.class));
+        assertThat(server.requests()).isEmpty();
+    }
+
     @Test
-    void whenGuardianIsSwitchedOff_thenNoOtherPropertyIsNeeded() {
+    void whenEnvironmentVariableSaysOff_thenGuardianIsSwitchedOff() {
         application()
-                .withPropertyValues("guardian.enabled=false")
+                .withInitializer(context -> context.getEnvironment()
+                        .getPropertySources()
+                        .addFirst(new SystemEnvironmentPropertySource(
+                                "test-systemEnvironment", Map.of("GUARDIAN_ENABLED", "off"))))
                 .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(ConfigurationRefresher.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "on", "yes", "1"})
+    void whenSpringReadsValueAsTrue_thenGuardianRuns(String value) {
+        guardianApplication()
+                .withPropertyValues("guardian.enabled=" + value)
+                .run(context -> assertThat(context).hasNotFailed().hasBean("guardianFilter"));
     }
 
     @Test
@@ -92,14 +123,6 @@ class GuardianAutoConfigurationTest {
                         .hasNotFailed()
                         .hasSingleBean(FlowContext.class)
                         .doesNotHaveBean(ConfigurationRefresher.class));
-    }
-
-    @Test
-    void whenReactiveApplicationSwitchesGuardianOff_thenOnlyTheContextIsThere() {
-        new ReactiveWebApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(GuardianAutoConfiguration.class))
-                .withPropertyValues("guardian.enabled=false")
-                .run(context -> assertThat(context).hasNotFailed().hasSingleBean(FlowContext.class));
     }
 
     @Test
