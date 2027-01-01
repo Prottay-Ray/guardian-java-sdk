@@ -19,6 +19,7 @@ import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.Rule;
+import io.github.prottayray.guardian.core.internal.run.RunLock;
 import io.github.prottayray.guardian.core.internal.run.RunStore;
 import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import io.github.prottayray.guardian.core.internal.saved.ConfigurationFormat;
@@ -27,12 +28,14 @@ import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.lang.reflect.Proxy;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -90,14 +93,38 @@ class DecisionListenerTest {
         }
     }
 
-    private static final class BrokenStores implements RedisStores {
+    // With a list of calls, only saving is broken.
+    private record BrokenStores(List<String> calls) implements RedisStores {
 
         @Override
         public RunStore forScope(KeyScope scope) {
-            return (RunStore) Proxy.newProxyInstance(
-                    RunStore.class.getClassLoader(), new Class<?>[] {RunStore.class}, (proxy, method, arguments) -> {
-                        throw new IllegalStateException("This is a defect");
-                    });
+            return fake(RunStore.class, method -> {
+                if (calls == null) {
+                    throw new IllegalStateException("This is a defect");
+                }
+                return fake(RunLock.class, this::callLock);
+            });
+        }
+
+        private Object callLock(String method) {
+            calls.add(method);
+            return switch (method) {
+                case "save" -> throw new IllegalStateException("This is a defect");
+                case "now" -> Instant.now();
+                case "runId" -> "id";
+                default -> null;
+            };
+        }
+
+        private static <T> T fake(Class<T> type, Function<String, Object> answers) {
+            return type.cast(Proxy.newProxyInstance(
+                    type.getClassLoader(),
+                    new Class<?>[] {type},
+                    (proxy, method, arguments) -> switch (method.getName()) {
+                        case "equals" -> proxy == arguments[0];
+                        case "hashCode" -> 1;
+                        default -> answers.apply(method.getName());
+                    }));
         }
 
         @Override
@@ -186,7 +213,7 @@ class DecisionListenerTest {
 
     @Test
     void whenGuardianHasDefect_thenMonitoredFlowReportsItAndLetsTheRequestPass() {
-        stores = new BrokenStores();
+        stores = new BrokenStores(null);
         use(
                 NORMAL_SIZE,
                 flow(1).mode("MONITOR").stage("book", "storagePolicy", "SERVER").stage("pay"));
@@ -196,11 +223,30 @@ class DecisionListenerTest {
         assertThat(heard).containsExactly("refused UNAVAILABLE");
     }
 
+    // The handler has done its work, so its response counts.
+    @Test
+    void whenSavingHasDefect_thenResponseStaysAndOtherRunMovesOnAndLockEnds() {
+        List<String> calls = new ArrayList<>();
+        stores = new BrokenStores(calls);
+        use(
+                NORMAL_SIZE,
+                new DecisionListener() {},
+                flow(1).stage("book", "storagePolicy", "SERVER").stage("pay"),
+                flow(2).stage("book").stage("rate"));
+        GuardedRequest request = send("book");
+
+        complete(request, 200);
+
+        assertThat(heard).containsExactly("allowed book", "allowed book", "unsaved book", "done book");
+        assertThat(browser).hasSize(1);
+        assertThat(calls).containsSubsequence("save", "release");
+    }
+
     @Test
     void whenDefectHappensForEveryRequest_thenLogHasItsStackTraceOnlyOnce() {
         Logger guardLogger = (Logger) LoggerFactory.getLogger(FlowGuard.class);
         guardLogger.addAppender(lines);
-        stores = new BrokenStores();
+        stores = new BrokenStores(null);
         use(NORMAL_SIZE, flow(1).stage("book", "storagePolicy", "SERVER").stage("pay"));
 
         for (int i = 0; i < 100; i++) {

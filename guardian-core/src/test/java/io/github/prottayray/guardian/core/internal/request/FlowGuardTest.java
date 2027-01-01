@@ -21,8 +21,10 @@ import io.github.prottayray.guardian.core.internal.run.Verdict;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -149,6 +151,41 @@ class FlowGuardTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> context.put("key", value))
                 .withMessageStartingWith("The value for \"key\" cannot be stored in a flow.");
+    }
+
+    @Test
+    void whenValuesAreNestedTooDeeply_thenPutFailsAtOnce() {
+        use(flow(1).stage("book").stage("pay"));
+        RequestContext context = send("book").context();
+        List<Object> itself = new ArrayList<>();
+        itself.add(itself);
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> context.put("key", itself))
+                .withMessageContaining("more than 20 lists or maps inside each other");
+    }
+
+    @Test
+    void whenValueDoesNotHaveTheWantedType_thenOnlyEnforcedFlowFailsAndNobodySeesIt() {
+        use(flow(1).stage("book").stage("pay"));
+        RequestContext context = send("book").context();
+        context.put("text", "private");
+        context.put("large", 1L << 40);
+        context.put("half", 0.5);
+
+        assertThat(context.get("large", BigInteger.class)).contains(BigInteger.ONE.shiftLeft(40));
+        assertThat(context.get("half", double.class)).contains(0.5);
+        for (String key : List.of("text", "large", "half")) {
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> context.get(key, Integer.class))
+                    .withMessageStartingWith("The value for \"" + key + "\" is a ")
+                    .withMessageNotContaining("private");
+        }
+
+        use(flow(1).mode("MONITOR").stage("book").stage("pay"));
+        RequestContext monitored = send("book").context();
+        monitored.put("text", "private");
+        assertThat(monitored.get("text", Integer.class)).isEmpty();
     }
 
     @Test

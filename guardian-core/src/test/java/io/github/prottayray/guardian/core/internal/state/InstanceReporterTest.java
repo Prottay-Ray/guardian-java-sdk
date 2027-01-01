@@ -540,6 +540,27 @@ class InstanceReporterTest {
                 .forEach(known -> known.matchMemory().remember());
     }
 
+    // The thread that reports also refreshes the flows.
+    @Test
+    void whenReportingHasDefect_thenItIsLoggedOnceAndTheNextReportArrives() {
+        reporter = new InstanceReporter(
+                this::receive,
+                "REDIS",
+                () -> {
+                    throw new IllegalStateException("This is a defect");
+                },
+                clock);
+
+        report();
+        report();
+
+        assertThat(received).isEmpty();
+        assertThat(messages())
+                .singleElement()
+                .asString()
+                .startsWith("Reporting the state of this instance failed unexpectedly");
+    }
+
     private List<String> matched() {
         return texts(versions(received.get(received.size() - 1)).get(0).get("matchedStageKeys"));
     }

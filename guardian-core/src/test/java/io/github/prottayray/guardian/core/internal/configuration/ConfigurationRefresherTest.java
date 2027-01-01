@@ -130,6 +130,42 @@ class ConfigurationRefresherTest {
         assertThat(isEnabled()).isTrue();
     }
 
+    // Nobody knows which flow it is, so every one of them could be meant.
+    @Test
+    void whenFlowHasNoId_thenAllFlowsStayAsTheyAre() throws ConfigurationLoadException {
+        start(Duration.ofSeconds(5), true);
+        server.answerNext(200, "application/json", """
+                {"contractVersion": "1", "snapshotId": "broken", "audienceId": null, "flows": [{"enabled": false}],
+                 "environment": {"id": 1, "name": "Development", "type": "DEVELOPMENT"}}""");
+
+        waitUntil(() -> !messages(Level.WARN).isEmpty());
+
+        assertThat(messages(Level.WARN)).singleElement().asString().contains("The configuration cannot be read: ");
+        assertThat(isEnabled()).isTrue();
+    }
+
+    // Nothing would start the refreshes again.
+    @Test
+    void whenRefreshHasDefect_thenTheNextOnesStillCome() throws ConfigurationLoadException {
+        AtomicInteger changes = new AtomicInteger();
+        create(INTERVAL, Duration.ofSeconds(5), true);
+        refresher.tell(configuration -> {
+            if (changes.incrementAndGet() == 2) {
+                throw new IllegalStateException("This is a defect");
+            }
+        });
+        refresher.start();
+        server.publish(SampleFlow.of(1, 10).with("enforcementMode", "\"MONITOR\""));
+        waitUntil(() -> !messages(Level.ERROR).isEmpty());
+
+        server.publish(SampleFlow.of(1, 10).with("enabled", "false"));
+
+        waitUntil(() -> !isEnabled());
+        assertThat(messages(Level.ERROR))
+                .singleElement()
+                .isEqualTo("Refreshing the Guardian configuration failed unexpectedly");
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {429, 503})
     void whenServerIsBusyAtStartup_thenFirstLoadIsTriedAgainWithoutWarning(int status)

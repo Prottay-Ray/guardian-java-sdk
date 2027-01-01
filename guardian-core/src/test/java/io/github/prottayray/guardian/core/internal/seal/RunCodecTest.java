@@ -1,6 +1,7 @@
 package io.github.prottayray.guardian.core.internal.seal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import io.github.prottayray.guardian.core.internal.run.Owner;
@@ -8,6 +9,7 @@ import io.github.prottayray.guardian.core.internal.run.Run;
 import io.github.prottayray.guardian.fixture.SampleFlow;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -44,6 +46,33 @@ class RunCodecTest {
     @Test
     void whenOwnerIsPrinted_thenItsFingerprintIsMissing() {
         assertThat(new Owner("abc") + " " + run(new Owner("abc"))).doesNotContain("abc");
+    }
+
+    @Test
+    void whenServiceHasAudience_thenOnlyItsOwnRunsAreRead() throws UnreadableRunException {
+        RunCodec ofTeam = new RunCodec(new KeyScope(1, "team-a"));
+        byte[] written = ofTeam.write(7, run(null));
+
+        assertThat(ofTeam.read(7, written).run()).isEqualTo(run(null));
+        for (KeyScope other : List.of(new KeyScope(1, "team-b"), new KeyScope(1, null), new KeyScope(2, "team-a"))) {
+            assertRefused(other, 7, new String(written, StandardCharsets.UTF_8), "belongs to another flow");
+        }
+        assertRefused(new KeyScope(1, "team-a"), 8, new String(written, StandardCharsets.UTF_8), "another flow");
+    }
+
+    @Test
+    void whenRunHasAnotherFormat_thenItIsRefusedWithoutShowingIt() {
+        KeyScope scope = new KeyScope(1, null);
+
+        assertRefused(scope, 7, WITHOUT_OWNER.replace("\"f\":1", "\"f\":2"), "another version of the Guardian SDK");
+        assertRefused(scope, 7, WITHOUT_OWNER.replace("\"n\":1", "\"n\":\"x\""), "another version of the Guardian SDK");
+    }
+
+    private static void assertRefused(KeyScope scope, long flowId, String json, String message) {
+        assertThatExceptionOfType(UnreadableRunException.class)
+                .isThrownBy(() -> new RunCodec(scope).read(flowId, json.getBytes(StandardCharsets.UTF_8)))
+                .withMessageContaining(message)
+                .withNoCause();
     }
 
     private String write(Run run) {

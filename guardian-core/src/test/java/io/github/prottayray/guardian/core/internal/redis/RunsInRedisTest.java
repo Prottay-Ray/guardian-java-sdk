@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -176,6 +177,21 @@ class RunsInRedisTest {
     }
 
     @Test
+    void whenRequestStartsNewRunInstead_thenOldOneDoesNotStayLocked() {
+        use(flow(1).stage("book", SERVER)
+                .stage("pay", SERVER)
+                .stage("confirm", SERVER)
+                .connect(3, 1));
+        pass("book", "pay");
+        Map<String, String> old = browser;
+
+        pass("book");
+
+        browser = old;
+        pass("confirm");
+    }
+
+    @Test
     void whenAnotherFlowBlocksTheRequest_thenNoRunStaysLocked() {
         use(
                 flow(1).stage("book", SERVER).stage("pay", SERVER).stage("confirm"),
@@ -204,6 +220,24 @@ class RunsInRedisTest {
             browser = World.succeed(slow, browser);
         }
         assertThat(browser).isEmpty();
+    }
+
+    // Nothing would start the renewals again.
+    @Test
+    void whenRenewingLocksFailsUnexpectedly_thenTheyAreStillRenewedAfterwards() {
+        use(flow(1).stage("book", SERVER).stage("pay", SERVER).stage("confirm"));
+        pass("book");
+        GuardedRequest slow = send("pay");
+        world.redis.change = script -> {
+            throw new IllegalStateException("This is a defect");
+        };
+        world.waitFor(LockRenewal.INTERVAL);
+        world.redis.change = UnaryOperator.identity();
+
+        world.waitFor(Duration.ofMinutes(5));
+
+        browser = World.succeed(slow, browser);
+        pass("confirm");
     }
 
     @Test
