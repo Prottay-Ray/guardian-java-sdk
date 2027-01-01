@@ -118,6 +118,7 @@ public final class GuardedRequest {
         return fitCookies(done);
     }
 
+    // The handler has done its work, so a defect in Guardian must not replace the response of the application.
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     private List<CookieChange> fitCookies(Map<RunContext, Optional<CookieChange>> done) {
         try {

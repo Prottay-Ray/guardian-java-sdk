@@ -105,6 +105,7 @@ public final class ContextValues {
             throw new IllegalArgumentException("The value for \"" + key + "\" is a "
                     + value.getClass().getSimpleName() + " and cannot be read as " + type.getSimpleName());
         }
+        // It was checked above. The method cast() of a primitive type accepts nothing, not even its wrapper.
         @SuppressWarnings("unchecked")
         T result = (T) converted;
         return result;

@@ -79,11 +79,13 @@ final class ExampleFile {
         return merged;
     }
 
+    // JSON has only texts as names.
     @SuppressWarnings("unchecked")
     static Map<String, Object> map(Object value) {
         return (Map<String, Object>) value;
     }
 
+    // The same. A file with something else in the list is wrong, and its test fails.
     @SuppressWarnings("unchecked")
     static List<Map<String, Object>> list(Object value) {
         return (List<Map<String, Object>>) value;

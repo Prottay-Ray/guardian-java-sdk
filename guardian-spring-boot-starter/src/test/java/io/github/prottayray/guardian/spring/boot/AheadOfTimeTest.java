@@ -76,6 +76,7 @@ class AheadOfTimeTest {
         });
     }
 
+    // Spring generates it for every kind of context.
     @SuppressWarnings("unchecked")
     private static void startWith(ApplicationContextInitializer<?> generated, GenericApplicationContext application) {
         ((ApplicationContextInitializer<GenericApplicationContext>) generated).initialize(application);

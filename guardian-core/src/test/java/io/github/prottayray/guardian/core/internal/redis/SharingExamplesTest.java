@@ -122,11 +122,13 @@ class SharingExamplesTest {
         return builder;
     }
 
+    // JSON has only texts as names.
     @SuppressWarnings("unchecked")
     private static Map<String, Object> map(Object value) {
         return (Map<String, Object>) value;
     }
 
+    // The same. A file with something else in the list is wrong, and its test fails.
     @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> list(Object value) {
         return (List<Map<String, Object>>) value;
