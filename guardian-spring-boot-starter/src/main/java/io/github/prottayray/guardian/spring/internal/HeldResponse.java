@@ -27,7 +27,7 @@ final class HeldResponse extends DeferredEndResponse implements HeldOutput.Relea
     private final Runnable whenAbandoned;
     // The request thread and an asynchronous one can both come to the end.
     private final AtomicBoolean finished = new AtomicBoolean();
-    private @Nullable PrintWriter writer;
+    private @Nullable HeldWriter writer;
     private boolean released;
 
     /*
@@ -113,14 +113,19 @@ final class HeldResponse extends DeferredEndResponse implements HeldOutput.Relea
     }
 
     @Override
-    public PrintWriter getWriter() throws IOException {
+    public PrintWriter getWriter() {
+        fixEncoding();
         if (writer == null) {
-            // A server adds the encoding to the content type as soon as somebody writes text.
-            String encoding = getCharacterEncoding();
-            setCharacterEncoding(encoding);
-            writer = new PrintWriter(new OutputStreamWriter(output, encoding));
+            writer = new HeldWriter(() -> new OutputStreamWriter(output, fixEncoding()));
         }
         return writer;
+    }
+
+    // A server adds the encoding to the content type as soon as somebody writes text.
+    private String fixEncoding() {
+        String encoding = getCharacterEncoding();
+        setCharacterEncoding(encoding);
+        return encoding;
     }
 
     @Override
@@ -140,13 +145,13 @@ final class HeldResponse extends DeferredEndResponse implements HeldOutput.Relea
         }
     }
 
-    // The next writer can have another encoding.
-    @SuppressWarnings("PMD.NullAssignment")
     @Override
     public void reset() {
         requireOpen();
         resetBuffer();
         super.reset();
-        writer = null;
+        if (writer != null) {
+            writer.restart();
+        }
     }
 }
