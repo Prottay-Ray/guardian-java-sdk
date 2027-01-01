@@ -38,8 +38,8 @@ public final class JsonObject {
         return value == null ? Optional.empty() : Optional.of(type.convert(pathOf(name), value));
     }
 
-    public Map<String, Object> values() {
-        Map<String, Object> copy = new LinkedHashMap<>();
+    public Map<String, @Nullable Object> values() {
+        Map<String, @Nullable Object> copy = new LinkedHashMap<>();
         values.forEach((name, value) -> copy.put((String) name, value));
         return Collections.unmodifiableMap(copy);
     }

@@ -20,7 +20,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-// Checks and compiles expressions with the same CEL version, functions and macros as guardian-server.
+/*
+ * Checks and compiles expressions with the same CEL version, functions and macros as guardian-server. Only one thread at a
+ * time may use it.
+ */
 public final class ExpressionCompiler {
 
     // A second limit next to WorkLimit, which ends loops that read almost nothing.
@@ -32,15 +35,12 @@ public final class ExpressionCompiler {
     private final CelRuntime runtime =
             CelRuntimeFactory.plannerRuntimeBuilder().setOptions(OPTIONS).build();
 
-    public ExpressionCompiler() {
-        for (ExpressionKind kind : ExpressionKind.values()) {
-            compilers.put(kind, createCompiler(kind));
-        }
-    }
-
     public Expression compile(ExpressionKind kind, String source) throws ExpressionException {
         try {
-            CelAbstractSyntaxTree tree = compilers.get(kind).compile(source).getAst();
+            CelAbstractSyntaxTree tree = compilers
+                    .computeIfAbsent(kind, ExpressionCompiler::createCompiler)
+                    .compile(source)
+                    .getAst();
             requireResult(kind, tree.getResultType());
             // Comes first, because it refuses patterns that are too large to be compiled.
             WorkLimit workLimit = new WorkLimit(tree.getExpr());
@@ -51,7 +51,7 @@ public final class ExpressionCompiler {
                     exception.getErrors().stream().map(CelIssue::getMessage).collect(Collectors.joining(", "));
             throw new ExpressionException(problems, exception);
         } catch (CelEvaluationException exception) {
-            throw new ExpressionException(exception.getMessage(), exception);
+            throw new ExpressionException(String.valueOf(exception.getMessage()), exception);
         }
     }
 

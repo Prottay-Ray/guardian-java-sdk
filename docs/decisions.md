@@ -137,6 +137,8 @@ It uses the JDK for HTTP and HMAC. Redis access is an interface in the core. The
 
 **Lettuce, and not Spring Data Redis** as planned at first. Spring Data Redis uses Lettuce too, but its starter gives the application a Redis connection of its own to `localhost`. An application that needs no Redis itself would then report that it is down. Lettuce alone configures nothing, Spring Boot knows its version, and the same code works with Spring Boot 3.5 and 4.
 
+**JSpecify is not a dependency,** although the public API uses its `@Nullable` and `@NullMarked`. An application does not need these annotations to compile or to run. This was tried with Spring Boot 3.5 and without JSpecify: Java 17 and 25 give no warning with `-Xlint:all -Werror`, and Kotlin 2.2 still refuses code that forgets that `FlowRefusal.stageName()` can be null. Spring Boot 4 brings JSpecify along.
+
 **Only `guardian-spring-boot-starter-test` uses LuaJ,** to run the scripts for Redis in memory. Applications have that module only in their tests, see [decision 35](#35-tests-without-guardian-server).
 
 **CEL is part of the jar, under Guardian's own package names.** The build moves `dev.cel:cel` 0.16.0 and everything it needs to `io.github.prottayray.guardian.core.internal.shaded`. This was tested by running the same expressions with other versions on the classpath:

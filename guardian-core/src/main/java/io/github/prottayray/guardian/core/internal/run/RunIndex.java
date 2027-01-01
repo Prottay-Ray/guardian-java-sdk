@@ -34,11 +34,12 @@ final class RunIndex {
 
     // An expression that fails for a run fails for it every time, so it is reported only when the run is saved.
     private static Set<ValueGroup> valuesOf(FlowVersion version, @Nullable Run run, @Nullable LimitedLog log) {
-        Stage stage = run == null || !run.isServerSide()
-                ? null
-                : version.stage(run.stageKey()).orElse(null);
+        if (run == null || !run.isServerSide()) {
+            return Set.of();
+        }
+        Stage stage = version.stage(run.stageKey()).orElse(null);
         Expression index = stage == null ? null : stage.identifier().indexParams();
-        if (index == null) {
+        if (stage == null || index == null) {
             return Set.of();
         }
         try {

@@ -21,7 +21,7 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 // In the same way and in the same places as the requests of the application.
@@ -104,17 +104,18 @@ final class UserRuns {
 
     RunState stateOf(Flow flow, Map<String, String> browser, String hint) {
         FlowVersion version = flows.version(flow);
-        Map<Boolean, List<String>> stages = version.stages().stream()
-                .collect(Collectors.partitioningBy(
-                        stage -> stage.state() == null, Collectors.mapping(Stage::name, Collectors.toList())));
         Run run = find(flow, browser);
         return new RunState(
                 flow.name(),
-                stages.get(false),
-                stages.get(true),
+                namesOf(version, stage -> stage.state() != null),
+                namesOf(version, stage -> stage.state() == null),
                 run == null ? null : version.stage(run.stageKey()).orElseThrow().name(),
                 run == null ? Map.of() : run.context(),
                 hint);
+    }
+
+    private static List<String> namesOf(FlowVersion version, Predicate<Stage> which) {
+        return version.stages().stream().filter(which).map(Stage::name).toList();
     }
 
     private @Nullable Run findInRedis(Flow flow, RunReference reference) {

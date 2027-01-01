@@ -13,33 +13,33 @@ record SentRunCheck(
         StageMatcher matcher, RunStore store, StageLocks locks, RunCheck runCheck, RunLookup lookup, Moment moment) {
 
     Optional<FlowResult> check(Flow flow, FoundRun found) {
-        Run run = found.run();
-        RunReference reference = run == null
-                ? Objects.requireNonNull(found.reference())
-                : new RunReference(run.id(), run.flowVersionId());
-        FlowVersion version = flow.version(reference.flowVersionId()).orElse(null);
-        StageMatcher.Matches matches =
-                version == null ? new StageMatcher.Matches(List.of(), null) : matcher.find(version);
+        FlowVersion version = Optional.ofNullable(found.flowVersionId())
+                .flatMap(flow::version)
+                .orElse(null);
+        if (version == null) {
+            return lookup.isNeeded(flow, found) ? lookup.check(flow, false) : withoutVersion(flow, found);
+        }
+        StageMatcher.Matches matches = matcher.find(version);
         if (matches.error() != null) {
             return NewRuns.matcherFailed(flow, matches.error()).map(result -> result.ofVersion(version.number()));
         }
         List<Stage> candidates = matches.stages().stream()
                 .filter(stage -> stage.findsRunFromClient() || stage.startsRun() && version.hasPredecessor(stage))
                 .toList();
-        if (version != null && !candidates.isEmpty()) {
+        if (!candidates.isEmpty()) {
             return checkCandidates(flow, version, candidates, found);
         }
         if (lookup.isNeeded(flow, found)) {
             return lookup.check(flow, false);
         }
-        return version == null
-                ? withoutVersion(flow, reference, Objects.requireNonNull(found.startedAt()))
-                : runCheck.newRuns().start(flow).or(() -> runCheck.newRuns().unfitRun(flow, otherVersion(version)));
+        return runCheck.newRuns().start(flow).or(() -> runCheck.newRuns().unfitRun(flow, otherVersion(version)));
     }
 
-    private Optional<FlowResult> withoutVersion(Flow flow, RunReference reference, Instant startedAt) {
-        String name = "version " + reference.flowVersionId() + " of its run ";
-        UUID versionId = reference.flowVersionId();
+    private Optional<FlowResult> withoutVersion(Flow flow, FoundRun found) {
+        // Only a request without any run has neither of them, and it does not come here.
+        UUID versionId = Objects.requireNonNull(found.flowVersionId());
+        Instant startedAt = Objects.requireNonNull(found.startedAt());
+        String name = "version " + versionId + " of its run ";
         boolean isMissing = !flow.isDelivered(versionId) && moment.knowsVersionsOf(startedAt);
         if (isMissing || flow.isWithoutStageHere(versionId)) {
             // For example after somebody restored an older database of guardian-server.

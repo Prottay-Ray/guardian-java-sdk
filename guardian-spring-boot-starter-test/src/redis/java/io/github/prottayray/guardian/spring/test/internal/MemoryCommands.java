@@ -74,14 +74,13 @@ final class MemoryCommands {
 
     private void addCommandsForWriting() {
         commands.put("DEL", (key, entry, arguments) -> LuaValue.valueOf(entries.remove(key) == null ? 0 : 1));
-        commands.put("PEXPIRE", (key, entry, arguments) -> {
-            entry.expireAt(time.millis() + arguments.arg(THIRD).tolong());
-            return LuaValue.ONE;
-        });
-        commands.put("PEXPIREAT", (key, entry, arguments) -> {
-            entry.expireAt(arguments.arg(THIRD).tolong());
-            return LuaValue.ONE;
-        });
+        commands.put(
+                "PEXPIRE",
+                (key, entry, arguments) ->
+                        expireAt(entry, time.millis() + arguments.arg(THIRD).tolong()));
+        commands.put(
+                "PEXPIREAT",
+                (key, entry, arguments) -> expireAt(entry, arguments.arg(THIRD).tolong()));
         commands.put("SET", (key, entry, arguments) -> {
             if (!"PX".equals(arguments.arg(FOURTH).tojstring())) {
                 throw new IllegalArgumentException("Every key has to expire");
@@ -140,6 +139,15 @@ final class MemoryCommands {
                 entries.remove(key);
             }
         }
+    }
+
+    // Like Redis, this does nothing when there is no such key.
+    private static LuaValue expireAt(@Nullable MemoryEntry entry, long time) {
+        if (entry == null) {
+            return LuaValue.ZERO;
+        }
+        entry.expireAt(time);
+        return LuaValue.ONE;
     }
 
     private long timeLeft(@Nullable MemoryEntry entry) {

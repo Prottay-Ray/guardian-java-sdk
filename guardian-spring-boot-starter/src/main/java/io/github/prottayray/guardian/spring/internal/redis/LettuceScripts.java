@@ -15,6 +15,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.Nullable;
 
 /*
  * All requests share one connection. The exceptions of Lettuce can contain the command, and with it a run. So they are
@@ -60,7 +61,7 @@ public final class LettuceScripts implements ScriptRunner {
             if (isReplica(exception.getCause())) {
                 connector.replace(commands, "is only a replica now, and Guardian connects again");
             }
-            throw new RedisException(describe(exception.getCause()));
+            throw new RedisException(describe(exception));
         }
     }
 
@@ -116,7 +117,7 @@ public final class LettuceScripts implements ScriptRunner {
      * After a failover, the address can lead to another server, while this one still answers. The message of Redis 6
      * does not begin with the code.
      */
-    private static boolean isReplica(Throwable problem) {
+    private static boolean isReplica(@Nullable Throwable problem) {
         return problem instanceof RedisCommandExecutionException
                 && problem.getMessage() != null
                 && problem.getMessage().contains("READONLY ");

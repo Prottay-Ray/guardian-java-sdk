@@ -4,6 +4,7 @@ import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.WriteListener;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 // Keeps a body in memory until it is released or gets too large. From then on, it passes everything on.
@@ -84,7 +85,8 @@ final class HeldOutput extends ServletOutputStream {
             if (target == null) {
                 release.now();
             }
-            target.setWriteListener(listener);
+            // Release.now has just set it.
+            Objects.requireNonNull(target).setWriteListener(listener);
         } catch (IOException exception) {
             listener.onError(exception);
         }

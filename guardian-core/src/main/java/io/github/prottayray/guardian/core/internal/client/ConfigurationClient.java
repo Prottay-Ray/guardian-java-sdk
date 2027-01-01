@@ -45,6 +45,12 @@ public final class ConfigurationClient implements ConfigurationDelivery, StateRe
             throws ConfigurationLoadException {
         ServerAnswer response = httpClient.get(SETTINGS_PATH, completeSnapshotId);
         if (response.status() == HttpURLConnection.HTTP_NOT_MODIFIED) {
+            if (completeSnapshotId == null) {
+                throw new ConfigurationLoadException(
+                        Reason.INVALID_ANSWER,
+                        response.uri().getAuthority() + " answered that nothing changed, although this application did"
+                                + " not ask for changes. Only a proxy does this");
+            }
             return Optional.empty();
         }
         Instant receivedAt = clock.instant();

@@ -80,7 +80,7 @@ final class WorkLimit {
         try {
             patternSizes.put(operands.get(0).id(), Pattern.compile(text).programSize());
         } catch (PatternSyntaxException exception) {
-            throw new ExpressionException(exception.getMessage(), exception);
+            throw new ExpressionException(String.valueOf(exception.getMessage()), exception);
         }
     }
 

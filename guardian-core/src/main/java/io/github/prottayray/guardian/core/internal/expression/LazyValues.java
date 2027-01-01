@@ -47,10 +47,13 @@ public final class LazyValues extends AbstractMap<String, Object> implements Bod
 
     @Override
     public void readForLater(String name) {
-        try {
-            values.computeIfAbsent(name, missing -> sources.get(missing).get());
-        } catch (UnreadableValueException exception) {
-            problems.put(name, exception);
+        Supplier<?> source = sources.get(name);
+        if (source != null && !values.containsKey(name)) {
+            try {
+                values.put(name, source.get());
+            } catch (UnreadableValueException exception) {
+                problems.put(name, exception);
+            }
         }
     }
 

@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 public final class TimeMetrics implements TimeListener {
@@ -39,7 +40,8 @@ public final class TimeMetrics implements TimeListener {
 
     @Override
     public void worked(Step step, long nanoseconds) {
-        steps.get(step).record(nanoseconds, TimeUnit.NANOSECONDS);
+        // The constructor adds every step.
+        Objects.requireNonNull(steps.get(step)).record(nanoseconds, TimeUnit.NANOSECONDS);
     }
 
     @Override

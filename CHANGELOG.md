@@ -64,6 +64,7 @@ The first release will be 1.0.0.
 
 ### Fixed
 
+- When a proxy answered that nothing changed, although the application did not ask for changes, an application without flows failed with a `NullPointerException`, and one that missed some versions did not ask for them again. Now this is an answer that cannot be used, and the log says so
 - After an older database of guardian-server was restored, a run could have a version that does not exist any more, and its user got `FLOW_UNAVAILABLE` until the run expired. Now the user can start again
 
 - A run that broke a rule in `MONITOR`, or moved on in `CONTEXT_ONLY`, could go on after a change to `ENFORCE`. Now it is blocked with the reason `before_enforce`, and the user has to start the flow again. Runs that kept the rules in `MONITOR` go on

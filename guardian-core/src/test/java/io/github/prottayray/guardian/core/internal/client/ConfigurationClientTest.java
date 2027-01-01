@@ -62,6 +62,14 @@ class ConfigurationClientTest {
                 .satisfies(request -> assertThat(request.status()).isEqualTo(304));
     }
 
+    // Otherwise an instance that has no flows, or misses some versions, would believe that it has everything.
+    @Test
+    void whenProxySaysThatNothingChangedWithoutBeingAsked_thenLoadFails() {
+        server.answerNext(exchange -> exchange.sendResponseHeaders(304, -1));
+
+        assertFails(Reason.INVALID_ANSWER, "answered that nothing changed, although this application did not ask for");
+    }
+
     @Test
     void whenVersionIsNoLongerDelivered_thenItIsLeftOut() throws ConfigurationLoadException, JsonException {
         List<JsonObject> versions =

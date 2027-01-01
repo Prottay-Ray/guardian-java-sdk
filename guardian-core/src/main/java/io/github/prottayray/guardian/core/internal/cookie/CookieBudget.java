@@ -61,9 +61,10 @@ final class CookieBudget {
         List<String> names = added.stream().map(CookieChange::name).toList();
         List<String> removed = new ArrayList<>();
         while (isTooLarge()) {
-            String largest = cookies.keySet().stream()
-                    .filter(name -> !names.contains(name))
-                    .max(Comparator.comparingInt(name -> cookies.get(name).length()))
+            String largest = cookies.entrySet().stream()
+                    .filter(cookie -> !names.contains(cookie.getKey()))
+                    .max(Comparator.comparingInt(cookie -> cookie.getValue().length()))
+                    .map(Map.Entry::getKey)
                     .orElse(null);
             if (largest == null) {
                 break;

@@ -39,7 +39,7 @@ final class FlowVersionReader {
                     List.copyOf(stages),
                     connectors);
         } catch (JsonException exception) {
-            throw new UnusableVersionException(Kind.VERSION_INVALID, exception.getMessage(), exception);
+            throw new UnusableVersionException(Kind.VERSION_INVALID, String.valueOf(exception.getMessage()), exception);
         }
     }
 

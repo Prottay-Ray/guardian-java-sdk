@@ -66,8 +66,8 @@ public final class JsonReader {
         };
     }
 
-    private static Map<String, Object> readObject(JsonParser parser) throws IOException {
-        Map<String, Object> values = new LinkedHashMap<>();
+    private static Map<String, @Nullable Object> readObject(JsonParser parser) throws IOException {
+        Map<String, @Nullable Object> values = new LinkedHashMap<>();
         while (parser.nextToken() != JsonToken.END_OBJECT) {
             String name = parser.currentName();
             parser.nextToken();
@@ -76,8 +76,8 @@ public final class JsonReader {
         return Collections.unmodifiableMap(values);
     }
 
-    private static List<Object> readArray(JsonParser parser) throws IOException {
-        List<Object> values = new ArrayList<>();
+    private static List<@Nullable Object> readArray(JsonParser parser) throws IOException {
+        List<@Nullable Object> values = new ArrayList<>();
         while (parser.nextToken() != JsonToken.END_ARRAY) {
             values.add(readValue(parser));
         }

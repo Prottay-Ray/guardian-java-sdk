@@ -21,7 +21,7 @@ final class RequestThread {
     private final Condition left = lock.newCondition();
     private final boolean isLeavingSeen;
     private Place place = Place.OTHER_FILTERS;
-    private final AtomicReference<Runnable> ending = new AtomicReference<>();
+    private final AtomicReference<@Nullable Runnable> ending = new AtomicReference<>();
     private @Nullable Thread current;
 
     private RequestThread(boolean isLeavingSeen) {

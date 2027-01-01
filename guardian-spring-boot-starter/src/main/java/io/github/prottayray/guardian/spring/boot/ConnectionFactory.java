@@ -52,12 +52,14 @@ final class ConnectionFactory {
         String instanceId = checker.identifier("guardian.instance-id", properties.instanceId());
         checkDurations(properties.configuration());
         checker.requireNoProblems();
-        warnAboutPlainHttp(serverUrl);
+        // Each of them is only null after a problem was reported.
+        URI checkedUrl = Objects.requireNonNull(serverUrl);
+        warnAboutPlainHttp(checkedUrl);
         return new ServerConnection(
-                serverUrl,
-                serviceName,
-                credentialId,
-                secret,
+                checkedUrl,
+                Objects.requireNonNull(serviceName),
+                Objects.requireNonNull(credentialId),
+                Objects.requireNonNull(secret),
                 audienceId,
                 Objects.requireNonNullElseGet(instanceId, DefaultInstanceId::create));
     }

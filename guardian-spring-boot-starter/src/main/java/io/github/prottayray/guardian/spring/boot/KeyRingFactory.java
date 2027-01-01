@@ -43,9 +43,9 @@ final class KeyRingFactory {
         }
         properties.keys().forEach(this::read);
         String activeId = activeId();
-        boolean isComplete =
-                activeId != null && keys.size() == properties.keys().size();
-        return isComplete ? Optional.of(new KeyRing(keys, activeId)) : Optional.empty();
+        return activeId == null || keys.size() < properties.keys().size()
+                ? Optional.empty()
+                : Optional.of(new KeyRing(keys, activeId));
     }
 
     private void read(String id, String text) {

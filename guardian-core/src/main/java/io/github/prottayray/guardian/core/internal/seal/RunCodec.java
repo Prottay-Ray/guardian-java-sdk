@@ -10,6 +10,7 @@ import io.github.prottayray.guardian.core.internal.run.Owner;
 import io.github.prottayray.guardian.core.internal.run.Run;
 import io.github.prottayray.guardian.core.internal.run.RunReference;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -104,8 +105,19 @@ final class RunCodec {
                         .orElse(null),
                 json.optional(Field.OWNER, JsonType.TEXT).map(Owner::new).orElse(null),
                 json.optional(Field.CONTEXT, JsonType.OBJECT)
-                        .map(JsonObject::values)
+                        .map(RunCodec::readContext)
                         .orElse(Map.of()));
+    }
+
+    private static Map<String, Object> readContext(JsonObject json) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        json.values().forEach((key, value) -> {
+            // Nobody can store null, see ContextValues.
+            if (value != null) {
+                context.put(key, value);
+            }
+        });
+        return Collections.unmodifiableMap(context);
     }
 
     private void requireSamePlace(long flowId, JsonObject json) throws JsonException, UnreadableRunException {

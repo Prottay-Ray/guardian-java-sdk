@@ -67,11 +67,12 @@ final class ConfigurationLoader {
         boolean isUpToDate = false;
         for (int attempt = 0; attempt < MAX_ATTEMPTS && !isUpToDate; attempt++) {
             FlowSettings used = settings;
-            boolean isComplete = used != null && isFromServer && versions.hasAll(used.allVersions());
-            Optional<DeliveredSettings> delivered =
-                    delivery.loadSettings(isComplete ? used.delivered().snapshotId() : null);
+            String completeSnapshotId = used != null && isFromServer && versions.hasAll(used.allVersions())
+                    ? used.delivered().snapshotId()
+                    : null;
+            Optional<DeliveredSettings> delivered = delivery.loadSettings(completeSnapshotId);
             if (delivered.isEmpty()) {
-                confirmedSnapshotId = Objects.requireNonNull(used).delivered().snapshotId();
+                confirmedSnapshotId = Objects.requireNonNullElse(completeSnapshotId, "");
             }
             isUpToDate = delivered.isEmpty() || use(delivered.get());
         }

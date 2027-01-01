@@ -1,3 +1,4 @@
+import net.ltgt.gradle.errorprone.errorprone
 import org.cyclonedx.gradle.CyclonedxDirectTask
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
@@ -15,6 +16,7 @@ buildscript {
 
 plugins {
     alias(libs.plugins.cyclonedx) apply false
+    alias(libs.plugins.errorprone) apply false
     alias(libs.plugins.shadow) apply false
     alias(libs.plugins.spotless)
 }
@@ -55,6 +57,7 @@ subprojects {
     apply(plugin = "checkstyle")
     apply(plugin = "pmd")
     apply(plugin = "maven-publish")
+    apply(plugin = "net.ltgt.errorprone")
     apply(plugin = "org.cyclonedx.bom")
 
     configure<JavaPluginExtension> {
@@ -80,7 +83,11 @@ subprojects {
         sourceSets = listOf(the<SourceSetContainer>()["main"])
     }
 
+    val nullChecker = configurations.create("nullChecker")
+
     dependencies {
+        nullChecker(rootProject.libs.errorprone)
+        nullChecker(rootProject.libs.nullaway)
         constraints {
             // The versions that Checkstyle brings along have known vulnerabilities.
             "checkstyle"("com.google.guava:guava:33.7.2-jre")
@@ -91,8 +98,10 @@ subprojects {
 
     tasks.withType<JavaCompile>().configureEach {
         options.compilerArgs.addAll(listOf("-parameters", "-Xlint:all,-processing", "-Werror"))
+        options.errorprone.enabled = false
     }
 
+    val toolchains = extensions.getByType<JavaToolchainService>()
     val mainSources = the<SourceSetContainer>()["main"]
     val compileApiForJava11 =
         tasks.register<JavaCompile>("compileApiForJava11") {
@@ -106,12 +115,38 @@ subprojects {
         }
     tasks.named("check") { dependsOn(compileApiForJava11) }
 
+    /*
+     * Compiles the code a second time, only to check it. The checker needs a newer Java than the one that the SDK is
+     * built with, and this way only this check needs it.
+     */
+    val checkNullness =
+        tasks.register<JavaCompile>("checkNullness") {
+            group = "verification"
+            description = "Checks that only what is marked as nullable can be null."
+            source(mainSources.java)
+            classpath = mainSources.compileClasspath
+            destinationDirectory = temporaryDir
+            javaCompiler = toolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+            options.release = 17
+            options.annotationProcessorPath = nullChecker
+            options.compilerArgs = listOf("-Xlint:none", "-Xmaxerrs", "1000")
+            options.errorprone {
+                enabled = true
+                disableAllChecks = true
+                error("NullAway", "RequireExplicitNullMarking")
+                option("NullAway:OnlyNullMarked", true)
+                option("NullAway:JSpecifyMode", true)
+                // Spring 6 and other libraries have annotations of their own.
+                option("NullAway:AcknowledgeRestrictiveAnnotations", true)
+            }
+        }
+    tasks.named("check") { dependsOn(checkNullness) }
+
     tasks.withType<Javadoc>().configureEach {
         // Broken references and markup still fail. A missing comment is fine when the name says it all.
         (options as StandardJavadocDocletOptions).addBooleanOption("Xdoclint:all,-missing", true)
     }
 
-    val toolchains = extensions.getByType<JavaToolchainService>()
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
         // CI also runs the tests with a newer Java than the one that compiles the code.

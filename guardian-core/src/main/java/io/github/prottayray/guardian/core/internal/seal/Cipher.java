@@ -15,6 +15,7 @@ import io.github.prottayray.guardian.core.internal.key.KeyScope;
 import java.text.ParseException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /*
  * Encrypts and authenticates runs as JWE with dir and A256CBC-HS512. Decision 26 explains the choice.
@@ -36,7 +37,8 @@ final class Cipher {
         Map<String, byte[]> keys = keyRing.deriveAll(purpose, scope);
         keys.forEach((id, key) -> keysByHeader.put(headerFor(id).toBase64URL().toString(), key));
         activeHeader = headerFor(keyRing.activeId());
-        activeKey = keys.get(keyRing.activeId());
+        // KeyRing always has its active key.
+        activeKey = Objects.requireNonNull(keys.get(keyRing.activeId()));
     }
 
     private static JWEHeader headerFor(String keyId) {

@@ -85,6 +85,6 @@ record FlowSetting(
 
     // The server leaves out a version that has no stage in this service.
     private Stream<UUID> delivered(@Nullable UUID id) {
-        return Stream.ofNullable(id).filter(versionIds::contains);
+        return id == null || !versionIds.contains(id) ? Stream.empty() : Stream.of(id);
     }
 }

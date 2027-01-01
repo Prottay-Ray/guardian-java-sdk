@@ -93,6 +93,11 @@ tasks.named<Jar>("sourcesJar") {
     from(redis.allSource)
 }
 
+tasks.named<JavaCompile>("checkNullness") {
+    source(redis.java)
+    classpath += redis.compileClasspath
+}
+
 pmd {
     sourceSets = listOf(project.sourceSets.main.get(), redis)
 }

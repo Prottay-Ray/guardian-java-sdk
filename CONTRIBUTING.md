@@ -60,7 +60,7 @@ The SDK runs inside applications that we do not know.
 ./gradlew spotlessApply  # fix formatting
 ```
 
-The build needs Java 17, and Docker for the tests with a real Redis. `GUARDIAN_TEST_REDIS_IMAGE=redis:6.2-alpine ./gradlew build` uses another version of Redis. It fails when any of these reports a problem:
+The build needs Java 17 and 25, and Docker for the tests with a real Redis. `GUARDIAN_TEST_REDIS_IMAGE=redis:6.2-alpine ./gradlew build` uses another version of Redis. It fails when any of these reports a problem:
 
 | Check | Enforces | Rules |
 |---|---|---|
@@ -69,6 +69,7 @@ The build needs Java 17, and Docker for the tests with a real Redis. `GUARDIAN_T
 | PMD | Code smells and likely bugs | `config/pmd/ruleset.xml` |
 | ArchUnit | Dependencies between packages, the public API and test names | `ArchitectureTest` in each module |
 | `javac` | Compiler warnings | `-Xlint:all -Werror` |
+| `checkNullness` | That only what says `@Nullable` can be null | [Null](#null) |
 | `compileApiForJava11` | A public API that Java 11 can use | [Decision 1](docs/decisions.md#java-11-and-spring-boot-27) |
 
 CI also checks the links between the documents. Run it after you move or rename a heading:
@@ -104,6 +105,14 @@ The versions of all libraries are locked, so every build uses the same ones and 
 - When a library brings along a version with a vulnerability, raise it with a constraint. When there is no fix, add an exception with a reason and an end date to `osv-scanner.toml`.
 - CEL has the same version as in guardian-server, so that both understand the same expressions. Change both together. A new library inside the jar also belongs in `THIRD-PARTY-NOTICES.txt`.
 - Dependabot suggests updates once a week. Run the command above on its branch when a lock file is not up to date. Actions are pinned to a commit.
+
+## Null
+
+Every package is `@NullMarked`, so nothing is null unless it says `@Nullable`. NullAway checks this for the production code. It needs Java 25, which Gradle downloads when the computer does not have it. The SDK itself is still compiled with Java 17.
+
+- When something can really be null, the type says so and the code handles it. Write a test that fails without that.
+- When something cannot be null and the checker does not see why, first try to write the code so that it does. `requireNonNull` is for what other code or a library guarantees. There are no suppressions.
+- The checker believes libraries that say nothing about null, and cannot see what an application passes to the public API.
 
 ## Comments
 

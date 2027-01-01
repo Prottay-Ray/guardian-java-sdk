@@ -102,7 +102,7 @@ final class SignedHttpClient {
         } catch (ExecutionException exception) {
             throw new ConfigurationLoadException(
                     Reason.UNREACHABLE,
-                    "The connection to " + connection.serverUrl() + " failed: " + describe(exception.getCause()),
+                    "The connection to " + connection.serverUrl() + " failed: " + describe(causeOf(exception)),
                     exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
@@ -126,6 +126,11 @@ final class SignedHttpClient {
             throw new ConfigurationLoadException(
                     Reason.INVALID_ANSWER, "The answer cannot be unpacked: " + exception.getMessage(), exception);
         }
+    }
+
+    private static Throwable causeOf(ExecutionException exception) {
+        Throwable cause = exception.getCause();
+        return cause == null ? exception : cause;
     }
 
     // The JDK often gives the useful information only as the type of the innermost cause.
