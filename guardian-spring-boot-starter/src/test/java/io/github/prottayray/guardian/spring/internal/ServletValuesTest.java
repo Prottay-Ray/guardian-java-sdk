@@ -101,6 +101,29 @@ class ServletValuesTest {
         }
     }
 
+    // As with chunked encoding. Then only reading shows how large the body is.
+    @Test
+    void whenBodyIsTooLargeAndDoesNotSaySo_thenItHasNoValueAndHandlerStillGetsAllOfIt() throws IOException {
+        byte[] body = "x".repeat(LIMIT * 3).getBytes(StandardCharsets.UTF_8);
+        MockHttpServletRequest sent = new MockHttpServletRequest("POST", "/payments") {
+            @Override
+            public long getContentLengthLong() {
+                return -1;
+            }
+        };
+        sent.setContentType(JSON);
+        sent.setContent(body);
+        GuardedServletRequest request = new GuardedServletRequest(sent, LIMIT);
+        Map<String, ?> values =
+                ServletValues.of(request, "guardian-", Caller.notAsked()).values();
+
+        assertThatThrownBy(() -> values.get("body"))
+                .isInstanceOf(UnreadableValueException.class)
+                .hasMessage("TOO_LARGE");
+
+        assertThat(request.getInputStream().readAllBytes()).isEqualTo(body);
+    }
+
     @ParameterizedTest
     @CsvSource({"HEAD, GET", "GET, GET", "POST, POST", "PATCH, PATCH"})
     void whenMethodIsHead_thenItAppearsAsGet(String sent, String seen) {
