@@ -145,6 +145,11 @@ subprojects {
     tasks.withType<Javadoc>().configureEach {
         // Broken references and markup still fail. A missing comment is fine when the name says it all.
         (options as StandardJavadocDocletOptions).addBooleanOption("Xdoclint:all,-missing", true)
+        // Applications must not use these packages. The core has no others, and Maven Central wants a Javadoc for it too.
+        if (project.name != "guardian-core") {
+            exclude("**/internal/**")
+            classpath += mainSources.output
+        }
     }
 
     tasks.withType<Test>().configureEach {
