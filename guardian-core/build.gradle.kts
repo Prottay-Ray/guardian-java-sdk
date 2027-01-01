@@ -32,7 +32,7 @@ dependencies {
     testFixturesCompileOnly(sourceSets.main.get().output)
     testFixturesImplementation(libs.jackson.core)
     // Runs the scripts for Redis without Redis, so that tests can decide about the time.
-    testFixturesApi(project(":guardian-spring-boot-test", "memoryRedis"))
+    testFixturesApi(project(":guardian-spring-boot-starter-test", "memoryRedis"))
     testFixturesImplementation(libs.luaj)
     testFixturesImplementation(libs.testcontainers)
 

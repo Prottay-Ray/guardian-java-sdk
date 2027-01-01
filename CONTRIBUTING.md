@@ -34,7 +34,7 @@ These rules keep the code easy to read and to change. The build enforces most of
 | `internal.security` | The user of Spring Security. Only this package and `SecurityFactory` know Spring Security, because applications without it do not have it |
 | `boot` | Properties and auto-configuration |
 
-`guardian-spring-boot-test` lets people test their applications without guardian-server. Nothing in the other modules may know it, and nothing in it may have an effect in a real application.
+`guardian-spring-boot-starter-test` lets people test their applications without guardian-server. Nothing in the other modules may know it, and nothing in it may have an effect in a real application.
 
 | Package in `io.github.prottayray.guardian.spring.test` | Contains |
 |---|---|
@@ -81,7 +81,7 @@ Fix findings rather than suppressing them. A suppression needs a comment with it
 
 ## Versions of Spring Boot and Java
 
-The starter and `guardian-spring-boot-test` are compiled against Spring Boot 3.5. Their tests are compiled and run twice, by the tasks `test` with Spring Boot 3.5 and `boot4Test` with Spring Boot 4. `check` runs both.
+The starter and `guardian-spring-boot-starter-test` are compiled against Spring Boot 3.5. Their tests are compiled and run twice, by the tasks `test` with Spring Boot 3.5 and `boot4Test` with Spring Boot 4. `check` runs both.
 
 CI also runs all tests with the newest Java that has long-term support. Gradle has to find it on your computer:
 
@@ -91,7 +91,7 @@ CI also runs all tests with the newest Java that has long-term support. Gradle h
 
 **To support a newer Java,** add it to `matrix.java` in [ci.yml](.github/workflows/ci.yml), and fix what fails. It needs no new module. Versions between two with long-term support are not tested.
 
-**The name of a module never contains a version,** of Java or of Spring Boot. A new module only comes when one jar cannot serve both, and its suffix names the real difference, such as `-javax`. [Decision 1](docs/decisions.md#java-11-and-spring-boot-27) has the names for Java 11, and what has to change for it.
+**The name of a module never contains a version,** of Java or of Spring Boot. A new module only comes when one jar cannot serve both, and its suffix names the real difference, such as `-javax`, also after `-test`. [Decision 1](docs/decisions.md#java-11-and-spring-boot-27) has the names for Java 11, and what has to change for it.
 
 ## Dependencies
 
@@ -129,7 +129,7 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 - The name of a test states a condition and an outcome: `whenSecretIsRejected_thenLoadFailsAtOnce`.
 - `OldCookieSearchTest` searches for an order of requests in which a stage counts twice. After a change to the rules for runs or to a script, let it search for longer: `./gradlew :guardian-core:test --tests '*OldCookieSearchTest' -PsearchFlows=20000 -PsearchSeed=1`. It takes about 6 minutes.
 - `hmac-vectors.json`, `delivery-examples.json`, `expression-examples.json`, `path-examples.json`, `flow-check-examples.json` and `flow-file-example.json` are copies of the files in guardian-server. Both sides test against them. `PatternSize` and its limit are copies too, because both sides have to refuse the same patterns.
-- `flow-examples.json` belongs to this repository, and guardian-server has a copy. It says what Guardian does with a request, so that trying out a flow in the console shows what the SDK does. `FlowExamplesTest` of the starter sends every request to a real server with the real filter. The one of `guardian-spring-boot-test` does the same with flow files, in memory and with a real Redis. After a change to the rules of a flow or to how a request is read, add or change a case, and tell the developers of guardian-server.
+- `flow-examples.json` belongs to this repository, and guardian-server has a copy. It says what Guardian does with a request, so that trying out a flow in the console shows what the SDK does. `FlowExamplesTest` of the starter sends every request to a real server with the real filter. The one of `guardian-spring-boot-starter-test` does the same with flow files, in memory and with a real Redis. After a change to the rules of a flow or to how a request is read, add or change a case, and tell the developers of guardian-server.
 
 - `sharing-examples.json` belongs to this repository too. It says when flows leave a request to each other.
 - `docs/flow-file.md` is a contract with guardian-server, which exports such files. A change to it needs a new `formatVersion` when old files would mean something else.

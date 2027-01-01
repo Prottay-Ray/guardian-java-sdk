@@ -16,7 +16,7 @@ class ArchitectureTest {
 
     @Test
     void whenPublicApiChanges_thenItIsOnPurpose() {
-        PublicApi.requireUnchanged("guardian-spring-boot-test", ROOT);
+        PublicApi.requireUnchanged("guardian-spring-boot-starter-test", ROOT);
     }
 
     @Test
@@ -35,7 +35,7 @@ class ArchitectureTest {
                         .getResource("/META-INF/spring/"
                                 + "org.springframework.boot.autoconfigure.AutoConfiguration.imports"))
                 .asString()
-                .doesNotContain("guardian-spring-boot-test");
+                .doesNotContain("guardian-spring-boot-starter-test");
     }
 
     @Test

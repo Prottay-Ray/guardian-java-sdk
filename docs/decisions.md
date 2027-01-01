@@ -86,11 +86,12 @@ Java 11 means Spring Boot 2.7 in practice, because Spring Boot 3 needs Java 17. 
 | Module | Java | For |
 |---|---|---|
 | `guardian-core` | 11 | Everybody |
-| `guardian-spring-boot-starter`, `guardian-spring-boot-test` | 17 | Spring Boot with `jakarta.servlet`, as today |
-| `guardian-spring-boot-starter-javax`, `guardian-spring-boot-test-javax` | 11 | Spring Boot 2.7 |
+| `guardian-spring-boot-starter`, `guardian-spring-boot-starter-test` | 17 | Spring Boot with `jakarta.servlet`, as today |
+| `guardian-spring-boot-starter-javax`, `guardian-spring-boot-starter-test-javax` | 11 | Spring Boot 2.7 |
 
 - **There is only one core.** A flow can cross an old and a new service. Both have to read the same cookies and decide in the same way, so the core is never copied.
 - **No name contains a version.** One starter serves Spring Boot 3.5 and 4, and with `boot3` in its name, people on Spring Boot 4 would think that it is not for them. The suffix names the real difference. There is a new name only when one jar cannot serve both.
+- **The module for tests ends with `-starter-test`,** as [the documentation of Spring Boot](https://docs.spring.io/spring-boot/reference/features/developing-auto-configuration.html#features.developing-auto-configuration.custom-starter.naming) asks for, because it brings the starter along and configures tests by itself. The suffix for `javax` comes after it.
 - **All modules have the same version number,** and no version or classifier says something about Java.
 - **Packages and classes have the same names in both starters.** A team that upgrades Spring Boot changes the dependency, and `javax` to `jakarta` in its code.
 - **The public API needs nothing newer than Java 11.** The build compiles it for Java 11 and fails otherwise, because a record or a newer type could not be taken back in 1.x.
@@ -136,7 +137,7 @@ It uses the JDK for HTTP and HMAC. Redis access is an interface in the core. The
 
 **Lettuce, and not Spring Data Redis** as planned at first. Spring Data Redis uses Lettuce too, but its starter gives the application a Redis connection of its own to `localhost`. An application that needs no Redis itself would then report that it is down. Lettuce alone configures nothing, Spring Boot knows its version, and the same code works with Spring Boot 3.5 and 4.
 
-**Only `guardian-spring-boot-test` uses LuaJ,** to run the scripts for Redis in memory. Applications have that module only in their tests, see [decision 35](#35-tests-without-guardian-server).
+**Only `guardian-spring-boot-starter-test` uses LuaJ,** to run the scripts for Redis in memory. Applications have that module only in their tests, see [decision 35](#35-tests-without-guardian-server).
 
 **CEL is part of the jar, under Guardian's own package names.** The build moves `dev.cel:cel` 0.16.0 and everything it needs to `io.github.prottayray.guardian.core.internal.shaded`. This was tested by running the same expressions with other versions on the classpath:
 
@@ -1181,7 +1182,7 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 
 ### 35. Tests without guardian-server
 
-**Agreed:** a module of its own, `guardian-spring-boot-test`, which applications only add for their tests. It gives the real filter flows from a file, keys of its own and a Redis in memory. Everything else is the code that also runs in production.
+**Agreed:** a module of its own, `guardian-spring-boot-starter-test`, which applications only add for their tests. It gives the real filter flows from a file, keys of its own and a Redis in memory. Everything else is the code that also runs in production.
 
 **It cannot get into production by accident.** Only the test framework of Spring reads its entry in `spring.factories`, so the module does nothing in a real application, even when it is on the classpath. The starter knows nothing about it: no property, profile or bean of an application can make it take flows from a file or use known keys. The keys are random in every application context, so a cookie from a test is worthless everywhere else.
 
@@ -1319,7 +1320,7 @@ A flow can have stages in services of several teams, and only the managers of it
 - **Nobody should forget it.** There is a warning at every start with the names of the flows, `monitoredFlows` in the health, and every instance tells guardian-server, so that the console can warn the owners of the flow. The health stays `UP`, because somebody wants it like this.
 - **An ID that does not exist is a warning,** not an error, because a typing mistake at night must not keep the application down. The warning says which flows there are.
 
-`guardian-spring-boot-test` ignores the property. Its flows come from files with IDs of their own, and a test checks what a flow says, also while an application only monitors it.
+`guardian-spring-boot-starter-test` ignores the property. Its flows come from files with IDs of their own, and a test checks what a flow says, also while an application only monitors it.
 
 **Rejected:** a change without a restart, for example through an actuator endpoint. It would be a second way to switch off protection, and it would have to be secured, and each instance would have to be told. **Rejected:** a list of flows to switch off completely. `MONITOR` blocks nothing either, and keeps the context that the application needs.
 

@@ -3,7 +3,7 @@
 Your tests need no guardian-server, no keys and no Redis. Add one dependency:
 
 ```kotlin
-testImplementation("io.github.prottay-ray:guardian-spring-boot-test:1.0.0-SNAPSHOT")
+testImplementation("io.github.prottay-ray:guardian-spring-boot-starter-test:1.0.0-SNAPSHOT")
 ```
 
 With Maven:
@@ -11,7 +11,7 @@ With Maven:
 ```xml
 <dependency>
     <groupId>io.github.prottay-ray</groupId>
-    <artifactId>guardian-spring-boot-test</artifactId>
+    <artifactId>guardian-spring-boot-starter-test</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <scope>test</scope>
 </dependency>

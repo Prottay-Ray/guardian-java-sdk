@@ -25,7 +25,7 @@ The first release will be 1.0.0.
 - The log has a summary when many requests are refused for the same reason, or cause the same warning or error
 - Lookups: a request without a cookie, such as a webhook of a payment provider, finds its run by a value that the application stored. It never receives the cookie of the user
 - `guardian.run.owner=authenticated-user` or a `RunOwnerProvider` lets a run belong to its user, so that a stolen cookie is worthless for anybody else
-- `guardian-spring-boot-test` tests an application without guardian-server, keys and Redis. A test can begin in the middle of a flow, let time pass, and ask where the run is and what its context has. [The flow file](docs/flow-file.md) says how a flow is written down
+- `guardian-spring-boot-starter-test` tests an application without guardian-server, keys and Redis. A test can begin in the middle of a flow, let time pass, and ask where the run is and what its context has. [The flow file](docs/flow-file.md) says how a flow is written down
 - Every module has a list of its libraries (SBOM, CycloneDX), and a fixed name for Java modules
 - [What stays the same in 1.x](docs/decisions.md#37-what-stays-the-same-in-1x), and [what holds against an attacker](docs/how-it-works.md#what-holds-against-an-attacker)
 - [Applications of every kind](docs/applications.md) says how Guardian works with Spring Security, proxies, CORS, a servlet path, virtual threads, native images and more
@@ -51,7 +51,8 @@ The first release will be 1.0.0.
 - **A new version starts when every connected instance has it and can use it,** and no longer 60 seconds after its publication. Until then, the version before it goes on, and nothing changes for requests. The first version of a flow checks nothing before it starts. `guardian_unusable_versions` has the new `effect="waiting"` for a version that this application cannot use, which refuses no request, so leave it out of alerts. [Decision 5](docs/decisions.md#5-new-versions-across-services) has the details. This needs a guardian-server that knows it too
 - **All instances use a new version within about 5 seconds after its start,** and guardian-server knows it about a second later. Before, both took up to 30 seconds. While a version waits, an instance asks every 3 to 5 seconds, for 5 minutes at most. A new mode and a flow that is switched on or off are confirmed within a second too, after the instance received them
 - Every instance reports all versions that runs can still have, so that going back to an older version starts at once
-- The group is `io.github.prottay-ray` instead of `io.github.prottayray`, because Maven Central gives this name to the owner. Change it in your dependencies. The names of the modules and of the Java packages stay the same
+- The group is `io.github.prottay-ray` instead of `io.github.prottayray`, because Maven Central gives this name to the owner. Change it in your dependencies. The names of the Java packages stay the same
+- The module for tests is `guardian-spring-boot-starter-test` instead of `guardian-spring-boot-test`, as Spring Boot recommends. Change it in your dependencies. The names of the Java packages stay the same
 - **The SDK needs guardian-server 1.0.0.** Versions of flows have random IDs. Cookies, runs in Redis and saved flows of earlier builds are not read, so users who are in the middle of a flow start again
 - **A flow without a run for a request blocks it, also when another flow allows it.** Before, any enforced flow with a run let the request pass. Turn on `sharesRequests` in flows that have the same request
 - A service gets only the expressions that it evaluates itself. The answers of guardian-server are packed

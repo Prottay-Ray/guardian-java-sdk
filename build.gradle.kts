@@ -43,7 +43,7 @@ val javaModules =
     mapOf(
         "guardian-core" to "io.github.prottayray.guardian.core",
         "guardian-spring-boot-starter" to "io.github.prottayray.guardian.spring",
-        "guardian-spring-boot-test" to "io.github.prottayray.guardian.spring.test",
+        "guardian-spring-boot-starter-test" to "io.github.prottayray.guardian.spring.test",
     )
 
 // Everything for Maven Central, before it becomes one file.

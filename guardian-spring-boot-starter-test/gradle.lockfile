@@ -1,7 +1,7 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-# To regenerate this file, run: ./gradlew :guardian-spring-boot-test:dependencies --write-locks
+# To regenerate this file, run: ./gradlew :guardian-spring-boot-starter-test:dependencies --write-locks
 biz.aQute.bnd:biz.aQute.bnd.annotation:7.1.0=boot4TestCompileClasspath,testCompileClasspath
 ch.qos.logback:logback-classic:1.5.34=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 ch.qos.logback:logback-classic:1.6.8=boot4TestCompileClasspath,boot4TestPmdAuxClasspath,boot4TestRuntimeClasspath

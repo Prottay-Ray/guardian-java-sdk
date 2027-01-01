@@ -37,7 +37,7 @@ final class FlowFileReader {
         long format = json.required("formatVersion", JsonType.NUMBER);
         if (format != FORMAT_VERSION) {
             throw new JsonException("formatVersion is " + format + ", and this version of the SDK only knows "
-                    + FORMAT_VERSION + ". Update guardian-spring-boot-test, or export the flow again");
+                    + FORMAT_VERSION + ". Update guardian-spring-boot-starter-test, or export the flow again");
         }
         requireKnown(json, "The flow", FLOW);
         List<FileConnector> connectors = new ArrayList<>();

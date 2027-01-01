@@ -10,7 +10,7 @@ final class InvalidPropertiesFailureAnalyzer extends AbstractFailureAnalyzer<Inv
         return new FailureAnalysis(
                 "Guardian cannot start with these properties:" + System.lineSeparator() + System.lineSeparator()
                         + cause.getMessage(),
-                "Correct the properties. Tests need none of them with guardian-spring-boot-test. To run without Guardian, set guardian.enabled=false.",
+                "Correct the properties. Tests need none of them with guardian-spring-boot-starter-test. To run without Guardian, set guardian.enabled=false.",
                 cause);
     }
 }
