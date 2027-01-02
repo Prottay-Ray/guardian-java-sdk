@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.prottayray.guardian.fixture.BrokenNetwork;
 import io.github.prottayray.guardian.fixture.RedisServer;
 import io.github.prottayray.guardian.fixture.SampleFlow;
+import jakarta.servlet.Filter;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.time.Duration;
@@ -23,8 +25,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.ContentCachingResponseWrapper;
 
 // Whatever happens to Redis, only the stages that need it notice.
 @ExtendWith(OutputCaptureExtension.class)
@@ -187,6 +194,23 @@ class RedisFailureTest {
         }
     }
 
+    // For example when a server stops. The stage must not pass, and must be possible again afterwards.
+    @Test
+    void whenRequestIsInterrupted_thenItsStageIsBlockedAndTheRunStaysFree() {
+        try (TestApplication application = start(Interrupting.class)) {
+            Browser user = application.newBrowser();
+            user.post("/bookings");
+            Interrupting.isActive = true;
+
+            HttpResponse<String> response = user.post("/payments");
+
+            assertThat(Interrupting.isStillInterrupted).isTrue();
+            assertThat(response.statusCode()).isEqualTo(503);
+            assertThat(response.body()).contains("FLOW_UNAVAILABLE");
+            assertThat(user.post("/payments").statusCode()).isEqualTo(200);
+        }
+    }
+
     @Test
     void whenRedisIsLostWhileTheHandlerRuns_thenUserGetsTheResponseAndLogHasAnError(CapturedOutput output) {
         try (TestApplication application = start(ChangingHandler.class)) {
@@ -334,6 +358,35 @@ class RedisFailureTest {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException(exception);
             }
+        }
+    }
+
+    // Before Guardian. A server closes the connection when an interrupted thread writes to it, so the response waits.
+    @Configuration(proxyBeanMethods = false)
+    static class Interrupting {
+
+        private static volatile boolean isActive;
+        private static volatile boolean isStillInterrupted;
+
+        @Bean
+        FilterRegistrationBean<Filter> interruptingFilter() {
+            FilterRegistrationBean<Filter> registration = new FilterRegistrationBean<>((request, response, chain) -> {
+                if (!isActive) {
+                    chain.doFilter(request, response);
+                    return;
+                }
+                isActive = false;
+                ContentCachingResponseWrapper held = new ContentCachingResponseWrapper((HttpServletResponse) response);
+                Thread.currentThread().interrupt();
+                try {
+                    chain.doFilter(request, held);
+                } finally {
+                    isStillInterrupted = Thread.interrupted();
+                }
+                held.copyBodyToResponse();
+            });
+            registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+            return registration;
         }
     }
 

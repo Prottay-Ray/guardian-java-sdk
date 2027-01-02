@@ -55,6 +55,8 @@ public final class LettuceScripts implements ScriptRunner {
             replaceIfDead(commands);
             throw new RedisException("did not answer within " + timeout.toMillis() + " ms");
         } catch (InterruptedException exception) {
+            // Otherwise a script that Redis does not know yet would be sent again, after the lock was released.
+            answer.toCompletableFuture().cancel(true);
             Thread.currentThread().interrupt();
             throw new RedisException("was not asked to the end, because the request was interrupted");
         } catch (ExecutionException exception) {
