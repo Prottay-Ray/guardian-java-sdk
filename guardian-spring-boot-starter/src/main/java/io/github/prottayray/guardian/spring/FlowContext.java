@@ -4,12 +4,17 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Carries values from one request of a flow to the next ones, such as the ID of a booking.
+ * Carries values from one request of a flow to the next ones, in the same service or in another one. For example,
+ * booking-service stores the ID of a booking, and payment-service reads it when the same user pays. The services need no
+ * shared table for this, and no call to each other. The user cannot read or change the values.
  *
  * <p>Inject it into a controller or a service:
  *
  * <pre>{@code
+ * // While one service handles POST /bookings
  * flowContext.put("bookingId", booking.id());
+ *
+ * // While the same or another service handles POST /payments
  * long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
  * }</pre>
  *

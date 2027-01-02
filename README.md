@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Spring_Boot-3.5_%7C_4-0b7a66" alt="Works with Spring Boot 3.5 and 4">
 </p>
 
-**A library for Spring Boot services that checks each request against what really happened before it: which steps succeeded, when, and with which values.** For example, a payment has to come after its booking and has to be exactly its price.
+**A library for Spring Boot services that checks each request against what really happened before it: which steps succeeded, when, and with which values. It also carries context from one request to the next, across services.** For example, a payment has to come after its booking and has to be exactly its price, and the code for the payment gets the booking ID.
 
 ```mermaid
 sequenceDiagram
@@ -36,6 +36,20 @@ sequenceDiagram
 
 People draw the flow once in [guardian-console](https://github.com/Prottay-Ray/guardian-console), and [guardian-server](https://github.com/Prottay-Ray/guardian-server) stores it. The SDK loads it in the background and enforces it inside your service. It needs Java 17 or later, and Spring Boot 3.5 or 4 with Spring MVC.
 
+## Pass values between requests and services
+
+Spring injects the `FlowContext`. A value that one request stores is there in the later requests of the same user:
+
+```java
+// In booking-service, while it handles POST /bookings
+flowContext.put("bookingId", booking.id());
+
+// In payment-service, while it handles POST /payments
+long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
+```
+
+The two services need no shared table for this, and no call to each other. The user cannot read or change the values. [Context propagation](https://github.com/Prottay-Ray/guardian/blob/main/docs/concepts/context.md) explains how it works and what it is for.
+
 ## Use it
 
 > **Not released yet:** run `./gradlew publishToMavenLocal` in a copy of this repository first, and add `mavenLocal()` to your `repositories`.
@@ -52,11 +66,7 @@ implementation("io.github.prottay-ray:guardian-spring-boot-starter:1.0.0-SNAPSHO
 </dependency>
 ```
 
-Your code only has to know Guardian when it stores a value for a later request, or uses one. Spring injects the `FlowContext`:
-
-```java
-flowContext.put("price", booking.price());
-```
+Your code only has to know Guardian when it stores a value for a later request, or uses one.
 
 All documentation for users is in the repository [guardian](https://github.com/Prottay-Ray/guardian):
 
