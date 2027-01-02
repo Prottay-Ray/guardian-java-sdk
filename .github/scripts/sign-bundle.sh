@@ -19,13 +19,14 @@ clean() {
 trap clean EXIT
 mkdir -m 700 "$GNUPGHOME"
 
-gpg --batch --quiet --import <<<"$GUARDIAN_SIGNING_KEY"
+# With "<<<", Bash could write them to a file.
+printf '%s\n' "$GUARDIAN_SIGNING_KEY" | gpg --batch --quiet --import
 unzip -q "$unsigned" -d "$work/files"
 count=0
 while IFS= read -r -d '' file; do
     # Gpg reads the password from its input, so that no list of processes shows it.
-    gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 --armor --detach-sign "$file" \
-        <<<"$GUARDIAN_SIGNING_PASSWORD"
+    printf '%s\n' "$GUARDIAN_SIGNING_PASSWORD" |
+        gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 --armor --detach-sign "$file"
     gpg --batch --quiet --verify "$file.asc" "$file" 2>/dev/null
     count=$((count + 1))
 done < <(find "$work/files" -type f ! -name '*.md5' ! -name '*.sha1' ! -name '*.sha256' ! -name '*.sha512' -print0)
