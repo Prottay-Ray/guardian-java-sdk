@@ -1,6 +1,8 @@
 # Working on guardian-java-sdk
 
-These rules keep the code easy to read and to change. The build enforces most of them. [README.md](README.md) says what the SDK does and lists the documents for its users, [docs/how-it-works.md](docs/how-it-works.md) what happens inside, and [docs/decisions.md](docs/decisions.md) why it does it this way.
+These rules keep the code easy to read and to change. The build enforces most of them. [docs/decisions.md](docs/decisions.md) says why the SDK works as it does.
+
+**All documentation for users is in `docs/` of the repository [guardian](https://github.com/Prottay-Ray/guardian).** Three of its pages help here too: [how a request is checked](https://github.com/Prottay-Ray/guardian/blob/main/docs/concepts/how-a-request-is-checked.md), [the API of guardian-server for SDKs](https://github.com/Prottay-Ray/guardian/blob/main/docs/reference/sdk-api.md), and [the words of Guardian](https://github.com/Prottay-Ray/guardian/blob/main/docs/reference/glossary.md).
 
 ## Structure
 
@@ -140,14 +142,19 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 
 - Test behaviour, including failures. A fixed bug gets a test that fails without the change.
 - `RunStoreContract` tests what every store has to guarantee. When `RunStore` or `RunLock` promises something new, add a test there, and leave what only Redis does to the tests of the package `redis`.
-- `DocumentExamplesTest` compiles the Java examples of the README and of every document, and compares the answer in the README with a real one. An example shows all of its imports. Types that belong to the reader, such as `Bookings`, are in the test.
+- `DocumentExamplesTest` compiles the Java examples of the README. With `GUARDIAN_SOURCE`, it also compiles every example in `docs/` of guardian that is a whole class, and compares the answer in the README there with a real one. Such an example shows all of its imports. Types that belong to the reader, such as `Bookings`, are in the test. Run it after a change to the public API, or to an example:
+
+  ```bash
+  GUARDIAN_SOURCE="$PWD/../guardian" ./gradlew :guardian-spring-boot-starter-test:test --tests '*DocumentExamplesTest'
+  ```
+
 - The name of a test states a condition and an outcome: `whenSecretIsRejected_thenLoadFailsAtOnce`.
 - `OldCookieSearchTest` searches for an order of requests in which a stage counts twice. After a change to the rules for runs or to a script, let it search for longer: `./gradlew :guardian-core:test --tests '*OldCookieSearchTest' -PsearchFlows=20000 -PsearchSeed=1`. It takes about 6 minutes.
 - `hmac-vectors.json`, `delivery-examples.json`, `expression-examples.json`, `path-examples.json`, `flow-check-examples.json` and `flow-file-example.json` are copies of the files in guardian-server. Both sides test against them. `PatternSize` and its limit are copies too, because both sides have to refuse the same patterns.
 - `flow-examples.json` belongs to this repository, and guardian-server has a copy. It says what Guardian does with a request, so that trying out a flow in the console shows what the SDK does. `FlowExamplesTest` of the starter sends every request to a real server with the real filter. The one of `guardian-spring-boot-starter-test` does the same with flow files, in memory and with a real Redis. After a change to the rules of a flow or to how a request is read, add or change a case, and tell the developers of guardian-server.
 
 - `sharing-examples.json` belongs to this repository too. It says when flows leave a request to each other.
-- `docs/flow-file.md` is a contract with guardian-server, which exports such files. A change to it needs a new `formatVersion` when old files would mean something else.
+- [The flow file](https://github.com/Prottay-Ray/guardian/blob/main/docs/reference/flow-file.md) is a contract with guardian-server, which exports such files. A change to it needs a new `formatVersion` when old files would mean something else.
 
 ## What runs on GitHub
 
@@ -176,16 +183,23 @@ When you change a script in `.github/scripts`, run their test. It uses a new key
 
 ## Measurements
 
-`./gradlew measureRequests` measures how long Guardian takes for a request. Run it before and after a change to the filter, matchers, cookies or Redis, on a computer that is not busy, and update the table in [docs/operation.md](docs/operation.md#what-it-costs). It is not part of the build, because the result depends on the computer.
+`./gradlew measureRequests` measures how long Guardian takes for a request. Run it before and after a change to the filter, matchers, cookies or Redis, on a computer that is not busy, and update the table in [What it costs](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/performance.md), in guardian. It is not part of the build, because the result depends on the computer.
 
-`./gradlew measureLoad` compares an application with and without Guardian over many real connections, and `./gradlew measureEndurance` looks for leaks while flows change and everything that Guardian needs breaks. Run the first before and after the same changes, and the second after a change to threads, connections, asynchronous requests or kept bodies. Both need Docker, print what they measured, and have their results in [docs/operation.md](docs/operation.md#under-load).
+`./gradlew measureLoad` compares an application with and without Guardian over many real connections, and `./gradlew measureEndurance` looks for leaks while flows change and everything that Guardian needs breaks. Run the first before and after the same changes, and the second after a change to threads, connections, asynchronous requests or kept bodies. Both need Docker, print what they measured, and have their results [there too](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/performance.md#under-load).
 
-`./gradlew measureMemory` measures how much memory many flows need, and `./gradlew measureLoading` how long a start and a refresh take and what they load. Run both after a change to what a compiled version contains, and the second after a change to loading or compiling. Their results are in [docs/operation.md](docs/operation.md#start-and-refresh).
+`./gradlew measureMemory` measures how much memory many flows need, and `./gradlew measureLoading` how long a start and a refresh take and what they load. Run both after a change to what a compiled version contains, and the second after a change to loading or compiling. Their results are [on the same page](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/performance.md#start-and-refresh).
 
 ## Changes
 
 - Commits do one thing each. The message says what changed for the reader and why, in plain English.
-- The README is the front page, and stays short. Rules, tables and longer examples belong in `docs/`. Other repositories link to the headings there, so keep their words.
-- The prompt in the README is for AI agents that know nothing about Guardian. After a change to it, or to a document that it names, give it to a fresh agent in a small service, and see that it gets through without guessing. Correct the document rather than making the prompt longer.
+- **A change that a user can notice is finished when `docs/` in guardian says it too.** Your report to the coordinator of the four repositories names what changes for users.
+- Every night, guardian compares settings, defaults, error codes and metrics with its reference. Run this before you push such a change, with the other repositories next to this one:
+
+  ```bash
+  GUARDIAN_SERVER_SOURCE="$PWD/../guardian-server" GUARDIAN_CONSOLE_SOURCE="$PWD/../guardian-console" \
+    GUARDIAN_JAVA_SDK_SOURCE="$PWD" python3 ../guardian/.github/check_reference.py
+  ```
+
+- The README is the front page, and stays at about one screen. `docs/` here is only for people who work on the code. Other repositories link to the headings there and in `SECURITY.md`, so keep their words.
 - The banners in `docs/images/` are drawn by [a script of guardian](https://github.com/Prottay-Ray/guardian/blob/main/CONTRIBUTING.md#banners). Do not edit them here.
-- A document changes in the same commit as the code it describes. A changed decision goes to `docs/decisions.md` first. What matters to users also goes to the Unreleased section of [CHANGELOG.md](CHANGELOG.md).
+- A document in this repository changes in the same commit as the code it describes. A changed decision goes to `docs/decisions.md` first. What matters to users also goes to the Unreleased section of [CHANGELOG.md](CHANGELOG.md).
