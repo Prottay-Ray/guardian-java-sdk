@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Tests the scripts of a release with a new key and a server that answers like Maven Central, both only on this computer.
+# test_set_up_maven_central.py does the same with the script for the time before the first release.
 # Needs gpg, zip, unzip, jq, curl and python3.
 set -euo pipefail
 
@@ -109,4 +110,5 @@ export CENTRAL_URL CENTRAL_WAIT=0
 check 0 "Maven Central accepted it" env CENTRAL_USERNAME=good "$scripts/upload-to-central.sh" "$work/signed.zip"
 check 1 "Missing signature" env CENTRAL_USERNAME=bad "$scripts/upload-to-central.sh" "$work/signed.zip"
 check 1 "refused the bundle: Invalid token" env CENTRAL_USERNAME=other "$scripts/upload-to-central.sh" "$work/signed.zip"
+python3 "$scripts/test_set_up_maven_central.py"
 echo "All scripts of a release work"

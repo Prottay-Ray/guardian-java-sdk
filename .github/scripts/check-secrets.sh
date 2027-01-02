@@ -8,7 +8,7 @@ for name in GUARDIAN_SIGNING_KEY GUARDIAN_SIGNING_PASSWORD CENTRAL_USERNAME CENT
     [[ -n "${!name:-}" ]] || missing+=("$name")
 done
 if ((${#missing[@]} > 0)); then
-    echo "::error::Missing in the environment maven-central: ${missing[*]}. Add them as docs/releasing.md says, and choose 'Re-run failed jobs'"
+    echo "::error::Missing in the environment maven-central: ${missing[*]}. Start .github/scripts/set-up-maven-central.sh on your computer, as docs/releasing.md says, and choose 'Re-run failed jobs'"
     exit 1
 fi
 

@@ -1239,7 +1239,7 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 
 - **The tag starts everything,** as in the other repositories of Guardian. Nobody has to approve the upload, because it waits at Maven Central for the owner anyway.
 - **A candidate such as `v1.0.0-rc.1` never gets to Maven Central,** where it would stay forever. The workflow only creates its bundle, which is a folder that Gradle and Maven can use as a repository. It uses no secret.
-
+- **The signing key has a folder of its own,** `~/.gnupg-guardian`, and only one address. A key shows every address that was ever added to it, and nobody can remove it from the key servers. A script creates the key and gives it to GitHub, so that no secret gets onto the screen or into a list of processes. When the key ends, the script extends it, so old signatures stay good.
 - **The group is `io.github.prottay-ray`,** the namespace that Maven Central gives to the GitHub name `Prottay-Ray`. Java does not allow a hyphen in the name of a package, so the packages begin with `io.github.prottayray`.
 - **The tests and the build run in jobs without secrets.** They use no cache, because another workflow could have put something into it.
 - **No plugin of the build sees the key.** The job that has the key and the token runs no Gradle, only two short scripts: one signs with `gpg`, the other uploads with `curl`. A plugin that somebody took over could still change the files before they are signed, but it cannot steal the key and sign something later.

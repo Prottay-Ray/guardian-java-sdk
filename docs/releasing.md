@@ -8,61 +8,55 @@ This page is for the owner. It says how a version of the SDK gets to Maven Centr
 
 Do this once.
 
-### 1. The account
+1. **Choose the address.** Maven Central takes over the primary address of your GitHub account, so that one must be allowed to become public. Look at it in [the settings of GitHub](https://github.com/settings/emails) first.
+2. **Create the account.** Sign in to [central.sonatype.com](https://central.sonatype.com) **with GitHub** as `Prottay-Ray`. [Namespaces](https://central.sonatype.com/publishing/namespaces) then shows `io.github.prottay-ray` as verified. [The group](#the-group) of this SDK has to belong to it.
+3. **Create a token** at [central.sonatype.com/usertoken](https://central.sonatype.com/usertoken), and choose when it ends. The page shows its username and its password only once.
+4. **Start the script** in a terminal. It needs `gh`, signed in as `Prottay-Ray`, and `gpg`, `curl`, `zip` and `unzip`:
 
-1. Open [central.sonatype.com](https://central.sonatype.com) and sign in **with GitHub** as `Prottay-Ray`.
-2. Look at [Namespaces](https://central.sonatype.com/publishing/namespaces). `io.github.prottay-ray` or a similar name is usually there and verified, because it comes from your GitHub name.
-3. **Compare it with the group of this SDK, `io.github.prottay-ray`.** Maven Central accepts only a group that belongs to a verified namespace. If they differ, change the group first, as [below](#the-group).
+   ```bash
+   .github/scripts/set-up-maven-central.sh <your address>
+   ```
 
-### 2. The signing key
+   The address becomes part of the signing key, which everybody can see, and nobody can remove it from the key server again. So it must be one that may be public.
+5. **Copy the folder `~/.gnupg-guardian`** to a place that is safe and offline. It has the key and the certificate that revokes it. Keep its password in your password manager. Whoever has both can sign as you.
 
-Maven Central wants every file signed. Create the key on your own computer:
+The script can run again at any time. It does this:
+
+- It creates the environment `maven-central` on GitHub, which only tags `v*` can use.
+- It asks for the token, and checks it at Maven Central.
+- It creates a signing key in a folder of its own, away from your other keys. A key shows every address that was ever added to it, so this one has only the address that you choose.
+- It gives the token, the key and its password to the environment as secrets. None of them gets onto the screen or into a list of processes.
+- It asks before it sends the public part of the key to the key server, where Maven Central looks for it.
+
+Leave "Required reviewers" of the environment empty. The upload waits for you at Maven Central, and a reviewer would have to agree twice in every release. The project on Maven Central links to this repository and its licence, so the repository has to stay public.
+
+### Who can release
+
+Only the owner. GitHub enforces it:
+
+- Nobody else can write to this repository, and a rule lets only the owner create a tag `v*`.
+- Only the workflow of such a tag can read the secrets.
+- Another rule forbids to change or delete such a tag, for the owner too.
+
+The release also refuses a commit that is not on `main`. [The script of guardian](https://github.com/Prottay-Ray/guardian/blob/main/docs/releasing.md#1-set-up-the-repositories) sets both rules. Whoever may push a tag `v*` can use the secrets, so keep these rules when you let somebody else write here.
+
+### Renewing the token and the key
+
+Nobody reminds you, so put both dates into your calendar.
+
+**The token** ends when you chose. Create a new one on the same page, and give it to GitHub:
 
 ```bash
-gpg --quick-generate-key "guardian-java-sdk releases <your address>" rsa4096 sign 3y
+.github/scripts/set-up-maven-central.sh --token
 ```
 
-- **Create a new key with only one address, and one that may be public.** Do not use a key that you already have. A key shows every address that was ever added to it, also those that you revoked, so it can make a private address or the one of your work public. Nobody can remove it from the key servers again.
-- Choose a long password, and keep it in your password manager.
-- Use this command as it is. It creates a key without subkeys, because Maven Central cannot check signatures of subkeys.
-
-Find its fingerprint, and send the public part to a key server that Maven Central asks:
+**The key** ends after three years. In the last 90 days, or after its end, this makes it good for three more:
 
 ```bash
-gpg --list-secret-keys --keyid-format=long
+.github/scripts/set-up-maven-central.sh --key <the same address>
 ```
 
-```bash
-gpg --keyserver keyserver.ubuntu.com --send-keys <fingerprint>
-```
-
-Keep a copy of the private key and of the revocation certificate that `gpg` created somewhere safe and offline. Whoever has the key and its password can sign as you.
-
-### 3. The token
-
-At [central.sonatype.com/usertoken](https://central.sonatype.com/usertoken), generate a user token and choose when it ends. It has two parts, a username and a password. The page shows them only once.
-
-### 4. GitHub
-
-The secrets belong to an environment, so that only the workflow for releases can read them.
-
-1. In the settings of the repository, create the environment `maven-central`.
-2. Below "Deployment branches and tags", allow only tags with the pattern `v*`.
-3. Leave "Required reviewers" empty. The upload waits for you at Maven Central, and a reviewer would have to agree twice in every release.
-4. Add these secrets to the environment, not to the repository:
-
-| Secret | Value |
-|---|---|
-| `GUARDIAN_SIGNING_KEY` | The private key as text, from `gpg --armor --export-secret-keys <fingerprint>` |
-| `GUARDIAN_SIGNING_PASSWORD` | Its password |
-| `CENTRAL_USERNAME` | The first part of the token |
-| `CENTRAL_PASSWORD` | The second part of the token |
-
-5. A rule for tags `v*` has to forbid to change and delete them. [The script of guardian](https://github.com/Prottay-Ray/guardian/blob/main/docs/releasing.md#1-set-up-the-repositories) adds it.
-
-Whoever may push a tag `v*` can use the secrets, so give nobody else the right to write to this repository without a rule for who may create these tags.
-
-The project on Maven Central links to this repository and its licence, so the repository has to stay public.
+Type `yes` when it asks whether to publish the key, because Maven Central has to see the new date. It stays the same key, so old signatures stay good. Then copy the folder again. On another computer, put the copy back to `~/.gnupg-guardian` first, or the script creates a new key.
 
 ## The version
 
@@ -90,7 +84,7 @@ Versions follow [Semantic Versioning](https://semver.org). [Decision 37](decisio
 
 ### When a release fails
 
-- **A secret is missing or wrong, or Maven Central did not answer:** correct it, and choose **Re-run failed jobs** in the run. When the log of the upload already says "Uploaded as deployment", look at [Deployments](https://central.sonatype.com/publishing/deployments) first. Drop that one before you start the job again, or there are two.
+- **A secret is missing or wrong, or Maven Central did not answer:** correct it with [the script](#renewing-the-token-and-the-key), and choose **Re-run failed jobs** in the run. When the log of the upload already says "Uploaded as deployment", look at [Deployments](https://central.sonatype.com/publishing/deployments) first. Drop that one before you start the job again, or there are two.
 - **A check fails, or Maven Central found problems in the files:** nothing is public. Drop the deployment if there is one, correct it on `main`, and use the next number, because a tag cannot move.
 
 When something is wrong with a version that is already public, release a new one and say in the changelog what was wrong with the old one.
@@ -150,7 +144,7 @@ This creates the same bundle on your computer and uploads nothing. Unless it is 
 Then sign it. The script needs `gpg`, `zip` and `unzip`:
 
 ```bash
-export GUARDIAN_SIGNING_KEY="$(gpg --armor --export-secret-keys <fingerprint>)"
+export GUARDIAN_SIGNING_KEY="$(gpg --homedir ~/.gnupg-guardian --armor --export-secret-keys)"
 ```
 
 ```bash
