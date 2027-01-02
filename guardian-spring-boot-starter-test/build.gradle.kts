@@ -116,11 +116,16 @@ tasks.withType<Test>().configureEach {
     inputs.file(examples).withPathSensitivity(PathSensitivity.NONE)
     systemProperty("guardian.flowExamples", examples.path)
     // DocumentExamplesTest compiles their examples.
-    inputs
-        .files(
-            rootProject.file("README.md"),
-            rootProject.fileTree("docs"),
-        ).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rootProject.file("README.md")).withPathSensitivity(PathSensitivity.RELATIVE)
+    val guardian = providers.environmentVariable("GUARDIAN_SOURCE")
+    inputs.property("guardianSource", guardian).optional(true)
+    guardian.orNull?.let { source ->
+        inputs
+            .files(
+                "$source/README.md",
+                fileTree("$source/docs") { include("**/*.md") },
+            ).withPathSensitivity(PathSensitivity.RELATIVE)
+    }
 }
 
 tasks.check {

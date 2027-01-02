@@ -20,6 +20,7 @@ import java.util.stream.Stream;
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -30,13 +31,17 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-// Keeps the examples of the README and of the documents true, because readers copy them.
+/*
+ * Keeps the examples in documents true, because readers copy them. Those for users are in the repository guardian, and
+ * are only tested when GUARDIAN_SOURCE names its folder.
+ */
 @SpringBootTest(classes = Shop.class, properties = "spring.application.name=payment-service")
 @UsesMockMvc
 @GuardianFlows("flows/booking.json")
 class DocumentExamplesTest {
 
-    private static final Path REPOSITORY = Path.of("..");
+    private static final Path README = Path.of("../README.md");
+    private static final String GUARDIAN_SOURCE = "GUARDIAN_SOURCE";
     private static final Pattern CLASS_NAME = Pattern.compile("^class (\\w+)", Pattern.MULTILINE);
     private static final Pattern IMPORT_OF_BOOT_4 =
             Pattern.compile("^// With Spring Boot 4: (\\S+)\nimport \\S+;$", Pattern.MULTILINE);
@@ -76,13 +81,24 @@ class DocumentExamplesTest {
     Path directory;
 
     static Stream<Arguments> examples() throws IOException {
-        try (Stream<Path> documents = Files.list(REPOSITORY.resolve("docs"))) {
-            return Stream.concat(Stream.of(REPOSITORY.resolve("README.md")), documents.sorted())
+        Stream<Arguments> own = examplesIn(README, "java").stream().map(example -> Arguments.of("README.md", example));
+        return Stream.concat(own, examplesForUsers().stream());
+    }
+
+    // Pieces of a class are left out, because they use types that only their page explains.
+    private static List<Arguments> examplesForUsers() throws IOException {
+        String guardian = System.getenv(GUARDIAN_SOURCE);
+        if (guardian == null) {
+            return List.of();
+        }
+        try (Stream<Path> documents = Files.walk(Path.of(guardian, "docs"))) {
+            return documents
                     .filter(document -> document.toString().endsWith(".md"))
-                    .toList()
-                    .stream()
+                    .sorted()
                     .flatMap(document -> examplesIn(document, "java").stream()
-                            .map(example -> Arguments.of(document.getFileName().toString(), example)));
+                            .filter(example -> CLASS_NAME.matcher(example).find())
+                            .map(example -> Arguments.of(document.getFileName().toString(), example)))
+                    .toList();
         }
     }
 
@@ -97,12 +113,19 @@ class DocumentExamplesTest {
     }
 
     @Test
-    void whenExamplesAreCollected_thenReadmeAndDocumentsHaveSome() throws IOException {
-        assertThat(examples().map(example -> example.get()[0]))
-                .contains("README.md", "context.md", "blocked-requests.md", "testing.md", "users.md", "operation.md");
+    void whenExamplesAreCollected_thenReadmeHasSome() throws IOException {
+        assertThat(examples().map(example -> example.get()[0])).contains("README.md");
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = GUARDIAN_SOURCE, matches = ".+")
+    void whenExamplesForUsersAreCollected_thenPagesOfTheSdkHaveSome() throws IOException {
+        assertThat(examples().map(example -> example.get()[0]))
+                .contains("context.md", "blocked-requests.md", "testing.md", "users.md", "metrics-and-logs.md");
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = GUARDIAN_SOURCE, matches = ".+")
     void whenPaymentHasNoBooking_thenAnswerIsTheOneInTheReadme() throws Exception {
         byte[] answer = mvc.perform(post("/payments")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -112,7 +135,7 @@ class DocumentExamplesTest {
                 .getResponse()
                 .getContentAsByteArray();
 
-        List<String> shown = examplesIn(REPOSITORY.resolve("README.md"), "json");
+        List<String> shown = examplesIn(Path.of(System.getenv(GUARDIAN_SOURCE), "README.md"), "json");
 
         assertThat(shown).hasSize(1);
         assertThat(read(shown.get(0).getBytes(StandardCharsets.UTF_8))).isEqualTo(read(answer));
