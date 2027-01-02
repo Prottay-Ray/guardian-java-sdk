@@ -86,7 +86,8 @@ jobs:
           retention-days: 30
 
   # Proves that this workflow built the files. Signing and Maven Central do not change them, so the proof also holds for
-  # what people download there. It is public and stays, so the checks come first.
+  # what people download there. It is public and stays, so the checks come first. A job of its own, so that it can be
+  # repeated when it fails.
   attest:
     needs: [check, vulnerabilities, bundle]
     if: >-
@@ -103,7 +104,7 @@ jobs:
         with:
           name: bundle
       - run: unzip -q ./*-unsigned.zip -d files
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           # Everything that gets a signature, so not the checksums.
           subject-path: |
