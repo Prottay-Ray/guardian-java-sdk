@@ -23,6 +23,8 @@ import java.util.UUID;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 // No test waits: time only passes when Guardian sleeps. All random numbers come from fixed seeds.
 class FirstLoadTest {
@@ -57,6 +59,23 @@ class FirstLoadTest {
     @Test
     void whenThereIsNoTimeForAnotherAttempt_thenThereIsOnlyOne() {
         assertThat(attemptsOf(new SplittableRandom(1), Duration.ZERO)).containsExactly(0L);
+    }
+
+    @ParameterizedTest
+    @MethodSource("io.github.prottayray.guardian.fixture.DefectKinds#all")
+    void whenLoadingHasDefect_thenStartSaysSoLikeAnyOtherFailure(Runnable defect) {
+        ConfigurationLoader loader =
+                new ConfigurationLoader(new BusyServer(defect), List.of(), false, Set.of(), Clock.systemUTC());
+        FirstLoad firstLoad = new FirstLoad(
+                loader,
+                new RefreshHistory(),
+                new FailureReport(TIMEOUT),
+                new Timing(Clock.systemUTC(), new SplittableRandom(1), Timing::newExecutor),
+                Thread::sleep);
+
+        assertThatExceptionOfType(ConfigurationLoadException.class)
+                .isThrownBy(() -> firstLoad.run(Duration.ZERO))
+                .satisfies(failure -> assertThat(failure.getReason()).isEqualTo(Reason.DEFECT));
     }
 
     // In milliseconds after its start, when one instance asks a server that is always busy.

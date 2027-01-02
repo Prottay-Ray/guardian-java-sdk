@@ -124,8 +124,11 @@ final class RedisConnector implements AutoCloseable {
         StatefulRedisConnection<String, String> current = connection.get();
         if (current != null && dead.equals(current.async()) && connection.compareAndSet(current, null)) {
             problem = reason;
-            current.closeAsync();
-            tryToConnect();
+            try {
+                current.closeAsync();
+            } finally {
+                tryToConnect();
+            }
         }
     }
 
@@ -147,13 +150,21 @@ final class RedisConnector implements AutoCloseable {
         resources.eventExecutorGroup().schedule(task, pause, TimeUnit.MILLISECONDS);
     }
 
+    // Each attempt has to end in finishAttempt, also after a defect, because nothing else would try again.
+    @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     private void tryToConnect() {
         if (!closed && connection.get() == null && connecting.compareAndSet(false, true)) {
-            client.connectAsync(StringCodec.UTF8, settings.address())
-                    .toCompletableFuture()
-                    .whenComplete(this::finishAttempt);
+            try {
+                client.connectAsync(StringCodec.UTF8, settings.address())
+                        .toCompletableFuture()
+                        .whenComplete(this::finishAttempt);
+            } catch (RuntimeException | LinkageError | StackOverflowError defect) {
+                finishAttempt(null, defect);
+            }
         }
     }
+
+    // First what the next attempt needs, so that it comes whatever fails here.
 
     private void finishAttempt(
             @Nullable StatefulRedisConnection<String, String> established, @Nullable Throwable failure) {
@@ -161,20 +172,20 @@ final class RedisConnector implements AutoCloseable {
             return;
         }
         if (established == null) {
+            connecting.set(false);
+            schedule(this::tryToConnect);
             String current = failure == null ? "cannot be reached" : LettuceScripts.describe(failure);
             problem = current;
             if (!starting) {
                 report(current, "Guardian tries again");
             }
-            connecting.set(false);
-            schedule(this::tryToConnect);
         } else {
-            LOG.info("Connected to the Redis of Guardian at {}", settings);
-            reportedProblems.clear();
             connection.set(established);
             connecting.set(false);
             // Has no effect, unless this connection was replaced a moment ago.
             tryToConnect();
+            reportedProblems.clear();
+            LOG.info("Connected to the Redis of Guardian at {}", settings);
         }
         firstAttempt.countDown();
     }

@@ -19,9 +19,12 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.slf4j.LoggerFactory;
 
 class ConfigurationBackupTest {
@@ -127,6 +130,36 @@ class ConfigurationBackupTest {
         assertThat(redis.saves).isEqualTo(1);
     }
 
+    @ParameterizedTest
+    @MethodSource("io.github.prottayray.guardian.fixture.DefectKinds#all")
+    void whenOnePlaceHasDefect_thenOtherOneIsStillUsed(Runnable defect) throws JsonException {
+        redis.saved = configuration(1, NOW, true);
+        file.defect = defect;
+        FlowSettings settings = new SettingsReader(null, id -> true).read(redis.saved.settings());
+
+        backup.save(settings, new LoadedVersions("booking-service"));
+
+        assertThat(redis.saves).isEqualTo(1);
+        assertThat(places()).containsExactly("Redis");
+        assertThat(messages(Level.WARN)).hasSize(2);
+    }
+
+    @ParameterizedTest
+    @MethodSource("io.github.prottayray.guardian.fixture.DefectKinds#all")
+    void whenUsingNewestFlowsHasDefect_thenOlderOnesAreUsed(Runnable defect) throws JsonException {
+        file.saved = configuration(1, BEFORE, true);
+        redis.saved = configuration(1, NOW, true);
+        AtomicInteger uses = new AtomicInteger();
+
+        Optional<UsedBackup> used = new SavedFlows(backup, new LoadedVersions("booking-service")).use(settings -> {
+            if (uses.incrementAndGet() == 1) {
+                defect.run();
+            }
+        });
+
+        assertThat(used).map(UsedBackup::place).contains("the file");
+    }
+
     private List<String> places() {
         return backup.load().stream().map(ConfigurationBackup.Copy::place).toList();
     }
@@ -156,6 +189,7 @@ class ConfigurationBackupTest {
         private SavedConfiguration saved;
         private boolean isBroken;
         private int saves;
+        private Runnable defect = () -> {};
 
         private Place(String name) {
             this.name = name;
@@ -174,6 +208,7 @@ class ConfigurationBackupTest {
         }
 
         private void failIfBroken() throws IOException {
+            defect.run();
             if (isBroken) {
                 throw new IOException("broken");
             }

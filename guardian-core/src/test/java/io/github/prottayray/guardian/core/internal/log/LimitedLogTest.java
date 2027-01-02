@@ -1,9 +1,11 @@
 package io.github.prottayray.guardian.core.internal.log;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.read.ListAppender;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -77,6 +79,41 @@ class LimitedLogTest {
         assertThat(lines.list)
                 .singleElement()
                 .satisfies(line -> assertThat(line.getThrowableProxy()).isNotNull());
+    }
+
+    // It runs in the background, and nothing would start it again.
+    @Test
+    void whenSummaryCannotBeWritten_thenTheOthersStillAre() {
+        Logger other = (Logger) LoggerFactory.getLogger("other");
+        other.addAppender(lines);
+        Logger broken = (Logger) LoggerFactory.getLogger("broken");
+        AppenderBase<ILoggingEvent> failing = new AppenderBase<>() {
+            @Override
+            protected void append(ILoggingEvent event) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public void doAppend(ILoggingEvent event) {
+                if (event.getFormattedMessage().contains("more times")) {
+                    throw new NoSuchMethodError("This is a defect");
+                }
+            }
+        };
+        broken.addAppender(failing);
+        for (int i = 0; i < 100; i++) {
+            log.write(logger, Level.WARN, "a kind");
+            log.write(broken, Level.WARN, "a kind");
+            log.write(other, Level.WARN, "a kind");
+        }
+
+        assertThatCode(log::summarize).doesNotThrowAnyException();
+
+        assertThat(messages())
+                .filteredOn(message -> message.contains("more times"))
+                .hasSize(2);
+        broken.detachAppender(failing);
+        other.detachAppender(lines);
     }
 
     // As if a kind contained something that a client can choose.

@@ -95,12 +95,14 @@ final class ConfigurationBackup {
             return settings.delivered().snapshotId().equals(savedSnapshotId);
         }
 
+        // A defect in one place must not keep the other from getting its copy, and the refresh has to go on.
+        @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
         private void save(SavedConfiguration configuration) {
             try {
                 store.save(configuration);
                 savedSnapshotId = configuration.settings().snapshotId();
                 hasFailed = false;
-            } catch (IOException exception) {
+            } catch (IOException | RuntimeException | LinkageError | StackOverflowError exception) {
                 if (!hasFailed) {
                     hasFailed = true;
                     LOG.warn(
@@ -116,16 +118,17 @@ final class ConfigurationBackup {
             }
         }
 
+        @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
         private void load(List<Copy> copies) {
             try {
                 store.load().ifPresent(saved -> copies.add(new Copy(store.toString(), saved, this::reportUnusable)));
-            } catch (IOException exception) {
+            } catch (IOException | RuntimeException | LinkageError | StackOverflowError exception) {
                 reportUnusable(exception);
             }
         }
 
         // The start tries it several times.
-        private void reportUnusable(Exception problem) {
+        private void reportUnusable(Throwable problem) {
             String text = String.valueOf(problem.getMessage());
             if (!text.equals(reportedProblem)) {
                 reportedProblem = text;
@@ -143,6 +146,6 @@ final class ConfigurationBackup {
 
     @FunctionalInterface
     interface Problems {
-        void report(Exception problem);
+        void report(Throwable problem);
     }
 }

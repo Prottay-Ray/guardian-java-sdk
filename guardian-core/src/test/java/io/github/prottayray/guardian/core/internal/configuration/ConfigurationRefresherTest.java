@@ -145,13 +145,14 @@ class ConfigurationRefresherTest {
     }
 
     // Nothing would start the refreshes again.
-    @Test
-    void whenRefreshHasDefect_thenTheNextOnesStillCome() throws ConfigurationLoadException {
+    @ParameterizedTest
+    @MethodSource("io.github.prottayray.guardian.fixture.DefectKinds#all")
+    void whenRefreshHasDefect_thenTheNextOnesStillCome(Runnable defect) throws ConfigurationLoadException {
         AtomicInteger changes = new AtomicInteger();
         create(INTERVAL, Duration.ofSeconds(5), true);
         refresher.tell(configuration -> {
             if (changes.incrementAndGet() == 2) {
-                throw new IllegalStateException("This is a defect");
+                defect.run();
             }
         });
         refresher.start();
@@ -164,6 +165,22 @@ class ConfigurationRefresherTest {
         assertThat(messages(Level.ERROR))
                 .singleElement()
                 .isEqualTo("Refreshing the Guardian configuration failed unexpectedly");
+    }
+
+    @ParameterizedTest
+    @MethodSource("io.github.prottayray.guardian.fixture.DefectKinds#all")
+    void whenReportAfterRefreshHasDefect_thenTheNextOnesStillCome(Runnable defect) throws ConfigurationLoadException {
+        AtomicInteger reports = new AtomicInteger();
+        create(INTERVAL, Duration.ofSeconds(5), true);
+        refresher.afterRefresh(configuration -> {
+            reports.incrementAndGet();
+            defect.run();
+            return true;
+        });
+
+        refresher.start();
+
+        waitUntil(() -> reports.get() >= 3);
     }
 
     @ParameterizedTest

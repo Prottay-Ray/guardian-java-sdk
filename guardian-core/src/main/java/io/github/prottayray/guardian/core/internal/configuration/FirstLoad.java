@@ -73,7 +73,7 @@ final class FirstLoad {
     private void loadOnce() throws ConfigurationLoadException {
         try {
             loader.load();
-        } catch (RuntimeException exception) {
+        } catch (RuntimeException | LinkageError | StackOverflowError exception) {
             LOG.error("Loading the Guardian configuration failed unexpectedly", exception);
             throw new ConfigurationLoadException(
                     Reason.DEFECT, "Guardian failed unexpectedly with " + exception, exception);

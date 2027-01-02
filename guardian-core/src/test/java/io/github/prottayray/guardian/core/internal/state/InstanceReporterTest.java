@@ -33,10 +33,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.slf4j.LoggerFactory;
 
 class InstanceReporterTest {
@@ -541,13 +544,18 @@ class InstanceReporterTest {
     }
 
     // The thread that reports also refreshes the flows.
-    @Test
-    void whenReportingHasDefect_thenItIsLoggedOnceAndTheNextReportArrives() {
+    @ParameterizedTest
+    @MethodSource("io.github.prottayray.guardian.fixture.DefectKinds#all")
+    void whenReportingHasDefect_thenItIsLoggedOnceAndTheNextReportArrives(Runnable defect) {
+        AtomicInteger questions = new AtomicInteger();
         reporter = new InstanceReporter(
                 this::receive,
                 "REDIS",
                 () -> {
-                    throw new IllegalStateException("This is a defect");
+                    if (questions.incrementAndGet() <= 2) {
+                        defect.run();
+                    }
+                    return handlers;
                 },
                 clock);
 
@@ -559,6 +567,9 @@ class InstanceReporterTest {
                 .singleElement()
                 .asString()
                 .startsWith("Reporting the state of this instance failed unexpectedly");
+
+        report();
+        assertThat(received).hasSize(1);
     }
 
     private List<String> matched() {

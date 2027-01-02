@@ -3,6 +3,7 @@ package io.github.prottayray.guardian.core.internal.configuration;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationDelivery;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException;
 import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadException.Reason;
+import io.github.prottayray.guardian.core.internal.log.Defects;
 import io.github.prottayray.guardian.core.internal.saved.ConfigurationStore;
 import java.time.Clock;
 import java.time.Duration;
@@ -133,31 +134,32 @@ public final class ConfigurationRefresher implements ConfigurationSource, AutoCl
         loader.disconnect();
     }
 
-    // An unexpected error must not end the refreshes, because nothing would start them again.
+    // A defect must not end the refreshes, because nothing would start them again.
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     private void refresh() {
         loading.lock();
         try {
             // This one does the same. When it fails, guardian-server gets the usual time to recover.
             thread.cancelExtra();
-            Instant begin = clock.instant();
-            loader.load();
-            loader.loadOlderVersions();
-            history.succeeded(begin, clock.instant());
-            report.refreshSucceeded();
-            loader.current()
-                    .filter(reporter)
-                    .flatMap(configuration ->
-                            quickRefreshes.pauseAfter(configuration, loader.hasToConfirm(), clock.instant()))
-                    .ifPresent(pause -> thread.executeExtra(this::refresh, pause));
-        } catch (ConfigurationLoadException exception) {
-            if (thread.isRunning()) {
-                history.failed(exception.getReason());
-                report.refreshFailed(exception, loader.current().isPresent());
+            try {
+                Instant begin = clock.instant();
+                loader.load();
+                loader.loadOlderVersions();
+                history.succeeded(begin, clock.instant());
+                report.refreshSucceeded();
+                loader.current()
+                        .filter(reporter)
+                        .flatMap(used -> quickRefreshes.pauseAfter(used, loader.hasToConfirm(), clock.instant()))
+                        .ifPresent(pause -> thread.executeExtra(this::refresh, pause));
+            } catch (ConfigurationLoadException exception) {
+                if (thread.isRunning()) {
+                    history.failed(exception.getReason());
+                    report.refreshFailed(exception, loader.current().isPresent());
+                }
             }
-        } catch (RuntimeException exception) {
+        } catch (RuntimeException | LinkageError | StackOverflowError defect) {
             history.failed(Reason.DEFECT);
-            LOG.error("Refreshing the Guardian configuration failed unexpectedly", exception);
+            Defects.writeInBackground(LOG, "Refreshing the Guardian configuration failed unexpectedly", defect);
         } finally {
             if (!thread.isRunning()) {
                 // After close(), this refresh may have made a new connection, which nobody else would let go of.

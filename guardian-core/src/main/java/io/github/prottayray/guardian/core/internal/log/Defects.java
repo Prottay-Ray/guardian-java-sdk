@@ -30,4 +30,14 @@ public final class Defects {
     public void write(String text, Throwable defect) {
         log.writeDefect(logger, text, defect);
     }
+
+    // For work in the background, which limits by itself how often it fails. Never fails either.
+    @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
+    public static void writeInBackground(Logger logger, String text, Throwable defect) {
+        try {
+            logger.error(text, defect);
+        } catch (RuntimeException | LinkageError | StackOverflowError ignored) {
+            // The library for the log can be the one that does not fit, and the work has to go on.
+        }
+    }
 }

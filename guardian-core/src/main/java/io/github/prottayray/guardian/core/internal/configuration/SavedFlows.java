@@ -30,7 +30,7 @@ final class SavedFlows {
             try {
                 user.accept(unpack(copy.saved()));
                 return Optional.of(UsedBackup.of(copy));
-            } catch (IOException | JsonException | RuntimeException exception) {
+            } catch (IOException | JsonException | RuntimeException | LinkageError | StackOverflowError exception) {
                 copy.problems().report(exception);
             }
         }

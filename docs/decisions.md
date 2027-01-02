@@ -1062,6 +1062,7 @@ The most expensive expressions that we found, each with a body of 256 KiB, on on
 - **Locks are released,** also when the defect came right after Redis gave the lock.
 - **The application gets its whole request,** also when reading the body failed in the middle. Its own exceptions pass through unchanged. An asynchronous request that passed unchecked is not checked when it comes back, because its handler has done its work by then.
 - **Some errors count too, and not only exceptions:** `LinkageError` and `StackOverflowError`. An application can bring a version of a library that does not fit, and Java reports this as `NoSuchMethodError`. After any other error, such as `OutOfMemoryError`, nobody can rely on anything, so Guardian does not catch it.
+- **Work in the background goes on** after the same errors: refreshing the flows, the report about the instance, the saved flows, renewing locks, connecting to Redis, and the summaries in the log. Nothing would start it again otherwise, and an instance would keep old flows without anybody noticing.
 - **It is visible.** The log has an error, at most 5 in a minute for the same defect. Requests that passed unchecked are in `guardian_requests_total` with `result="not_checked"` and `reason="unavailable"`, under the flow `unknown`. The metric is enough for an alert, so the health does not repeat it.
 
 **In `ENFORCE`, `FlowContext.put` still throws,** also because of a defect. The run must not go on without the value, and the handler has to know. In the other modes, the value is left out.

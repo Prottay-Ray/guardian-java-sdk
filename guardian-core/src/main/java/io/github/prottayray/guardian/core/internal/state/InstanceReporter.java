@@ -5,6 +5,7 @@ import io.github.prottayray.guardian.core.internal.client.ConfigurationLoadExcep
 import io.github.prottayray.guardian.core.internal.client.StateReceiver;
 import io.github.prottayray.guardian.core.internal.configuration.Configuration;
 import io.github.prottayray.guardian.core.internal.configuration.Stage;
+import io.github.prottayray.guardian.core.internal.log.Defects;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -75,9 +76,12 @@ public final class InstanceReporter {
         } catch (ConfigurationLoadException exception) {
             // The matches stay for the next report.
             failed(exception);
-        } catch (RuntimeException exception) {
+        } catch (RuntimeException | LinkageError | StackOverflowError exception) {
             if (!hasFailed) {
-                LOG.error("Reporting the state of this instance failed unexpectedly. Flows work as before", exception);
+                Defects.writeInBackground(
+                        LOG,
+                        "Reporting the state of this instance failed unexpectedly. Flows work as before",
+                        exception);
             }
             hasFailed = true;
         }

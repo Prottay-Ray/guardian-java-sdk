@@ -87,13 +87,19 @@ public final class LimitedLog implements AutoCloseable {
         return lines.merge(isTooMuch ? new Kind(logger, level, OTHER_KINDS) : kind, 1L, Long::sum);
     }
 
+    // A failure must not end the summaries, because nothing would start them again.
+    @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     public void summarize() {
         for (Kind kind : lines.keySet()) {
             @Nullable Long count = lines.remove(kind);
             if (count != null && count > LINES_PER_MINUTE) {
-                kind.logger()
-                        .atLevel(kind.level())
-                        .log("{} more times in the last minute: {}", count - LINES_PER_MINUTE, kind.text());
+                try {
+                    kind.logger()
+                            .atLevel(kind.level())
+                            .log("{} more times in the last minute: {}", count - LINES_PER_MINUTE, kind.text());
+                } catch (RuntimeException | LinkageError | StackOverflowError ignored) {
+                    // There is no other place to say it.
+                }
             }
         }
     }
