@@ -14,6 +14,44 @@
 
 **A library for Spring Boot services that checks each request against what really happened before it: which steps succeeded, when, and with which values. It also carries context from one request to the next, across services.** For example, a payment has to come after its booking and has to be exactly its price, and the code for the payment gets the booking ID.
 
+It needs Java 17 or later, and Spring Boot 3.5 or 4 with Spring MVC.
+
+## Use it
+
+Add the starter with Gradle:
+
+```kotlin
+implementation("io.github.prottay-ray:guardian-spring-boot-starter:1.0.0")
+```
+
+Or with Maven:
+
+```xml
+<dependency>
+    <groupId>io.github.prottay-ray</groupId>
+    <artifactId>guardian-spring-boot-starter</artifactId>
+    <version>1.0.0</version>
+</dependency>
+```
+
+**1.0.0 comes to Maven Central with its release.** Until then, [try the release candidate](docs/releasing.md#trying-a-candidate).
+
+[Protect your first service](https://github.com/Prottay-Ray/guardian/blob/main/docs/start/first-service.md) then connects your application to Guardian and builds a flow, in about ten minutes. Your code only has to know Guardian when it stores a value for a later request, or uses one. For that, Spring injects the `FlowContext`:
+
+```java
+// In booking-service, while it handles POST /bookings
+flowContext.put("bookingId", booking.id());
+
+// In payment-service, while it handles POST /payments
+long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
+```
+
+The two services need no shared table for this, and no call to each other. The user cannot read or change the values. [Context propagation](https://github.com/Prottay-Ray/guardian/blob/main/docs/concepts/context.md) explains how it works and what it is for.
+
+## How it works
+
+People draw the flow once in [guardian-console](https://github.com/Prottay-Ray/guardian-console), and [guardian-server](https://github.com/Prottay-Ray/guardian-server) stores it. The SDK loads it in the background and enforces it inside your service:
+
 ```mermaid
 sequenceDiagram
     participant Client
@@ -34,45 +72,13 @@ sequenceDiagram
     Code-->>Client: 200
 ```
 
-People draw the flow once in [guardian-console](https://github.com/Prottay-Ray/guardian-console), and [guardian-server](https://github.com/Prottay-Ray/guardian-server) stores it. The SDK loads it in the background and enforces it inside your service. It needs Java 17 or later, and Spring Boot 3.5 or 4 with Spring MVC.
-
-## Pass values between requests and services
-
-Spring injects the `FlowContext`. A value that one request stores is there in the later requests of the same user:
-
-```java
-// In booking-service, while it handles POST /bookings
-flowContext.put("bookingId", booking.id());
-
-// In payment-service, while it handles POST /payments
-long bookingId = flowContext.get("bookingId", Long.class).orElseThrow();
-```
-
-The two services need no shared table for this, and no call to each other. The user cannot read or change the values. [Context propagation](https://github.com/Prottay-Ray/guardian/blob/main/docs/concepts/context.md) explains how it works and what it is for.
-
-## Use it
-
-> **Not released yet:** run `./gradlew publishToMavenLocal` in a copy of this repository first, and add `mavenLocal()` to your `repositories`.
-
-```kotlin
-implementation("io.github.prottay-ray:guardian-spring-boot-starter:1.0.0-SNAPSHOT")
-```
-
-```xml
-<dependency>
-    <groupId>io.github.prottay-ray</groupId>
-    <artifactId>guardian-spring-boot-starter</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
-</dependency>
-```
-
-Your code only has to know Guardian when it stores a value for a later request, or uses one.
+## Documentation
 
 All documentation for users is in the repository [guardian](https://github.com/Prottay-Ray/guardian):
 
-- [Protect your first service](https://github.com/Prottay-Ray/guardian/blob/main/docs/start/first-service.md) in ten minutes, or [let your coding agent do it](https://github.com/Prottay-Ray/guardian/blob/main/docs/agents/set-up.md)
-- [Pass values on](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/context.md), [test your application](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/testing.md), and [everything else about the SDK](https://github.com/Prottay-Ray/guardian/tree/main/docs/java-sdk)
-- [Properties](https://github.com/Prottay-Ray/guardian/blob/main/docs/reference/sdk-properties.md), [switch Guardian off](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/switch-off.md), and [when something goes wrong](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/troubleshooting.md)
+- **Start:** [protect your first service](https://github.com/Prottay-Ray/guardian/blob/main/docs/start/first-service.md), or [let your coding agent do it](https://github.com/Prottay-Ray/guardian/blob/main/docs/agents/set-up.md)
+- **Write code:** [pass values on](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/context.md), [test your application](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/testing.md), and [everything else about the SDK](https://github.com/Prottay-Ray/guardian/tree/main/docs/java-sdk)
+- **Run it:** [properties](https://github.com/Prottay-Ray/guardian/blob/main/docs/reference/sdk-properties.md), [switch Guardian off](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/switch-off.md), and [when something goes wrong](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/troubleshooting.md)
 
 ## Work on it
 

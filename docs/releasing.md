@@ -54,7 +54,7 @@ Versions follow [Semantic Versioning](https://semver.org). [Decision 37](decisio
 ## Every release
 
 1. Make sure that CI and the workflow "Vulnerabilities" are green for the newest commit on `main`.
-2. In `CHANGELOG.md`, rename `[Unreleased]` to the version and the date, such as `## [1.0.0] - 2027-01-31`, and add an empty `[Unreleased]` above. Set the version in the examples of `README.md` here, and of `docs/start/first-service.md` and `docs/java-sdk/testing.md` in guardian. The release of 1.0.0 also removes the note above these examples in `README.md`. Commit and push it, and wait for CI.
+2. In `CHANGELOG.md`, rename `[Unreleased]` to the version and the date, such as `## [1.0.0] - 2027-01-31`, and add an empty `[Unreleased]` above. Set the version in the examples of `README.md` here, and of `docs/start/first-service.md` and `docs/java-sdk/testing.md` in guardian. The release of 1.0.0 also removes the line below these examples in `README.md` that says that it is not at Maven Central yet. Commit and push it, and wait for CI.
 3. See whether the release would accept it. This prints its text, or says what is missing:
 
    ```bash
