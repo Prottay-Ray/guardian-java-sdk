@@ -35,6 +35,16 @@ final class StageMatcher {
         return false;
     }
 
+    // Without running a matcher, so also true for many requests that fit none.
+    boolean canFitAny(List<Expression> matchers) {
+        for (Expression matcher : matchers) {
+            if (!matcher.isRuledOut(request)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     Matches find(FlowVersion version) {
         List<Stage> stages = new ArrayList<>();
         ExpressionException error = null;

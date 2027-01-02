@@ -146,6 +146,29 @@ class WaitingVersionTest {
         assertThat(request).isEmpty();
     }
 
+    // Every request is compared with the version that waits, and only its own stages need the cookie.
+    @Test
+    void whenCookiesCannotBeRead_thenOnlyRequestsOfTheFlowNoticeIt() {
+        startOnlyInFirst(
+                flow(1).stage("book").stage("pay"),
+                flow(1).stage("book").stage("insure").stage("pay"));
+
+        assertThat(checkWithBrokenCookies("somewhere-else")).isEmpty();
+        assertThat(checkWithBrokenCookies("book").orElseThrow().blockedWith()).contains(Verdict.UNAVAILABLE);
+        assertThat(checkWithBrokenCookies("insure").orElseThrow().blockedWith()).contains(Verdict.UNAVAILABLE);
+    }
+
+    private Optional<GuardedRequest> checkWithBrokenCookies(String stage) {
+        return second.check(new IncomingRequest(
+                Map.of("method", "POST", "path", "/" + stage, "body", Map.of()),
+                RequestCookies.readWhenNeeded(
+                        () -> {
+                            throw new IllegalArgumentException("A strange cookie");
+                        },
+                        () -> 0),
+                Caller.notAsked()));
+    }
+
     // The cookie only says where the run is, but it has to tell a version that comes later from one that is gone.
     @Test
     void whenRunInRedisHasUnknownVersion_thenTimeSaysWhetherItIsOnlyNew() {

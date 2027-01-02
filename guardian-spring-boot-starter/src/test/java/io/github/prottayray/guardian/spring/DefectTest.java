@@ -129,7 +129,7 @@ class DefectTest {
     // It comes back to the filter when its handler has done the work already.
     @Test
     void whenAsynchronousRequestPassedUnchecked_thenItIsNotBlockedAfterItsHandler() {
-        HttpResponse<String> response = send(Step.HEADERS, Kind.LINKAGE, "ENFORCE", "after-callable");
+        HttpResponse<String> response = send(Step.CONFIGURATION, Kind.LINKAGE, "ENFORCE", "after-callable");
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).isEqualTo("later");
@@ -141,7 +141,7 @@ class DefectTest {
     @Test
     void whenRequestPassesUnchecked_thenLogAndMetricSaySo(CapturedOutput output) {
         try (TestApplication fresh = TestApplication.start(flows(), Broken.class)) {
-            Saboteur.breakStep(Step.COOKIES, Kind.LINKAGE);
+            Saboteur.breakStep(Step.CONFIGURATION, Kind.LINKAGE);
 
             assertThat(fresh.newBrowser().post("/ENFORCE/echo", BODY).statusCode())
                     .isEqualTo(201);
@@ -166,6 +166,32 @@ class DefectTest {
                         .counter()
                         .count())
                 .isPositive();
+    }
+
+    // Otherwise a client could choose cookies or headers that let its request pass.
+    @ParameterizedTest
+    @EnumSource(names = {"COOKIES", "HEADERS"})
+    void whenValueOfTheClientCannotBeRead_thenNoRequestPassesUnchecked(Step step) {
+        try (TestApplication fresh = TestApplication.start(flows(), Broken.class)) {
+            for (String mode : MODES) {
+                for (Kind kind : Kind.values()) {
+                    Saboteur.breakStep(step, kind);
+                    fresh.newBrowser().post("/" + mode + "/echo", BODY);
+                }
+            }
+
+            assertThat(registryOf(fresh)
+                            .find("guardian.requests")
+                            .tag("flow", "unknown")
+                            .counter())
+                    .isNull();
+            assertThat(registryOf(fresh)
+                            .get("guardian.requests")
+                            .tags("stage", "unknown", "result", "would_block", "reason", "unavailable")
+                            .counter()
+                            .count())
+                    .isEqualTo(Kind.values().length);
+        }
     }
 
     private static MeterRegistry registryOf(TestApplication which) {

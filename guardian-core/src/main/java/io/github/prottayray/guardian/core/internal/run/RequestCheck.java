@@ -60,10 +60,11 @@ public final class RequestCheck {
     /*
      * The run when only the version that waits here has this stage. It has started elsewhere when there is a run of it,
      * so the request counts. Without such a run, the version changes nothing yet, and its matchers are not even
-     * evaluated.
+     * evaluated. Their method and path are compared first, so that other requests do not notice when their cookies cannot
+     * be read.
      */
     private @Nullable FoundRun findWaitingRun(Flow flow) {
-        if (flow.waitingMatchers().isEmpty()) {
+        if (!matcher.canFitAny(flow.waitingMatchers())) {
             return null;
         }
         FoundRun found = runs.find(flow.id());

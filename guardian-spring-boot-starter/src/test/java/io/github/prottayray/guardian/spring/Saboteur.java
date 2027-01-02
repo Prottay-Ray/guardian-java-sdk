@@ -46,10 +46,11 @@ final class Saboteur {
 
     enum Step {
         // Nobody knows yet whether the request belongs to a flow.
-        COOKIES(false),
-        HEADERS(false),
         CONFIGURATION(false),
         CLOCK(false),
+        // The client chooses these, so only a flow that the request belongs to may read them.
+        COOKIES(true),
+        HEADERS(true),
         // The request is a stage, and its run has to move on afterwards.
         THREAD(true),
         EXCHANGE(true),
@@ -111,7 +112,7 @@ final class Saboteur {
         }
     }
 
-    // For what the application needs too.
+    // For what works again when an asynchronous request comes back.
     private static void onceAt(Step step) {
         if (broken == step && isFirst) {
             isFirst = false;
@@ -171,7 +172,10 @@ final class Saboteur {
 
         @Override
         public Enumeration<String> getHeaderNames() {
-            onceAt(Step.HEADERS);
+            // For the size. The application asks too, and only Guardian may fail.
+            if (broken == Step.HEADERS && isAskedBy("sizeOf")) {
+                at(Step.HEADERS);
+            }
             return super.getHeaderNames();
         }
 
@@ -204,7 +208,7 @@ final class Saboteur {
         @Override
         public int getStatus() {
             // The application asks too, and only Guardian may fail.
-            if (broken == Step.STATUS && isAskedByGuardian()) {
+            if (broken == Step.STATUS && isAskedBy("moveRuns")) {
                 at(Step.STATUS);
             }
             return super.getStatus();
@@ -219,9 +223,9 @@ final class Saboteur {
         }
     }
 
-    private static boolean isAskedByGuardian() {
+    private static boolean isAskedBy(String method) {
         return StackWalker.getInstance()
-                .walk(frames -> frames.anyMatch(frame -> frame.getMethodName().contains("moveRuns")));
+                .walk(frames -> frames.anyMatch(frame -> frame.getMethodName().contains(method)));
     }
 
     private static final class BrokenListener implements DecisionListener {
@@ -316,7 +320,7 @@ final class Saboteur {
 
         @Override
         public Optional<Configuration> current() {
-            at(Step.CONFIGURATION);
+            onceAt(Step.CONFIGURATION);
             return source.current();
         }
 

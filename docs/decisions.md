@@ -1050,12 +1050,14 @@ The most expensive expressions that we found, each with a body of 256 KiB, on on
 
 | When | What happens |
 |---|---|
-| Before the flows are asked, for example while reading the cookies | The request passes as if it belonged to no flow, in every mode. Nobody knows yet whether it does, and blocking all requests would take the application down |
-| While one flow is asked | `ENFORCE` answers 503, and `MONITOR` reports that it would. `CONTEXT_ONLY` is left out. This is also so while a request matcher is evaluated, for the same reason as in [decision 7](#7-expression-errors): otherwise whoever finds a request that breaks a matcher could pass every check. Other flows decide as usual |
+| Before the flows are asked, for example while deriving the keys | The request passes as if it belonged to no flow, in every mode. Nobody knows yet whether it does, and blocking all requests would take the application down |
+| While one flow is asked, also when it cannot read the cookies or headers | `ENFORCE` answers 503, and `MONITOR` reports that it would. `CONTEXT_ONLY` is left out. This is also so while a request matcher is evaluated, for the same reason as in [decision 7](#7-expression-errors): otherwise whoever finds a request that breaks a matcher could pass every check. Other flows decide as usual |
 | Afterwards, until the handler runs | The request belongs to a flow. When one of its flows is enforced, the answer is 503. Otherwise it passes, and its runs stay where they are |
 | After the handler | The application's response is sent as it is, in every mode. The run does not move on, or the browser does not hear of it. Then the user has to start the flow again |
 | While counting, measuring or telling somebody about a decision | Nothing, except that the number is missing |
 
+- **Nothing that the client chooses is read before the flows are asked.** What fails there passes unchecked, so it must not depend on the request, only on the configuration, the clock, the keys and the metrics. The first flow that the request belongs to reads the cookies and the size of the headers. Both are read once, and when that fails, it fails for every flow of the request. Requests of no flow do not read them at all.
+- **While a version waits** for all instances, its stages are the only other requests that read the cookies, because only a run says whether it has started elsewhere. Guardian compares their method and path first. When a matcher of such a version uses neither, all requests read them, and get 503 in `ENFORCE` when that fails.
 - **One boundary before the handler and one after it.** Only what must go on when something next to it fails has one of its own: each flow, each lock, and the metrics.
 - **Locks are released,** also when the defect came right after Redis gave the lock.
 - **The application gets its whole request,** also when reading the body failed in the middle. Its own exceptions pass through unchanged. An asynchronous request that passed unchecked is not checked when it comes back, because its handler has done its work by then.

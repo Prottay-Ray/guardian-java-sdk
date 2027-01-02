@@ -32,6 +32,7 @@ final class ServletValues {
 
     private ServletValues() {}
 
+    // Reads nothing yet. The client chooses all of it, so a failure has to count for the flow that needs the value.
     static IncomingRequest of(GuardedServletRequest request, String cookiePrefix, Caller caller) {
         Map<String, Object> values = new LazyValues(Map.of(
                 "method", () -> method(request),
@@ -43,7 +44,10 @@ final class ServletValues {
                                 name -> Collections.list(request.getHeaders(name))),
                 "query", () -> parameters(request),
                 "body", () -> body(request)));
-        return new IncomingRequest(values, cookies(request, cookiePrefix), caller);
+        return new IncomingRequest(
+                values,
+                RequestCookies.readWhenNeeded(() -> cookies(request, cookiePrefix), () -> HeaderValues.sizeOf(request)),
+                caller);
     }
 
     // Spring answers HEAD with the handler for GET.
@@ -123,7 +127,7 @@ final class ServletValues {
         return JsonBody.read(request.readBody(), request.getContentType());
     }
 
-    private static RequestCookies cookies(HttpServletRequest request, String prefix) {
+    private static Map<String, String> cookies(HttpServletRequest request, String prefix) {
         Map<String, String> guardianCookies = new HashMap<>();
         Cookie[] cookies = request.getCookies();
         for (Cookie cookie : cookies == null ? new Cookie[0] : cookies) {
@@ -131,6 +135,6 @@ final class ServletValues {
                 guardianCookies.putIfAbsent(cookie.getName(), cookie.getValue());
             }
         }
-        return new RequestCookies(guardianCookies, HeaderValues.sizeOf(request));
+        return guardianCookies;
     }
 }

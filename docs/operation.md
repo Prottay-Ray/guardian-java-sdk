@@ -50,7 +50,7 @@ increase(guardian_requests_total{result="not_checked",reason="unavailable"}[10m]
 
 ### Requests that passed unchecked
 
-When Guardian has a defect before it knows whether a request belongs to a flow, the request passes, **also if its flow is enforced**. Otherwise a defect would stop your whole application. The last alert above tells you, and the log has an error that begins with `A request was not checked and passed`.
+When Guardian has a defect before it knows whether a request belongs to a flow, the request passes, **also if its flow is enforced**. Otherwise a defect would stop your whole application. **This does not depend on what a client sends:** Guardian reads a request only while it asks a flow, and an enforced flow answers 503 when that fails. The last alert above tells you, and the log has an error that begins with `A request was not checked and passed`.
 
 The usual reason is a library in a version that does not fit, and then the error names a `NoSuchMethodError` or a `NoClassDefFoundError`. Go back to the last release of your application, or to the versions of Spring Boot. [Decision 28](decisions.md#28-failures-and-load) has all cases.
 
