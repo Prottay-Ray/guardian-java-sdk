@@ -1,5 +1,6 @@
 package io.github.prottayray.guardian.core.internal.redis;
 
+import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.configuration.TestConfiguration;
 import io.github.prottayray.guardian.core.internal.cookie.CookieChange;
 import io.github.prottayray.guardian.core.internal.cookie.CookieSettings;
@@ -17,6 +18,7 @@ import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.RunStore;
 import io.github.prottayray.guardian.core.internal.run.RunStores;
+import io.github.prottayray.guardian.core.internal.run.StageExecution;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.InMemoryRedis;
 import io.github.prottayray.guardian.fixture.SampleFlow;
@@ -43,6 +45,8 @@ final class World {
     final TestConfiguration configuration;
     // What flows refused, or would refuse.
     final List<FlowResult> refused = new ArrayList<>();
+    // Stages whose handler succeeded, but not for Guardian.
+    final List<String> unsaved = new ArrayList<>();
 
     private final LimitedLog log = new LimitedLog();
     private final LockRenewal renewal = new LockRenewal(log);
@@ -144,6 +148,11 @@ final class World {
         @Override
         public void refused(FlowResult result) {
             refused.add(result);
+        }
+
+        @Override
+        public void unsaved(Flow flow, StageExecution execution) {
+            unsaved.add(execution.stage().name());
         }
     }
 

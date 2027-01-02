@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -24,6 +25,8 @@ import org.springframework.context.annotation.Configuration;
 class StartupFailureTest {
 
     private static final String WRONG_SECRET = "BBECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+
+    private static final String OTHER_KEY = TestApplication.randomKey();
 
     @Test
     void whenNothingIsConfigured_thenEveryMissingPropertyIsNamed(CapturedOutput output) {
@@ -82,6 +85,21 @@ class StartupFailureTest {
                 .doesNotContain("my-wrong-secret");
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "https://guardian.example.com?token=my-password",
+                "https://guardian.example.com#my-password",
+                "https://admin:my-password@guardian example.com",
+                "ftp://my-password.example.com",
+                "https:///my-password"
+            })
+    void whenServerUrlIsNotOnlyAnAddress_thenMessageDoesNotRepeatIt(String url, CapturedOutput output) {
+        startApplication("guardian.server-url=" + url);
+
+        assertThat(output).contains("- guardian.server-url is not valid.").doesNotContain("my-password");
+    }
+
     @Test
     void whenKeysAreWrong_thenMessageSaysWhyAndHidesThem(CapturedOutput output) {
         String key = TestApplication.randomKey();
@@ -91,6 +109,7 @@ class StartupFailureTest {
                 "guardian.keys.second=" + key,
                 "guardian.keys.third=" + WRONG_SECRET,
                 "guardian.keys.fourth=my-short-key",
+                "guardian.keys.[k 5]=" + OTHER_KEY,
                 "guardian.active-key-id=fifth",
                 "guardian.cookie.max-total-size=1MB",
                 "guardian.cookie.domain=https://example.com",
@@ -100,12 +119,14 @@ class StartupFailureTest {
                 .contains("- guardian.keys.second is the same as another key.")
                 .contains("- guardian.keys.third is the same as guardian.credential-secret.")
                 .contains("- guardian.keys.fourth ")
+                .contains("- guardian.keys.k 5 has an ID that is not allowed.")
                 .contains("- guardian.active-key-id is \"fifth\", but there is no guardian.keys.fifth")
                 .contains("- guardian.cookie.max-total-size must be between 1KB and 64KB")
                 .contains("- guardian.cookie.domain is not a domain.")
                 .contains("- guardian.body.max-request-size must be between 1KB and 16384KB")
                 .doesNotContain(key)
                 .doesNotContain(WRONG_SECRET)
+                .doesNotContain(OTHER_KEY)
                 .doesNotContain("my-short-key");
     }
 
@@ -129,10 +150,12 @@ class StartupFailureTest {
 
     @Test
     void whenSentinelPropertiesAreWrong_thenMessageSaysWhatIsMissing(CapturedOutput output) {
-        startApplication("guardian.redis.sentinel.master=main", "guardian.redis.database=-1");
+        startApplication(
+                "guardian.redis.sentinel.master=main", "guardian.redis.database=-1", "guardian.redis.port=65536");
 
         assertThat(output)
                 .contains("- guardian.redis.sentinel.nodes is missing. List the Sentinels")
+                .contains("- guardian.redis.port must be between 1 and 65535")
                 .contains("- guardian.redis.database must not be negative");
     }
 

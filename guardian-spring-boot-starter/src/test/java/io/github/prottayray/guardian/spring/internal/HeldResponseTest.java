@@ -48,6 +48,18 @@ class HeldResponseTest {
         assertThat(sent.getContentAsString()).isEqualTo("moved");
     }
 
+    // Nothing is held any more, so waiting for the end would lose the error.
+    @Test
+    void whenErrorComesAfterTheBodyWasReleased_thenItIsSentAtOnce() throws IOException {
+        response.now();
+
+        response.sendError(418);
+
+        assertThat(sent.getStatus()).isEqualTo(418);
+        assertThat(sent.isCommitted()).isTrue();
+        assertThat(sent.getCookie("run")).isNotNull();
+    }
+
     // A wrapper, such as the one of Spring, asks for the writer only once.
     @Test
     void whenResponseIsReset_thenTheSameWriterGoesOnWithTheNewEncoding() throws IOException {

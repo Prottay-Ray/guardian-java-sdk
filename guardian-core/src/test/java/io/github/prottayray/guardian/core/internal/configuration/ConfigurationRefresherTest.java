@@ -808,6 +808,34 @@ class ConfigurationRefresherTest {
     }
 
     @Test
+    void whenNewVersionCannotBeRead_thenLastConfigurationStaysComplete() throws ConfigurationLoadException {
+        start(Duration.ofSeconds(5), true);
+        Configuration before = refresher.current().orElseThrow();
+        server.answerNext(exchange -> respondWithSettings(exchange, SampleFlow.of(1, 11)));
+        server.answerNext(200, "application/json", "{\"items\": [{\"id\": \"no UUID\"}]}");
+
+        waitUntil(() -> !messages(Level.WARN).isEmpty());
+
+        assertThat(messages(Level.WARN)).singleElement().asString().contains("The configuration cannot be read: ");
+        assertThat(refresher.current()).containsSame(before);
+    }
+
+    @Test
+    void whenOlderVersionCannotBeRead_thenItIsLoadedLater() throws ConfigurationLoadException {
+        server.publish(versions(10, 11, 12));
+        start(Duration.ofHours(1), Duration.ofSeconds(5), true);
+        server.answerNext(exchange -> respondWithSettings(exchange, versions(10, 11, 12)));
+        server.answerNext(200, "application/json", "{\"items\": [{\"id\": \"no UUID\"}]}");
+
+        refresher.refreshSoon();
+
+        waitUntil(() -> messages(Level.WARN).stream().anyMatch(text -> text.contains("cannot be read: ")));
+        assertThat(loadedVersions()).containsExactlyInAnyOrder(11L, 12L);
+        refresher.refreshSoon();
+        waitUntil(() -> loadedVersions().contains(10L));
+    }
+
+    @Test
     void whenVersionStaysMissing_thenLoadGivesUp() {
         for (int i = 0; i < 3; i++) {
             server.answerNext(exchange -> respondWithSettings(exchange, SampleFlow.of(1, 9)));

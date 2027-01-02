@@ -40,12 +40,6 @@ public record StageExecution(
         return new StageExecution(version, stage, before, lock, owner, true, isLookedUp);
     }
 
-    public void release() {
-        if (lock != null) {
-            lock.release();
-        }
-    }
-
     // Whether this stage brings the run or its end to the store.
     boolean needsLock() {
         return lock == null && (stage.isStoredIn(StoragePolicy.SERVER) || before != null && stage.storesEnd());

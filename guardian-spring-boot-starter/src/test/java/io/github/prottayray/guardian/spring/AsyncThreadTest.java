@@ -54,7 +54,8 @@ class AsyncThreadTest {
             "times-out",
             "never-returns",
             "never-returns-much",
-            "completes-and-fails");
+            "completes-and-fails",
+            "completes-twice");
     private static final int MUCH = 300_000;
 
     private static TestApplication application;
@@ -131,6 +132,14 @@ class AsyncThreadTest {
         assertThat(browser.post("/completes-and-fails").statusCode()).isEqualTo(500);
 
         assertThat(browser.cookies()).isEmpty();
+    }
+
+    // As without Guardian, where the server throws it.
+    @Test
+    void whenHandlerCompletesTwice_thenItLearnsItAndTheFirstTimeCounts() {
+        assertThat(browser.post("/completes-twice").body()).isEqualTo("once");
+
+        assertThat(browser.cookies()).hasSize(1);
     }
 
     // Another dispatch would go through Spring Security again, which may not know the user any more.
@@ -322,6 +331,18 @@ class AsyncThreadTest {
                         }
                     })
                     .join();
+        }
+
+        @PostMapping("/completes-twice")
+        void completeTwice(HttpServletRequest request, HttpServletResponse response) throws IOException {
+            AsyncContext context = request.startAsync(request, response);
+            context.complete();
+            try {
+                context.complete();
+                context.getResponse().getWriter().write("twice");
+            } catch (IllegalStateException exception) {
+                context.getResponse().getWriter().write("once");
+            }
         }
 
         @PostMapping("/completes-and-fails")

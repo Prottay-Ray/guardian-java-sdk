@@ -97,6 +97,24 @@ class DefectTest {
                 .isEmpty();
     }
 
+    // The handler has done its work, so the client still gets its response.
+    @Test
+    void whenCookiesCannotBeMade_thenNoneIsSetAndStageCountsAsNotSaved() {
+        world = new World(flow(1).stage("book").stage("pay"));
+        BreakingCookies sent = new BreakingCookies();
+        GuardedRequest request = world.newInstance()
+                .check(new IncomingRequest(
+                        Map.of("method", "POST", "path", "/book", "body", Map.of()),
+                        new RequestCookies(sent, 0),
+                        Caller.notAsked()))
+                .orElseThrow();
+        sent.isBroken = true;
+
+        assertThat(request.complete(200, Map.of())).isEmpty();
+
+        assertThat(world.unsaved).containsExactly("book");
+    }
+
     private void assertRunIsFree() {
         assertThat(send(world.newInstance(), cookies, "pay").orElseThrow().blockedWith())
                 .isEmpty();
@@ -136,6 +154,21 @@ class DefectTest {
                         throw exception.getCause();
                     }
                 }));
+    }
+
+    private static final class BreakingCookies extends HashMap<String, String> {
+
+        private static final long serialVersionUID = 1;
+
+        private boolean isBroken;
+
+        @Override
+        public int size() {
+            if (isBroken) {
+                throw new NoSuchMethodError("This is a defect");
+            }
+            return super.size();
+        }
     }
 
     @FunctionalInterface
