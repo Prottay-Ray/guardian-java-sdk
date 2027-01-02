@@ -1,32 +1,21 @@
 # Releasing
 
-This page is for the owner. It says how a version of the SDK gets to Maven Central. Nothing in this repository publishes anything at Maven Central by itself: a tag such as `v1.0.0` uploads a signed bundle, and it stays invisible until you publish it by hand. [Releasing Guardian](https://github.com/Prottay-Ray/guardian/blob/main/docs/releasing.md) says how all four repositories are released together.
+This page is for the owner. It says how a version of the SDK gets to Maven Central. A tag such as `v1.0.0` uploads a signed bundle, which stays invisible until you publish it by hand. [Releasing Guardian](https://github.com/Prottay-Ray/guardian/blob/main/docs/releasing.md) says how all four repositories are released together.
 
 **A version on Maven Central stays there forever.** It cannot be changed or deleted, only replaced by a newer one.
 
 ## Before the first release
 
-Do this once.
+The account at [central.sonatype.com](https://central.sonatype.com) belongs to the GitHub account `Prottay-Ray`, and [its namespace](https://central.sonatype.com/publishing/namespaces) is `io.github.prottay-ray`. The environment `maven-central` on GitHub has the token and the signing key as secrets, and only tags `v*` can use it. This sets up all of it, and can run again at any time:
 
-1. **Choose the address.** Maven Central takes over the primary address of your GitHub account, so that one must be allowed to become public. Look at it in [the settings of GitHub](https://github.com/settings/emails) first.
-2. **Create the account.** Sign in to [central.sonatype.com](https://central.sonatype.com) **with GitHub** as `Prottay-Ray`. [Namespaces](https://central.sonatype.com/publishing/namespaces) then shows `io.github.prottay-ray` as verified. [The group](#the-group) of this SDK has to belong to it.
-3. **Create a token** at [central.sonatype.com/usertoken](https://central.sonatype.com/usertoken), and choose when it ends. The page shows its username and its password only once.
-4. **Start the script** in a terminal. It needs `gh`, signed in as `Prottay-Ray`, and `gpg`, `curl`, `zip` and `unzip`:
+```bash
+.github/scripts/set-up-maven-central.sh <your address>
+```
 
-   ```bash
-   .github/scripts/set-up-maven-central.sh <your address>
-   ```
-
-   The address becomes part of the signing key, which everybody can see, and nobody can remove it from the key server again. So it must be one that may be public.
-5. **Copy the folder `~/.gnupg-guardian`** to a place that is safe and offline. It has the key and the certificate that revokes it. Keep its password in your password manager. Whoever has both can sign as you.
-
-The script can run again at any time. It does this:
-
-- It creates the environment `maven-central` on GitHub, which only tags `v*` can use.
-- It asks for the token, and checks it at Maven Central.
-- It creates a signing key in a folder of its own, away from your other keys. A key shows every address that was ever added to it, so this one has only the address that you choose.
-- It gives the token, the key and its password to the environment as secrets. None of them gets onto the screen or into a list of processes.
-- It asks before it sends the public part of the key to the key server, where Maven Central looks for it.
+- **Start it in a terminal.** It needs `gh`, signed in as `Prottay-Ray`, and `gpg`, `curl`, `zip` and `unzip`.
+- **It asks for a token.** Create one at [central.sonatype.com/usertoken](https://central.sonatype.com/usertoken), and choose when it ends. The page shows its username and its password only once.
+- **The address becomes part of the signing key,** so it must be one that may be public. Everybody can see it, and nobody can remove it from the key server again.
+- **Copy the folder `~/.gnupg-guardian`** to a place that is safe and offline. It has the key and the certificate that revokes it. Keep its password in your password manager. Whoever has both can sign as you.
 
 Leave "Required reviewers" of the environment empty. The upload waits for you at Maven Central, and a reviewer would have to agree twice in every release. The project on Maven Central links to this repository and its licence, so the repository has to stay public.
 
@@ -65,7 +54,7 @@ Versions follow [Semantic Versioning](https://semver.org). [Decision 37](decisio
 ## Every release
 
 1. Make sure that CI and the workflow "Vulnerabilities" are green for the newest commit on `main`.
-2. In `CHANGELOG.md`, rename `[Unreleased]` to the version and the date, such as `## [1.0.0] - 2027-01-31`, and add an empty `[Unreleased]` above. Set the version in the examples of `README.md` here, and of `docs/start/first-service.md` and `docs/java-sdk/testing.md` in guardian. For 1.0.0, also remove what README and `SECURITY.md` say about not being published, and link to the changelog in the README again. Commit and push it, and wait for CI.
+2. In `CHANGELOG.md`, rename `[Unreleased]` to the version and the date, such as `## [1.0.0] - 2027-01-31`, and add an empty `[Unreleased]` above. Set the version in the examples of `README.md` here, and of `docs/start/first-service.md` and `docs/java-sdk/testing.md` in guardian. The release of 1.0.0 also removes the note above these examples in `README.md`. Commit and push it, and wait for CI.
 3. See whether the release would accept it. This prints its text, or says what is missing:
 
    ```bash
@@ -78,7 +67,7 @@ Versions follow [Semantic Versioning](https://semver.org). [Decision 37](decisio
    git tag -s v1.0.0 -m "Version 1.0.0" && git push origin v1.0.0
    ```
 
-5. The workflow "Release" checks the tag and the secrets first, and says within a minute when one is missing. Then it runs all checks and creates the bundle, both without any secret. Then it publishes [a proof](#checking-the-result) that it built these files. In the end it signs and uploads the bundle, waits until Maven Central has checked it, and creates the release on GitHub.
+5. The workflow "Release" checks the tag and the secrets first, and says within a minute when one is missing. Then it runs all checks, creates the bundle, and publishes [a proof](#checking-the-result) that it built these files. In the end it signs and uploads the bundle, waits until Maven Central has checked it, and creates the release on GitHub.
 6. At [Deployments](https://central.sonatype.com/publishing/deployments), look at the files. **Publish** makes them public, and there is no way back. **Drop** removes them.
 7. When the next version is not a patch, set it in `gradle.properties`, such as `1.1.0-SNAPSHOT`.
 
@@ -165,4 +154,4 @@ The result is `build/central/guardian-java-sdk-1.0.0.zip`. Each of the three mod
 
 ## The group
 
-The group in `build.gradle.kts` is `io.github.prottay-ray`, because Maven Central gives you the namespace of your GitHub name, and it cannot change after the first release, because a new group is a new library for everybody who uses it.
+The group in `build.gradle.kts` is `io.github.prottay-ray`, the namespace that Maven Central gives to your GitHub name. It can never change, because a new group is a new library for everybody who uses it.
