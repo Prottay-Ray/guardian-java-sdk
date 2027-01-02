@@ -50,16 +50,19 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     constraints {
-        // Spring Boot 3.5 gets no more free updates, and the versions it chose have known vulnerabilities.
-        compileOnly("com.fasterxml.jackson.core:jackson-core:2.21.10")
-        testImplementation("com.fasterxml.jackson.core:jackson-databind:2.21.10")
-        for (library in listOf("netty-codec:4.1.137.Final", "netty-handler:4.1.137.Final")) {
+        // Spring Boot 3.5 gets no more free updates, and the versions it chose have known vulnerabilities. These are the
+        // ones that docs/reference/compatibility.md of guardian tells users to take, so change both together.
+        compileOnly("com.fasterxml.jackson.core:jackson-core:2.21.7")
+        testImplementation("com.fasterxml.jackson.core:jackson-databind:2.21.7")
+        for (library in listOf("netty-codec:4.1.142.Final", "netty-handler:4.1.142.Final")) {
             testImplementation("io.netty:$library")
         }
         // The closest to its own 3.7, which has no version without known vulnerabilities.
         testImplementation("io.projectreactor:reactor-core:3.8.10")
         testImplementation("org.apache.logging.log4j:log4j-api:2.26.1")
-        testImplementation("org.apache.tomcat.embed:tomcat-embed-core:10.1.63")
+        for (library in listOf("tomcat-embed-core", "tomcat-embed-el", "tomcat-embed-websocket")) {
+            testImplementation("org.apache.tomcat.embed:$library:10.1.63")
+        }
     }
 
     val boot4 = platform("org.springframework.boot:spring-boot-dependencies:${libs.versions.spring.boot4.get()}")
