@@ -84,6 +84,16 @@ python3 .github/check_links.py
 
 Fix findings rather than suppressing them. A suppression needs a comment with its reason.
 
+### Try your change in an application
+
+This puts all modules into the local Maven repository of your computer, with the version in `gradle.properties`, such as `1.0.0-SNAPSHOT`:
+
+```bash
+./gradlew publishToMavenLocal
+```
+
+Use this version in the application. Maven finds it by itself, and Gradle needs `mavenLocal()` in the `repositories`.
+
 ## Versions of Spring Boot and Java
 
 The starter and `guardian-spring-boot-starter-test` are compiled against Spring Boot 3.5. Their tests are compiled and run twice, by the tasks `test` with Spring Boot 3.5 and `boot4Test` with Spring Boot 4. `check` runs both.
