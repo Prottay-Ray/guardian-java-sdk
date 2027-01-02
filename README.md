@@ -38,7 +38,7 @@ People draw the flow once in [guardian-console](https://github.com/Prottay-Ray/g
 
 ## Use it
 
-> **The SDK is not released yet.** Until then, install it on your computer with `./gradlew publishToMavenLocal` in a copy of this repository. Gradle also needs `mavenLocal()` in your `repositories`.
+> **Not released yet:** run `./gradlew publishToMavenLocal` in a copy of this repository first, and add `mavenLocal()` to your `repositories`.
 
 ```kotlin
 implementation("io.github.prottay-ray:guardian-spring-boot-starter:1.0.0-SNAPSHOT")
@@ -66,7 +66,7 @@ All documentation for users is in the repository [guardian](https://github.com/P
 
 ## Work on it
 
-You need Java 17 and 25, and Docker for the tests with a real Redis.
+You need Java 17, and Docker for the tests with a real Redis. Gradle downloads the newer Java that one check needs.
 
 ```bash
 ./gradlew test boot4Test   # the tests, with Spring Boot 3.5 and 4

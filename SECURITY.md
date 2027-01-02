@@ -15,14 +15,12 @@ We aim to answer within 5 working days. When the report is confirmed, we agree w
 | Newest minor version of the newest major version | Yes |
 | Everything older | No, please update |
 
-The SDK has not been released yet. Until 1.0.0, only the newest commit on `main` gets fixes.
-
 ## What to know when using the SDK
 
-[What holds against an attacker](https://github.com/Prottay-Ray/guardian/blob/main/docs/concepts/security.md) lists what we tried, and what the application has to do itself.
+[What holds against an attacker](https://github.com/Prottay-Ray/guardian/blob/main/docs/concepts/security.md) says which attacks Guardian stops, and what the application has to do itself.
 
-- **Libraries inside the jar:** `guardian-core` contains CEL and the libraries it needs, under other package names. Scanners may not see them. `META-INF/THIRD-PARTY-NOTICES.txt` lists them, we check them every week, and a vulnerability in one of them is handled like one in Guardian itself.
-- **Spring Boot 3.5** no longer gets free updates, and has known vulnerabilities that are only fixed in Spring Boot 4 or with commercial support. The SDK works with 3.5 and does not bring it along, but we recommend Spring Boot 4. Until you update, [raise the libraries that it brings along](https://github.com/Prottay-Ray/guardian/blob/main/docs/reference/compatibility.md#spring-boot-35). We test with the versions named there.
+- **Libraries inside the jar:** `guardian-core` contains CEL and the libraries it needs, under other package names. Scanners may not see them. `META-INF/THIRD-PARTY-NOTICES.txt` lists them, we check them with every change and every week, and a vulnerability in one of them is handled like one in Guardian itself.
+- **Spring Boot 3.5** no longer gets free updates, and has known vulnerabilities that are only fixed in Spring Boot 4 or with commercial support. We recommend Spring Boot 4. With 3.5, [raise the libraries that it brings along](https://github.com/Prottay-Ray/guardian/blob/main/docs/reference/compatibility.md#spring-boot-35). We test with the versions named there.
 - **Keep the keys secret.** Whoever has `guardian.keys` can read and forge every run of that environment. Use another key in each environment.
 - **A stolen cookie works for everybody,** unless runs belong to their users. [This turns it on](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/users.md).
 - **An old cookie can be sent again.** With `CLIENT` storage, a stage can therefore be repeated until the run expires, but never skipped. Payments and codes need protection against repetition in the application.
