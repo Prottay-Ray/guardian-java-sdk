@@ -60,8 +60,8 @@ dependencies {
     constraints {
         // Spring Boot 3.5 gets no more free updates, and the versions it chose have known vulnerabilities. These are the
         // ones that docs/reference/compatibility.md of guardian tells users to take, so change both together.
-        compileOnly("com.fasterxml.jackson.core:jackson-core:2.21.7")
-        testImplementation("com.fasterxml.jackson.core:jackson-databind:2.21.7")
+        compileOnly("com.fasterxml.jackson.core:jackson-core:2.21.10")
+        testImplementation("com.fasterxml.jackson.core:jackson-databind:2.21.10")
         for (library in listOf("netty-codec:4.1.142.Final", "netty-handler:4.1.142.Final")) {
             compileOnly("io.netty:$library")
             testImplementation("io.netty:$library")
