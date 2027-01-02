@@ -10,7 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-// docs/api.md of guardian-server describes the signature.
+// docs/reference/sdk-api.md of guardian describes the signature.
 final class RequestSigner {
 
     private static final String SCHEME = "GUARDIAN-HMAC-SHA256-V1";

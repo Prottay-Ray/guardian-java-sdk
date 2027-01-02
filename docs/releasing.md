@@ -71,7 +71,7 @@ Versions follow [Semantic Versioning](https://semver.org). [Decision 37](decisio
 ## Every release
 
 1. Make sure that CI and the workflow "Vulnerabilities" are green for the newest commit on `main`.
-2. In `CHANGELOG.md`, rename `[Unreleased]` to the version and the date, such as `## [1.0.0] - 2027-01-31`, and add an empty `[Unreleased]` above. Set the version in the examples of `README.md` and `docs/testing.md`. For 1.0.0, also remove what README and `SECURITY.md` say about not being published. Commit and push it, and wait for CI.
+2. In `CHANGELOG.md`, rename `[Unreleased]` to the version and the date, such as `## [1.0.0] - 2027-01-31`, and add an empty `[Unreleased]` above. Set the version in the examples of `README.md` here, and of `docs/start/first-service.md` and `docs/java-sdk/testing.md` in guardian. For 1.0.0, also remove what README and `SECURITY.md` say about not being published. Commit and push it, and wait for CI.
 3. See whether the release would accept it. This prints its text, or says what is missing:
 
    ```bash

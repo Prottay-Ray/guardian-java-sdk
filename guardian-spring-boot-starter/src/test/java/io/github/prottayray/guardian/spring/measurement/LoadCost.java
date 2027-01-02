@@ -15,7 +15,7 @@ import java.util.stream.Stream;
 
 /*
  * Compares an application with and without Guardian under load, over real connections. Run it with ./gradlew
- * measureLoad. docs/operation.md has the results.
+ * measureLoad. New results go to docs/java-sdk/performance.md of guardian.
  */
 public final class LoadCost {
 

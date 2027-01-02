@@ -16,7 +16,7 @@ import java.util.stream.IntStream;
 /*
  * Hours in minutes. New versions of all flows arrive every second, and Redis and guardian-server fail in every way,
  * while users send all kinds of requests. Shows what the application holds after each round. Run it with ./gradlew
- * measureEndurance. docs/operation.md has the results.
+ * measureEndurance. New results go to docs/java-sdk/performance.md of guardian.
  */
 public final class Endurance implements AutoCloseable {
 

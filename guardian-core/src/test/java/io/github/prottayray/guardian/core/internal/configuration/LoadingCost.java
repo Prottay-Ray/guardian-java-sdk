@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 
 /*
  * Run it with ./gradlew measureLoading. Each measurement has a new Java process, because an application starts only
- * once. docs/operation.md has the results.
+ * once. New results go to docs/java-sdk/performance.md of guardian.
  */
 public final class LoadingCost {
 

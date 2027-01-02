@@ -96,7 +96,7 @@ class RepeatedLastStepTest {
         }
     }
 
-    // The example of docs/blocked-requests.md.
+    // The example of docs/java-sdk/blocked-requests.md in guardian.
     @ParameterizedTest
     @ValueSource(strings = {"/carts /orders", "/reservations /reserved-orders"})
     void whenApplicationLooksForTheOrder_thenCustomerSeesItAndDoesNotStartAgain(String steps) {

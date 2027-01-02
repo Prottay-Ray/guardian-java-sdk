@@ -566,7 +566,7 @@ A request can be a stage of several flows, such as `POST /payments` of a hotel f
 
 A finished or expired run counts as no run. So do an old cookie of a run that the store knows better, a cookie that cannot be read, and a run of another user.
 
-**`MONITOR` reports what would be blocked if this flow were enforced and all others stayed as they are.** So two flows that share a request and are both in `MONITOR` report `would_block` for each other's users, because neither of them stands in yet. These reports end when both are enforced. [operation.md](operation.md#flows-that-share-a-request) says how.
+**`MONITOR` reports what would be blocked if this flow were enforced and all others stayed as they are.** So two flows that share a request and are both in `MONITOR` report `would_block` for each other's users, because neither of them stands in yet. These reports end when both are enforced. [Flows that share a request](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/change-the-mode.md#flows-that-share-a-request) says how.
 
 A flow that leaves a request to another one says nothing about it, neither in the log nor in the metrics.
 
@@ -604,7 +604,7 @@ A cookie that was changed, has expired or comes from elsewhere always gets `FLOW
 - **Only the answer is different, never the decision.** It counts as no run: a first stage begins a new one, and a flow that shares its requests gives way. With several flows, it only replaces `FLOW_RUN_NOT_FOUND`, and all other codes still come first.
 - **Only when it is certain:** the marker of [decision 27](#27-old-cookies) has a higher visit number than the cookie. When the marker is gone or Redis has lost its data, nobody knows, and the answer is `FLOW_RUN_NOT_FOUND`. The text says "may", because another branch can have been taken, and because the tab can be old.
 - **It tells nobody anything new.** Whoever has the cookie of a run may know that it moved on. The owner is checked before, so with the cookie of another user it is `FLOW_RUN_NOT_FOUND`. A lookup never gives this code. When one flow has an outdated run and the lookup of another is refused, the answer is `FLOW_RUN_OUTDATED` whether the lookup found a run or not, so it does not help with guessing.
-- **What it does not cover:** a run that was in Redis before its last stage. It is deleted at its end, and the cookie only refers to it. So "done", "expired" and "lost" look the same. Telling them apart needs a note in Redis for each run that has ended, together with its owner. [When the last step comes twice](blocked-requests.md#when-the-last-step-comes-twice) tells applications to look for the result after both codes, and the text of `FLOW_RUN_NOT_FOUND` names all three cases: "This step has no beginning, took too long, or is already done. Check that before you start again." It is the same in every case, so it tells nobody whether there was a run.
+- **What it does not cover:** a run that was in Redis before its last stage. It is deleted at its end, and the cookie only refers to it. So "done", "expired" and "lost" look the same. Telling them apart needs a note in Redis for each run that has ended, together with its owner. [When the last step comes twice](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/blocked-requests.md#when-the-last-step-comes-twice) tells applications to look for the result after both codes, and the text of `FLOW_RUN_NOT_FOUND` names all three cases: "This step has no beginning, took too long, or is already done. Check that before you start again." It is the same in every case, so it tells nobody whether there was a run.
 
 Only `ENFORCE` blocks. In the other modes the request continues, and the context is empty when the run cannot be read.
 
@@ -793,7 +793,7 @@ guardian.active-key-id=k1
 2. When every instance has it, set `guardian.active-key-id` to it.
 3. Remove the old key when nothing uses it any more: after 24 hours for flows with only `CLIENT`, otherwise after the longest time that a run can stay in Redis.
 
-**The metric `guardian_keys` says when a step is complete.** It has the ID and the fingerprint of every key that an instance accepts, and which one is active. Before, only the log at the start had this, and nobody reads the logs of 200 instances before the second step. [The guide](operation.md#replace-the-key) has the queries.
+**The metric `guardian_keys` says when a step is complete.** It has the ID and the fingerprint of every key that an instance accepts, and which one is active. Before, only the log at the start had this, and nobody reads the logs of 200 instances before the second step. [The guide](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/replace-the-key.md) has the queries.
 
 A cookie names its key ID. Only this key is tried. A lookup asks for the hash of every accepted key.
 
@@ -994,7 +994,7 @@ Guardian must never be the reason why an application is down. The table in secti
   **Changed:** before, Lettuce went on alone. It doubles its pause each time, up to 30 seconds, so after an outage of 20 seconds the stages were away for 16 more. It also wrote a warning for each attempt, often with a stack trace.
 - **A host name that disappears can take longer,** for example the name of a stopped container. With Spring Boot 3.5, Java looks it up. It remembers for 10 seconds that a name is unknown, and an address for 30 seconds. Guardian does not change this, because it applies to the whole application. The security properties `networkaddress.cache.negative.ttl` and `networkaddress.cache.ttl` do. With Spring Boot 4, Lettuce asks the DNS server itself, and remembers an address for as long as the server says.
 - One script does everything before the handler and one everything after it, so a request waits a few times and not for every step.
-- **Every key of a run expires,** and it is written together with its expiry. Only [the saved configuration](redis.md#what-is-in-redis) stays. A run is stored only after the handler succeeded.
+- **Every key of a run expires,** and it is written together with its expiry. Only [the saved configuration](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/server-side-storage.md#what-is-in-redis) stays. A run is stored only after the handler succeeded.
 
 **Expressions.** A limit for the number of loops is not enough. Measured with CEL 0.16.0 on one computer:
 
@@ -1140,7 +1140,7 @@ A stage with a lookup that stores the run with `CLIENT` contradicts this, becaus
 
 **Micrometer stays optional.** The starter does not bring it along. It counts when the application has one `MeterRegistry`, as every application with the actuator does. Only the package `internal.metrics` knows Micrometer.
 
-[operation.md](operation.md) lists the metrics. These choices are behind them:
+[Metrics, health and logs](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/metrics-and-logs.md) lists the metrics. These choices are behind them:
 
 - **Names begin with `guardian_`,** as those of guardian-server do, and results are words such as `succeeded` and `failed`.
 - **Labels only have values from a limited set:** the name and ID of a flow, the name of a stage, the number of a version, and fixed words. The name is there for people, and the ID because two flows can have the same name. The key of a stage is left out: it is a UUID that tells people nothing, and no two stages of a version have the same name.
@@ -1215,7 +1215,7 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 
 **Without `@GuardianFlows`,** the application has no flows, and all requests pass. So tests that existed before Guardian go on working with only the dependency. The module replaces the server, the credential, the keys and the address of Redis, also when the application configures them. All other properties count as they are.
 
-**Flows come from a file** that has the form of a published version, so that the server can export it and a pull request shows what changed. [flow-file.md](flow-file.md) describes it.
+**Flows come from a file** that has the form of a published version, so that the server can export it and a pull request shows what changed. [The flow file](https://github.com/Prottay-Ray/guardian/blob/main/docs/reference/flow-file.md) describes it.
 
 - Nobody has checked a file that was written by hand. So the test does not start when anything is wrong: an unknown field, a rule that the server checks for the graph, an expression that does not compile, or no stage of this service. In production, a broken version only affects its flow, but a test that silently checks nothing is worse than one that fails.
 - The server checks more, such as names in expressions. A file that works in tests can still be refused when somebody publishes the flow.
@@ -1260,8 +1260,8 @@ This also applies in `ENFORCE`, where somebody could send blocked requests on pu
 | Public classes and methods | `api/*.api` in each module |
 | Properties, their types and defaults | `guardian-spring-boot-starter/api/properties.txt` |
 | Status and `code` of blocked requests | [Decision 12](#12-responses-to-blocked-requests) |
-| Names and labels of the metrics, and the health | [operation.md](operation.md) |
-| The flow file | [flow-file.md](flow-file.md) |
+| Names and labels of the metrics, and the health | [Metrics, health and logs](https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/metrics-and-logs.md) |
+| The flow file | [The flow file](https://github.com/Prottay-Ray/guardian/blob/main/docs/reference/flow-file.md) |
 
 A test fails when one of the first two changes, so nobody changes them by accident. Runs in cookies and in Redis, and saved flows, also stay readable: during a rollout, instances with both versions serve the same users.
 

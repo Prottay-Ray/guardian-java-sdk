@@ -8,10 +8,11 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Gives a test the flows of these files. The document {@code docs/flow-file.md} of the SDK describes them. All flows are
- * enforced.
+ * Gives a test the flows of these files. All flows are enforced.
  *
  * <p>The test does not start when a file is not valid.
+ *
+ * @see <a href="https://github.com/Prottay-Ray/guardian/blob/main/docs/reference/flow-file.md">The flow file</a>
  */
 @Documented
 @Inherited

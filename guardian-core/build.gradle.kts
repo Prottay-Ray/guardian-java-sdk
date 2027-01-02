@@ -86,7 +86,7 @@ listOf(configurations.apiElements, configurations.runtimeElements).forEach { ele
     }
 }
 
-// Not a test, because the results depend on the Java version. docs/operation.md has some.
+// Not a test, because the results depend on the Java version. They go to docs/java-sdk/performance.md of guardian.
 tasks.register<JavaExec>("measureMemory") {
     description = "Measures how much memory many flows need."
     classpath = sourceSets.test.get().runtimeClasspath

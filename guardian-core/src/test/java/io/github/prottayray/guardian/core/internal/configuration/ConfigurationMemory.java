@@ -6,7 +6,10 @@ import io.github.prottayray.guardian.fixture.FlowBuilder;
 import java.lang.management.ManagementFactory;
 import java.lang.ref.Reference;
 
-// For 50 flows with 20 versions of 15 stages. Run it with ./gradlew measureMemory. docs/operation.md has the results.
+/*
+ * For 50 flows with 20 versions of 15 stages. Run it with ./gradlew measureMemory. New results go to
+ * docs/java-sdk/performance.md of guardian.
+ */
 public final class ConfigurationMemory {
 
     private static final int FLOWS = 50;

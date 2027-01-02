@@ -33,7 +33,7 @@ class RedisConnectionTest {
                     "{'booking': [int(request.query.id)]}")
             .build());
     private static final String WRONG_PASSWORD = "answered with the error WRONGPASS";
-    // docs/redis.md has the same list.
+    // docs/java-sdk/server-side-storage.md of guardian has the same list.
     private static final String[] RIGHTS = {
         "resetkeys",
         "~guardian:*",

@@ -28,7 +28,7 @@
  * <p>A {@link io.github.prottayray.guardian.spring.test.TestUser} can begin in the middle of a flow, as here, and can let
  * time pass. {@code assertThat(user)} says where the run is.
  *
- * @see <a href="https://github.com/Prottay-Ray/guardian-java-sdk/blob/main/docs/testing.md">Test your application</a>
+ * @see <a href="https://github.com/Prottay-Ray/guardian/blob/main/docs/java-sdk/testing.md">Test your application</a>
  */
 @NullMarked
 package io.github.prottayray.guardian.spring.test;

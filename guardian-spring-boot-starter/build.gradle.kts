@@ -96,14 +96,14 @@ val boot4TestTask =
         classpath = boot4Test.runtimeClasspath
     }
 
-// Not a test, because the results depend on the computer. docs/operation.md has some.
+// Not a test, because the results depend on the computer. They go to docs/java-sdk/performance.md of guardian.
 tasks.register<JavaExec>("measureRequests") {
     description = "Measures how long Guardian takes for a request. Needs Docker."
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass = "io.github.prottayray.guardian.spring.measurement.RequestCost"
 }
 
-// Compares an application with and without Guardian over real connections. docs/operation.md has the results.
+// Compares an application with and without Guardian over real connections. Results go to docs/java-sdk/performance.md of guardian.
 tasks.register<JavaExec>("measureLoad") {
     description = "Measures what Guardian costs an application under load. Needs Docker."
     classpath = sourceSets.test.get().runtimeClasspath

@@ -24,7 +24,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-// What docs/testing.md shows, with the service in the middle of a flow.
+// What docs/java-sdk/testing.md of guardian shows, with the service in the middle of a flow.
 @SpringBootTest(classes = Shop.class, properties = "spring.application.name=payment-service")
 @UsesMockMvc
 @GuardianFlows("flows/booking.json")
