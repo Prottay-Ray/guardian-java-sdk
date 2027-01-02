@@ -27,7 +27,7 @@ public final class Callers {
         Optional<String> owner;
         try {
             owner = provider.ownerOf(request);
-        } catch (RuntimeException exception) {
+        } catch (RuntimeException | LinkageError | StackOverflowError exception) {
             StackTraceElement[] trace = exception.getStackTrace();
             throw new UnknownCallerException(describe(provider) + " failed with "
                     + exception.getClass().getName() + (trace.length == 0 ? "" : " at " + trace[0]));

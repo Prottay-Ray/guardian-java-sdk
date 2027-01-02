@@ -8,6 +8,17 @@ import java.util.stream.Stream;
 // Decision 10 has the reasons.
 public record RequestDecision(List<FlowResult> results) {
 
+    public static final String DEFECT = "Guardian has a defect";
+
+    // The request still belongs to the same flows, but no run can follow it. Those that check nothing are left out.
+    public RequestDecision afterDefect() {
+        return new RequestDecision(results.stream()
+                .map(FlowResult::flow)
+                .filter(flow -> flow.enforcementMode() != EnforcementMode.CONTEXT_ONLY)
+                .map(flow -> FlowResult.unavailable(flow, DEFECT))
+                .toList());
+    }
+
     // Only enforced flows can block a request.
     public Optional<Verdict> blockedWith() {
         List<Verdict> verdicts = problems().stream()

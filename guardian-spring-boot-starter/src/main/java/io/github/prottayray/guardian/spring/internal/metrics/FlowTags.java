@@ -7,6 +7,7 @@ final class FlowTags {
     static final String FLOW = "flow";
     static final String FLOW_ID = "flow.id";
     static final String VERSION = "version";
+    static final String UNKNOWN = "unknown";
 
     private FlowTags() {}
 

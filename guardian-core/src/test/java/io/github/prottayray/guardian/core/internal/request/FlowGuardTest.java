@@ -2,6 +2,7 @@ package io.github.prottayray.guardian.core.internal.request;
 
 import static io.github.prottayray.guardian.fixture.FlowBuilder.flow;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
@@ -24,6 +25,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -383,6 +385,58 @@ class FlowGuardTest {
 
         assertThat(check("pay", Map.of())).isEmpty();
         assertThat(configuration.askedForRefresh).hasValue(0);
+    }
+
+    @Test
+    void whenAskingForChangesFails_thenRequestIsStillCheckedByOtherFlows() {
+        use(flow(1).mode("MONITOR").version(10, 10).stage("book").stage("pay"));
+        send("book");
+        succeed();
+        configuration.publish(
+                flow(1).mode("MONITOR")
+                        .version(11, 11)
+                        .stage("book")
+                        .stage("pay")
+                        .build(),
+                flow(2).stage("pay").stage("confirm").build());
+        configuration.defect = new NoSuchMethodError("This is a defect");
+
+        assertThat(send("pay").blockedWith()).isEmpty();
+        assertThat(last.canMoveRuns()).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ENFORCE", "MONITOR", "CONTEXT_ONLY"})
+    void whenCheckOfFlowEndsInError_thenItCountsAsDefectOfThisFlow(String mode) {
+        use(flow(1).mode(mode)
+                .stage("book", "requestValidator", "request.body.id == 1")
+                .stage("pay"));
+        for (Error error : List.of(new NoSuchMethodError(), new StackOverflowError())) {
+            Optional<GuardedRequest> checked = check("book", failingMap(error));
+
+            assertThat(checked.flatMap(GuardedRequest::blockedWith))
+                    .isEqualTo("ENFORCE".equals(mode) ? Optional.of(Verdict.UNAVAILABLE) : Optional.empty());
+        }
+    }
+
+    @Test
+    void whenStoringValueEndsInDefect_thenOnlyEnforcedFlowPassesItOn() {
+        Map<String, Object> broken = failingMap(new NoSuchMethodError("This is a defect"));
+        use(flow(1).mode("MONITOR").stage("book").stage("pay"));
+        send("book").context().put("id", broken);
+
+        use(flow(1).stage("book").stage("pay"));
+        RequestContext enforced = send("book").context();
+        assertThatExceptionOfType(NoSuchMethodError.class).isThrownBy(() -> enforced.put("id", broken));
+    }
+
+    private static Map<String, Object> failingMap(Error error) {
+        return new AbstractMap<>() {
+            @Override
+            public Set<Entry<String, Object>> entrySet() {
+                throw error;
+            }
+        };
     }
 
     private void use(FlowBuilder... flows) {

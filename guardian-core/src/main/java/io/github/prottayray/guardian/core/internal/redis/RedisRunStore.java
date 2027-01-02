@@ -97,14 +97,18 @@ final class RedisRunStore implements RunStore {
             read(flowId, content, permission);
         }
         requireLocked(answer);
+        boolean isUsable = false;
         try {
             Run run = read(flowId, answer.get(CONTENT), permission);
             requireUsable(run, reference, lock);
             lock.comesFromRedis(run, answer.get(REVISION));
+            isUsable = true;
             return lock;
-        } catch (RunLockException exception) {
-            lock.release();
-            throw exception;
+        } finally {
+            // Also after a defect.
+            if (!isUsable) {
+                lock.release();
+            }
         }
     }
 

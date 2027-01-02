@@ -48,7 +48,7 @@ public final class StateMetrics {
         refresher.tell(configuration -> {
             showUnusable(unusable, configuration);
             showUnreadable(unreadable, configuration);
-            DecisionMetrics.keepOnly(configuration, registry);
+            OldSeries.keepOnly(configuration, registry);
         });
     }
 

@@ -74,7 +74,7 @@ public final class RefusalDispatcher implements DecisionListener, AutoCloseable 
     private void tell(FlowRefusalListener listener, FlowRefusal refusal) {
         try {
             listener.onRefusal(refusal);
-        } catch (RuntimeException exception) {
+        } catch (RuntimeException | LinkageError | StackOverflowError exception) {
             if (failureWarning.isDue()) {
                 LOG.warn(
                         "The FlowRefusalListener {} failed. This is logged once a minute at most",

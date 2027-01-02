@@ -22,6 +22,9 @@ public interface DecisionListener {
     // The application handled a stage, but its run could not be saved.
     default void unsaved(Flow flow, StageExecution execution) {}
 
+    // A defect in Guardian came before it was known whether the request belongs to a flow, so the request passed.
+    default void unchecked() {}
+
     // A listener that throws an exception harms neither the request nor the others.
     static DecisionListener all(List<DecisionListener> listeners) {
         return new DecisionListeners(listeners);

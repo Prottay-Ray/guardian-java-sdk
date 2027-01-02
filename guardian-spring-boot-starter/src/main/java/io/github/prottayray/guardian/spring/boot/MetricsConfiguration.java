@@ -1,6 +1,7 @@
 package io.github.prottayray.guardian.spring.boot;
 
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationRefresher;
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.redis.RedisStores;
 import io.github.prottayray.guardian.spring.internal.RefusalDispatcher;
 import io.github.prottayray.guardian.spring.internal.metrics.DecisionMetrics;
@@ -25,8 +26,8 @@ class MetricsConfiguration {
     }
 
     @Bean
-    TimeMetrics guardianTimeMetrics(MeterRegistry registry) {
-        return new TimeMetrics(registry);
+    TimeMetrics guardianTimeMetrics(MeterRegistry registry, LimitedLog log) {
+        return new TimeMetrics(registry, log);
     }
 
     // No other bean needs it, so an application with lazy beans would never create it.

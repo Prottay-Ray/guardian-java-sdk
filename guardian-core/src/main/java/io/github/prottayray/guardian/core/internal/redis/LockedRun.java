@@ -42,6 +42,7 @@ final class LockedRun implements RunLock {
     List<String> begin(List<String> how) throws RunLockException {
         List<String> arguments = new ArrayList<>(List.of(owner, Long.toString(DURATION.toMillis())));
         arguments.addAll(how);
+        boolean isAnswered = false;
         try {
             List<String> answer = scripts.run(RunScripts.LOCK, keys.all(), arguments);
             if (RunScripts.OK.equals(answer.get(0))) {
@@ -49,11 +50,15 @@ final class LockedRun implements RunLock {
                 beganAtNanos = scripts.nanoTime();
                 renewal.add(this);
             }
+            isAnswered = true;
             return answer;
         } catch (RedisException exception) {
-            // Redis may have the lock all the same.
-            release();
             throw new RunLockException(Verdict.UNAVAILABLE, "Redis " + exception.getMessage(), exception);
+        } finally {
+            if (!isAnswered) {
+                // Redis may have the lock all the same, also after a defect.
+                release();
+            }
         }
     }
 

@@ -42,13 +42,18 @@ final class DecisionListeners implements DecisionListener {
         tellAll(listener -> listener.unsaved(flow, execution));
     }
 
+    @Override
+    public void unchecked() {
+        tellAll(DecisionListener::unchecked);
+    }
+
     // For example when the application has a filter for metrics that fails.
     @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     private void tellAll(Consumer<DecisionListener> message) {
         for (DecisionListener listener : listeners) {
             try {
                 message.accept(listener);
-            } catch (RuntimeException exception) {
+            } catch (RuntimeException | LinkageError | StackOverflowError exception) {
                 if (reported.compareAndSet(false, true)) {
                     LOG.error(
                             "Guardian cannot report everything that it decides, so its metrics can be incomplete."

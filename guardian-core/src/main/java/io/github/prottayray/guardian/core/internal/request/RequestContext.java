@@ -27,7 +27,11 @@ public final class RequestContext {
         return runs;
     }
 
-    // Stores the value in no enforced run when it does not fit into one of them.
+    /*
+     * Stores the value in no enforced run when it does not fit into one of them. A defect counts as a value that does
+     * not fit: an enforced run must not go on without it.
+     */
+    @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     public void put(String key, Object value) {
         Map<RunContext, Map<String, Object>> changes = new LinkedHashMap<>();
         for (RunContext run : runs) {
@@ -41,6 +45,12 @@ public final class RequestContext {
                 run.leaveOut();
                 String text = "A value was left out of a flow that is not enforced. " + exception.getMessage();
                 log.write(LOG, Level.ERROR, withoutNumbers(text), text);
+            } catch (RuntimeException | LinkageError | StackOverflowError defect) {
+                if (run.isEnforced()) {
+                    throw defect;
+                }
+                run.leaveOut();
+                log.writeDefect(LOG, "A value was left out of a flow that is not enforced", defect);
             }
         }
         changes.forEach(RunContext::replace);

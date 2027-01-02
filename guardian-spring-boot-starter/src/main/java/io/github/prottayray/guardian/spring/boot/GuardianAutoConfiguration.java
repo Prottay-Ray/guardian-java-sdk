@@ -93,17 +93,19 @@ class GuardianAutoConfiguration {
         }
 
         @Bean
+        FilterSettings guardianFilterSettings(GuardianSettings settings, Callers callers) {
+            return new FilterSettings(settings.cookies(), settings.bodyLimits(), callers);
+        }
+
+        @Bean
         FilterRegistrationBean<GuardianFilter> guardianFilter(
                 FlowGuard guard,
-                GuardianSettings settings,
+                FilterSettings settings,
                 BlockedRequestHandler handler,
-                Callers callers,
-                ObjectProvider<TimeListener> times) {
-            FilterRegistrationBean<GuardianFilter> registration = new FilterRegistrationBean<>(new GuardianFilter(
-                    guard,
-                    handler,
-                    new FilterSettings(settings.cookies(), settings.bodyLimits(), callers),
-                    times.getIfAvailable(() -> TimeListener.NONE)));
+                ObjectProvider<TimeListener> times,
+                LimitedLog log) {
+            FilterRegistrationBean<GuardianFilter> registration = new FilterRegistrationBean<>(
+                    new GuardianFilter(guard, handler, settings, times.getIfAvailable(() -> TimeListener.NONE), log));
             registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC);
             registration.setOrder(AFTER_SPRING_SECURITY);
             return registration;

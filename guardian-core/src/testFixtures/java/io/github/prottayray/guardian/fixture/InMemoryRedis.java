@@ -20,6 +20,8 @@ public final class InMemoryRedis implements ScriptRunner {
     public int calls;
     // How many of the next answers get lost although Redis does what it should.
     public int lostAnswers;
+    // How many of the next answers get lost in a defect of Guardian.
+    public int defects;
 
     // Also when the answer got lost.
     public int saves;
@@ -43,6 +45,10 @@ public final class InMemoryRedis implements ScriptRunner {
             throw new RedisException("is down in this test");
         }
         List<String> answer = execute(script, keys, arguments);
+        if (defects > 0) {
+            defects--;
+            throw new NoSuchMethodError("This is a defect");
+        }
         if (lostAnswers > 0) {
             lostAnswers--;
             throw new RedisException("did not answer in this test");

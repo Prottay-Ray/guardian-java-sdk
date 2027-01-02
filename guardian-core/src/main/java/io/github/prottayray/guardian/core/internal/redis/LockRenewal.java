@@ -61,7 +61,7 @@ final class LockRenewal implements AutoCloseable {
                 } else {
                     lock.renew();
                 }
-            } catch (RuntimeException exception) {
+            } catch (RuntimeException | LinkageError | StackOverflowError exception) {
                 log.writeDefect(LOG, "Renewing a lock failed unexpectedly", exception);
             }
         }

@@ -16,6 +16,7 @@ The first release will be 1.0.0.
 - A run ends at the latest 30 days after it started
 - `guardian.cookie.domain` lets services under different host names share a flow
 - `BlockedRequestHandler` replaces the response to a blocked request
+- A defect in Guardian, or a library that does not fit, does not break the requests of your application. Only requests of an enforced flow can get 503. What passed unchecked because of a defect is in the log and in `guardian_requests_total`, and [there is an alert for it](docs/operation.md#requests-that-passed-unchecked)
 - An application starts with the last flows when guardian-server is down, refuses its credential, or gives an answer that cannot be used. It waits about 10 seconds at most, and an error in the log says what to do. The flows are saved in the Redis of Guardian and in the file in `guardian.configuration.file`
 - Metrics through Micrometer, when the application has it: what flows say about requests and why, the time that Guardian adds, Redis, and the age of the configuration
 - A part `guardian` in the health of the application. It never says `DOWN`, so Guardian cannot take an application out of service

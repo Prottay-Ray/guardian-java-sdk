@@ -2,20 +2,16 @@ package io.github.prottayray.guardian.core.internal.request;
 
 import io.github.prottayray.guardian.core.internal.configuration.Configuration;
 import io.github.prottayray.guardian.core.internal.configuration.ConfigurationSource;
-import io.github.prottayray.guardian.core.internal.configuration.EnforcementMode;
-import io.github.prottayray.guardian.core.internal.configuration.Flow;
 import io.github.prottayray.guardian.core.internal.cookie.RunCookies;
 import io.github.prottayray.guardian.core.internal.key.KeyScope;
+import io.github.prottayray.guardian.core.internal.log.Defects;
 import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
 import io.github.prottayray.guardian.core.internal.run.FoundRun;
 import io.github.prottayray.guardian.core.internal.run.Moment;
-import io.github.prottayray.guardian.core.internal.run.RequestCheck;
 import io.github.prottayray.guardian.core.internal.run.RequestDecision;
-import io.github.prottayray.guardian.core.internal.run.RunOwners;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,6 +28,7 @@ public final class FlowGuard {
     private final Clock clock;
     private final DecisionListener listener;
     private final LimitedLog log;
+    private final Defects defects;
     private volatile @Nullable ScopedStorage lastStorage;
 
     public FlowGuard(
@@ -45,6 +42,7 @@ public final class FlowGuard {
         this.clock = clock;
         this.listener = listener;
         this.log = log;
+        this.defects = new Defects(LOG, log);
     }
 
     // Empty when the request belongs to no flow, or when there is no configuration yet.
@@ -57,23 +55,38 @@ public final class FlowGuard {
         }
         Instant now = clock.instant();
         RunStorage storage = storageFor(configuration);
-        RequestCheck check = new RequestCheck(
-                request.values(),
-                flowId -> findRun(configuration, storage.cookies(), request, flowId, now),
-                storage.store(),
-                new RunOwners(request.caller(), log),
-                new Moment(now, askedAt));
-        List<FlowResult> results = new ArrayList<>();
-        for (Flow flow : configuration.flows()) {
-            check(check, flow).ifPresent(results::add);
+        List<FlowResult> results = new FlowChecks(
+                        request,
+                        flowId -> findRun(configuration, storage.cookies(), request, flowId, now),
+                        storage.store(),
+                        new Moment(now, askedAt),
+                        log)
+                .check(configuration.flows());
+        if (results.isEmpty()) {
+            return Optional.empty();
         }
         if (results.stream().anyMatch(FlowResult::canPassWithRefresh)) {
-            source.refreshSoon();
+            askForChanges(source::refreshSoon);
         }
-        return results.isEmpty()
-                ? Optional.empty()
-                : Optional.of(new GuardedRequest(
-                        new RequestDecision(results), request, storage, clock, new Reports(listener, log)));
+        // From here on, the request is known to belong to a flow, and a defect must not let it pass unchecked.
+        GuardedRequest guarded =
+                new GuardedRequest(new RequestDecision(results), request, storage, clock, new Reports(listener, log));
+        guarded.begin();
+        return Optional.of(guarded);
+    }
+
+    // For a request that came to nobody's check because of a defect. It passes as if it belonged to no flow.
+    public void reportUnchecked(Throwable defect) {
+        defects.write(
+                "A request was not checked and passed, also if it belongs to an enforced flow, because Guardian has a"
+                        + " defect",
+                defect);
+        listener.unchecked();
+    }
+
+    // The flows still protect the request without it.
+    private void askForChanges(Runnable question) {
+        defects.contain("Asking guardian-server for changes failed", question);
     }
 
     private FoundRun findRun(
@@ -85,25 +98,9 @@ public final class FlowGuard {
                         .flow(flowId)
                         .filter(flow -> flow.isWaiting(versionId))
                         .isPresent()) {
-            source.versionStartedElsewhere(configuration.snapshotId());
+            askForChanges(() -> source.versionStartedElsewhere(configuration.snapshotId()));
         }
         return found;
-    }
-
-    // A defect in Guardian affects only the flow in which it happens, and blocks only when it is enforced.
-    @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
-    private Optional<FlowResult> check(RequestCheck check, Flow flow) {
-        try {
-            return check.check(flow);
-        } catch (RuntimeException exception) {
-            log.writeDefect(
-                    LOG,
-                    "Checking a request against flow \"" + flow.name() + "\" (ID " + flow.id() + ") failed",
-                    exception);
-            return flow.enforcementMode() == EnforcementMode.CONTEXT_ONLY
-                    ? Optional.empty()
-                    : Optional.of(FlowResult.unavailable(flow, "Guardian has a defect"));
-        }
     }
 
     private RunStorage storageFor(Configuration configuration) {

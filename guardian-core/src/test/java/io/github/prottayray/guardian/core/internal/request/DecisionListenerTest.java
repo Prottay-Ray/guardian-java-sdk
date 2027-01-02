@@ -244,7 +244,7 @@ class DecisionListenerTest {
 
     @Test
     void whenDefectHappensForEveryRequest_thenLogHasItsStackTraceOnlyOnce() {
-        Logger guardLogger = (Logger) LoggerFactory.getLogger(FlowGuard.class);
+        Logger guardLogger = (Logger) LoggerFactory.getLogger(FlowChecks.class);
         guardLogger.addAppender(lines);
         stores = new BrokenStores(null);
         use(NORMAL_SIZE, flow(1).stage("book", "storagePolicy", "SERVER").stage("pay"));

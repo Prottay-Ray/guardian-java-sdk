@@ -1,5 +1,6 @@
 package io.github.prottayray.guardian.spring.boot;
 
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.spring.internal.FirstFilter;
 import jakarta.servlet.DispatcherType;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -11,8 +12,8 @@ import org.springframework.core.Ordered;
 class FirstFilterConfiguration {
 
     @Bean
-    FilterRegistrationBean<FirstFilter> guardianFirstFilter() {
-        FilterRegistrationBean<FirstFilter> registration = new FilterRegistrationBean<>(new FirstFilter());
+    FilterRegistrationBean<FirstFilter> guardianFirstFilter(LimitedLog log) {
+        FilterRegistrationBean<FirstFilter> registration = new FilterRegistrationBean<>(new FirstFilter(log));
         registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC);
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
         return registration;

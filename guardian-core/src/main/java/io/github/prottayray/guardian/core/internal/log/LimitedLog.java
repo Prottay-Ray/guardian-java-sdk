@@ -54,8 +54,20 @@ public final class LimitedLog implements AutoCloseable {
         }
     }
 
-    // Only the first line of a minute has the stack trace, because it is long.
+    /*
+     * Only the first line of a minute has the stack trace, because it is long. Never fails, because whoever calls this
+     * keeps a defect away from the application, and the library for the log can be the one that does not fit.
+     */
+    @SuppressWarnings({"IllegalCatch", "PMD.AvoidCatchingGenericException"})
     public void writeDefect(Logger logger, String text, Throwable defect) {
+        try {
+            tryToWrite(logger, text, defect);
+        } catch (RuntimeException | LinkageError | StackOverflowError ignored) {
+            // There is no other place to say it.
+        }
+    }
+
+    private void tryToWrite(Logger logger, String text, Throwable defect) {
         String kind = text + ": " + describe(defect);
         long count = count(logger, Level.ERROR, kind);
         if (count <= LINES_PER_MINUTE) {

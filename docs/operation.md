@@ -34,7 +34,7 @@ The label `reason` of `guardian_requests_total`:
 | `matcher` | A request matcher failed, so nobody knows which stage it is |
 | `body_too_large` | An expression needs a body that is larger than `guardian.body.max-request-size` |
 | `busy` | Another request of the same run is being handled |
-| `unavailable` | Guardian cannot check the request, for example because Redis does not answer |
+| `unavailable` | Guardian cannot check the request, for example because Redis does not answer. With `result="not_checked"` and the flow `unknown`, [it passed unchecked](#requests-that-passed-unchecked) |
 
 Alerts that are worth having:
 
@@ -45,7 +45,14 @@ guardian_redis_available == 0
 guardian_unusable_versions{effect!="waiting"} > 0
 guardian_unreadable_settings > 0
 increase(guardian_stages_total{result="not_saved"}[10m]) > 0
+increase(guardian_requests_total{result="not_checked",reason="unavailable"}[10m]) > 0
 ```
+
+### Requests that passed unchecked
+
+When Guardian has a defect before it knows whether a request belongs to a flow, the request passes, **also if its flow is enforced**. Otherwise a defect would stop your whole application. The last alert above tells you, and the log has an error that begins with `A request was not checked and passed`.
+
+The usual reason is a library in a version that does not fit, and then the error names a `NoSuchMethodError` or a `NoClassDefFoundError`. Go back to the last release of your application, or to the versions of Spring Boot. [Decision 28](decisions.md#28-failures-and-load) has all cases.
 
 ### Traffic of each version
 

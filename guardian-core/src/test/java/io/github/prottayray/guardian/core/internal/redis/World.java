@@ -15,6 +15,7 @@ import io.github.prottayray.guardian.core.internal.request.IncomingRequest;
 import io.github.prottayray.guardian.core.internal.request.StorageSettings;
 import io.github.prottayray.guardian.core.internal.run.Caller;
 import io.github.prottayray.guardian.core.internal.run.FlowResult;
+import io.github.prottayray.guardian.core.internal.run.RunStore;
 import io.github.prottayray.guardian.core.internal.run.RunStores;
 import io.github.prottayray.guardian.fixture.FlowBuilder;
 import io.github.prottayray.guardian.fixture.InMemoryRedis;
@@ -30,6 +31,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 // Instances of an application that share one Redis, and the time in which they live.
 final class World {
@@ -89,11 +91,21 @@ final class World {
         return newInstance(configuration, clockDifference);
     }
 
+    // With something in the store that does not work.
+    FlowGuard newInstance(UnaryOperator<RunStore> change) {
+        RunStores stores = newStores();
+        return newInstance(configuration, Duration.ZERO, scope -> change.apply(stores.forScope(scope)));
+    }
+
     private FlowGuard newInstance(TestConfiguration known, Duration clockDifference) {
+        return newInstance(known, clockDifference, newStores());
+    }
+
+    private FlowGuard newInstance(TestConfiguration known, Duration clockDifference, RunStores stores) {
         InstantSource clock = () -> Instant.ofEpochMilli(milliseconds()).plus(clockDifference);
         return new FlowGuard(
                 known,
-                new StorageSettings(KEYS, new CookieSettings(null, true, 4_096, 7_168), newStores(), 16_384),
+                new StorageSettings(KEYS, new CookieSettings(null, true, 4_096, 7_168), stores, 16_384),
                 new InstanceClock(clock),
                 DecisionListener.all(List.of(new DecisionLog(log), new Recorder())),
                 log);

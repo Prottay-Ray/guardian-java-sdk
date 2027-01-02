@@ -1,5 +1,7 @@
 package io.github.prottayray.guardian.spring.internal.metrics;
 
+import io.github.prottayray.guardian.core.internal.log.Defects;
+import io.github.prottayray.guardian.core.internal.log.LimitedLog;
 import io.github.prottayray.guardian.spring.internal.TimeListener;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -9,14 +11,20 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class TimeMetrics implements TimeListener {
 
+    private static final Logger LOG = LoggerFactory.getLogger(TimeMetrics.class);
+
+    private final Defects defects;
     private final Map<Step, Timer> steps;
     private final Timer succeeded;
     private final Timer failed;
 
-    public TimeMetrics(MeterRegistry registry) {
+    public TimeMetrics(MeterRegistry registry, LimitedLog log) {
+        defects = new Defects(LOG, log);
         Map<Step, Timer> timers = new EnumMap<>(Step.class);
         for (Step step : Step.values()) {
             timers.put(
@@ -41,11 +49,18 @@ public final class TimeMetrics implements TimeListener {
     @Override
     public void worked(Step step, long nanoseconds) {
         // The constructor adds every step.
-        Objects.requireNonNull(steps.get(step)).record(nanoseconds, TimeUnit.NANOSECONDS);
+        record(Objects.requireNonNull(steps.get(step)), nanoseconds);
     }
 
     @Override
     public void askedRedis(boolean isSuccess, long nanoseconds) {
-        (isSuccess ? succeeded : failed).record(nanoseconds, TimeUnit.NANOSECONDS);
+        record(isSuccess ? succeeded : failed, nanoseconds);
+    }
+
+    // For example when the registry of the application fails. No request may notice that.
+    private void record(Timer timer, long nanoseconds) {
+        defects.contain(
+                "Guardian cannot report its times, so its metrics are incomplete",
+                () -> timer.record(nanoseconds, TimeUnit.NANOSECONDS));
     }
 }

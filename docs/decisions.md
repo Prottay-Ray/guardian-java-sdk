@@ -1046,7 +1046,25 @@ The most expensive expressions that we found, each with a body of 256 KiB, on on
 | Failing conversions, as in the last row, cost more than their length | All loops of an expression together have at most 10,000 rounds |
 | Building the values from JSON, before the expression runs | The body has at most 256 KiB |
 
-**A defect in Guardian:** the filter catches every unexpected exception of its own, and never one of the application. In `MONITOR` and `CONTEXT_ONLY` the request continues, and `MONITOR` reports that it would have been blocked. In `ENFORCE` it is answered with 503, only when it belongs to a stage. Once the handler has run, its response is returned in every mode.
+**A defect in Guardian** must not break a request of the application. What happens depends on when it comes:
+
+| When | What happens |
+|---|---|
+| Before the flows are asked, for example while reading the cookies | The request passes as if it belonged to no flow, in every mode. Nobody knows yet whether it does, and blocking all requests would take the application down |
+| While one flow is asked | `ENFORCE` answers 503, and `MONITOR` reports that it would. `CONTEXT_ONLY` is left out. This is also so while a request matcher is evaluated, for the same reason as in [decision 7](#7-expression-errors): otherwise whoever finds a request that breaks a matcher could pass every check. Other flows decide as usual |
+| Afterwards, until the handler runs | The request belongs to a flow. When one of its flows is enforced, the answer is 503. Otherwise it passes, and its runs stay where they are |
+| After the handler | The application's response is sent as it is, in every mode. The run does not move on, or the browser does not hear of it. Then the user has to start the flow again |
+| While counting, measuring or telling somebody about a decision | Nothing, except that the number is missing |
+
+- **One boundary before the handler and one after it.** Only what must go on when something next to it fails has one of its own: each flow, each lock, and the metrics.
+- **Locks are released,** also when the defect came right after Redis gave the lock.
+- **The application gets its whole request,** also when reading the body failed in the middle. Its own exceptions pass through unchanged. An asynchronous request that passed unchecked is not checked when it comes back, because its handler has done its work by then.
+- **Some errors count too, and not only exceptions:** `LinkageError` and `StackOverflowError`. An application can bring a version of a library that does not fit, and Java reports this as `NoSuchMethodError`. After any other error, such as `OutOfMemoryError`, nobody can rely on anything, so Guardian does not catch it.
+- **It is visible.** The log has an error, at most 5 in a minute for the same defect. Requests that passed unchecked are in `guardian_requests_total` with `result="not_checked"` and `reason="unavailable"`, under the flow `unknown`. The metric is enough for an alert, so the health does not repeat it.
+
+**In `ENFORCE`, `FlowContext.put` still throws,** also because of a defect. The run must not go on without the value, and the handler has to know. In the other modes, the value is left out.
+
+**Rejected:** blocking every request while nobody knows whether it belongs to an enforced flow. It would protect the flows, but one wrong library would stop the whole application.
 
 ### 29. Coming back from another site
 
@@ -1132,7 +1150,9 @@ A stage with a lookup that stores the run with `CLIENT` contradicts this, becaus
 - **The age of the configuration is infinite when there is none,** so that an alert for an old configuration also covers a missing one.
 - **`guardian_redis_paused` stays 1 until a request gets an answer from Redis again.** Between the attempts, Guardian does not know whether Redis is back.
 
-**A metric never harms a request.** An error of Micrometer while counting a decision is logged once.
+**A metric never harms a request.** An error of Micrometer is logged, and the request goes on.
+
+**Requests that passed unchecked because of a defect have the flow `unknown`.** A new metric would be one more to know, and this one already says what happened to requests. Their series does not go away with a version.
 
 **Rejected:** observations or traces for each check. They cost more than the check itself.
 

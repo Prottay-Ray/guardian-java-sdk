@@ -19,6 +19,7 @@ public final class TestConfiguration implements ConfigurationSource {
     public final AtomicInteger askedForRefresh = new AtomicInteger();
     public final List<String> startedElsewhere = new ArrayList<>();
     public Instant askedAt = Instant.MIN;
+    public Error defect;
     private final ConfigurationCompiler compiler;
     private final LoadedVersions versions = new LoadedVersions(FakeGuardianServer.SERVICE_NAME);
     private Configuration current;
@@ -106,5 +107,8 @@ public final class TestConfiguration implements ConfigurationSource {
     @Override
     public void refreshSoon() {
         askedForRefresh.incrementAndGet();
+        if (defect != null) {
+            throw defect;
+        }
     }
 }

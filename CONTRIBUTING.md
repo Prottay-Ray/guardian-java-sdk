@@ -10,7 +10,7 @@ These rules keep the code easy to read and to change. The build enforces most of
 |---|---|
 | `client` | Signed requests to guardian-server |
 | `json` | Reading JSON strictly |
-| `log` | Limits how often requests can write the same to the log |
+| `log` | Limits how often requests can write the same to the log, and keeps defects away from the application |
 | `expression` | Compiling and running CEL expressions |
 | `configuration` | The compiled configuration, and its refresh in the background |
 | `saved` | The saved configuration: its format, and the copy in a file |
@@ -51,6 +51,7 @@ The SDK runs inside applications that we do not know.
 - **The public API stays small.** Everything else is package-private or in a package called `internal`, which applications must not use. The files in `api/` list every public type and member, and every property. `ArchitectureTest` fails when they do not match the code, so that a change to the API is always a decision. [Decision 37](docs/decisions.md#37-what-stays-the-same-in-1x) says what has to stay the same in 1.x.
 - **No new dependencies without a decision.** Each one can clash with the version that the application needs. [Decision 2](docs/decisions.md#2-libraries-in-the-core) explains which ones there are and why CEL is inside the jar.
 - **No request waits for guardian-server.** Loading happens on one background thread, which ends with the application.
+- **A defect never reaches the application.** What runs during a request goes through `Defects`, or catches `RuntimeException | LinkageError | StackOverflowError`. [Decision 28](docs/decisions.md#28-failures-and-load) says what happens then. `DefectTest` makes one step after another fail, so add a new step there.
 - **Secrets never appear** in a log, an exception, `toString`, an actuator endpoint or a metric.
 - **Messages say what to change.** Someone who reads a failed start has never seen this code.
 

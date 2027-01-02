@@ -27,11 +27,24 @@ class DecisionMetricsTest {
     private final DecisionMetrics metrics = new DecisionMetrics(registry);
 
     @Test
+    void whenConfigurationChanges_thenUncheckedRequestsStayCounted() {
+        new DecisionMetrics(registry).unchecked();
+
+        OldSeries.keepOnly(configuration(), registry);
+
+        assertThat(registry.get("guardian.requests")
+                        .tag("flow.id", "unknown")
+                        .counter()
+                        .count())
+                .isEqualTo(1);
+    }
+
+    @Test
     void whenVersionIsGone_thenOnlyItsSeriesGo() {
         count(flow("Booking", 1, 2), 1);
         count(flow("Booking", 1, 2), 2);
 
-        DecisionMetrics.keepOnly(configuration(flow("Booking", 2, 3)), registry);
+        OldSeries.keepOnly(configuration(flow("Booking", 2, 3)), registry);
 
         assertThat(versions()).containsExactly("2");
     }
@@ -41,7 +54,7 @@ class DecisionMetricsTest {
         count(flow("Booking", 1), 1);
 
         Flow unusable = flow("Booking", Set.of(id(1)), Map.of(), Map.of(id(1), 1L));
-        DecisionMetrics.keepOnly(configuration(unusable), registry);
+        OldSeries.keepOnly(configuration(unusable), registry);
 
         assertThat(versions()).containsExactly("1");
     }
@@ -52,7 +65,7 @@ class DecisionMetricsTest {
         count(flow("Booking", 1, 2), 1);
 
         Flow loading = flow("Booking", Set.of(id(1), id(2)), Map.of(id(2), version(2)), Map.of());
-        DecisionMetrics.keepOnly(configuration(loading), registry);
+        OldSeries.keepOnly(configuration(loading), registry);
 
         assertThat(versions()).containsExactly("1");
     }
@@ -61,14 +74,14 @@ class DecisionMetricsTest {
     void whenFlowIsRenamedOrGone_thenItsSeriesGo() {
         count(flow("Booking", 1), 1);
         metrics.refused(FlowResult.unavailable(flow("Booking", 1), "Redis is down"));
-        DecisionMetrics.keepOnly(configuration(flow("Booking", 1)), registry);
+        OldSeries.keepOnly(configuration(flow("Booking", 1)), registry);
         assertThat(versions()).containsExactlyInAnyOrder("1", "unknown");
 
-        DecisionMetrics.keepOnly(configuration(flow("Trip", 1)), registry);
+        OldSeries.keepOnly(configuration(flow("Trip", 1)), registry);
         assertThat(versions()).isEmpty();
 
         count(flow("Trip", 1), 1);
-        DecisionMetrics.keepOnly(configuration(), registry);
+        OldSeries.keepOnly(configuration(), registry);
         assertThat(versions()).isEmpty();
     }
 
@@ -79,7 +92,7 @@ class DecisionMetricsTest {
         count(flow("Booking", 1, 2), 1);
         count(flow("Booking", 1, 2), 2);
 
-        DecisionMetrics.keepOnly(configuration(flow("Booking", 2)), registry);
+        OldSeries.keepOnly(configuration(flow("Booking", 2)), registry);
 
         assertThat(registry.find("guardian.stages").counters())
                 .singleElement()

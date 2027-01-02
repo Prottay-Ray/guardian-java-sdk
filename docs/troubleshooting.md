@@ -19,7 +19,7 @@
 | A lookup finds more than one run, or the values that make a run findable cannot be read | The request is treated as if it had no run. The log says why |
 | Redis restarts without its data | The users have to start their flows again |
 | A `RunOwnerProvider` throws an exception or returns null | An enforced flow answers 503. All others let the request pass. The log names the provider and the type of the exception, but not its message, because that could contain the user |
-| Guardian itself has a defect | An enforced flow answers 503. All others let the request pass. The log has an error |
+| Guardian itself has a defect | A request that is known to belong to an enforced flow gets 503, and so does one that breaks the check of such a flow. **All others pass, also unchecked ones** when Guardian fails before it asks the flows. After your code ran, the user gets your response. The log has an error, and [a metric counts what passed unchecked](operation.md#requests-that-passed-unchecked) |
 
 **A flow blocks requests that it should not, and nobody can change it in the console?** Set `guardian.monitored-flows` to its ID and restart. [This says how](operation.md#a-flow-blocks-requests-that-it-should-not).
 
