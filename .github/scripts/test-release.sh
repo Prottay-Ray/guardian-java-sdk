@@ -50,6 +50,8 @@ echo checksum >"$work/files/group/a.jar.sha1"
 check 0 "Signed 2 files" "$scripts/sign-bundle.sh" "$work/unsigned.zip" "$work/signed.zip"
 unzip -q "$work/signed.zip" -d "$work/signed"
 for file in a.jar a.pom; do
+    # The proof of where a file comes from was made before.
+    cmp "$work/files/group/$file" "$work/signed/group/$file"
     GNUPGHOME=$work/gpg gpg --batch --quiet --verify "$work/signed/group/$file.asc" "$work/signed/group/$file" 2>/dev/null
 done
 if [[ -e "$work/signed/group/a.jar.sha1.asc" ]]; then

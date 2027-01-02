@@ -85,11 +85,36 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  upload:
-    needs: [version, check, vulnerabilities, bundle]
+  # Proves that this workflow built the files. Signing and Maven Central do not change them, so the proof also holds for
+  # what people download there. It is public and stays, so the checks come first.
+  attest:
+    needs: [check, vulnerabilities, bundle]
     if: >-
-      !cancelled() && needs.version.outputs.candidate == 'false' && needs.check.result == 'success' &&
-      needs.vulnerabilities.result == 'success' && needs.bundle.result == 'success'
+      !cancelled() && needs.check.result == 'success' && needs.vulnerabilities.result == 'success' &&
+      needs.bundle.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Only this job may write a proof, and it runs nothing of this repository.
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle
+      - run: unzip -q ./*-unsigned.zip -d files
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          # Everything that gets a signature, so not the checksums.
+          subject-path: |
+            files/**/*.jar
+            files/**/*.json
+            files/**/*.module
+            files/**/*.pom
+
+  upload:
+    needs: [version, attest]
+    if: ${{ !cancelled() && needs.version.outputs.candidate == 'false' && needs.attest.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Has the secrets. It runs only two scripts of this repository, and no Gradle.
@@ -117,14 +142,13 @@ jobs:
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
 
   github-release:
-    needs: [version, check, vulnerabilities, bundle, upload]
+    needs: [version, attest, upload]
     if: >-
-      !cancelled() && needs.check.result == 'success' && needs.vulnerabilities.result == 'success' &&
-      needs.bundle.result == 'success' &&
+      !cancelled() && needs.attest.result == 'success' &&
       (needs.upload.result == 'success' || needs.version.outputs.candidate == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Only this job may write, and it runs nothing of other people.
+    # Only this job may write to the repository, and it runs nothing of other people.
     permissions:
       contents: write
     steps:
@@ -145,6 +169,7 @@ jobs:
           {
             python3 .github/release_notes.py "$GITHUB_REF_NAME"
             printf '\n%s\n' "$where"
+            printf '\n%s\n' "To check that this repository built a file, run \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`."
           } >"$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Guardian Java SDK ${GITHUB_REF_NAME#v}" \
             --notes-file "$RUNNER_TEMP/notes.md" "${options[@]}"

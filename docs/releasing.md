@@ -78,7 +78,7 @@ Versions follow [Semantic Versioning](https://semver.org). [Decision 37](decisio
    git tag -s v1.0.0 -m "Version 1.0.0" && git push origin v1.0.0
    ```
 
-5. The workflow "Release" checks the tag and the secrets first, and says within a minute when one is missing. Then it runs all checks and creates the bundle, both without any secret. In the end it signs and uploads the bundle, waits until Maven Central has checked it, and creates the release on GitHub.
+5. The workflow "Release" checks the tag and the secrets first, and says within a minute when one is missing. Then it runs all checks and creates the bundle, both without any secret. Then it publishes [a proof](#checking-the-result) that it built these files. In the end it signs and uploads the bundle, waits until Maven Central has checked it, and creates the release on GitHub.
 6. At [Deployments](https://central.sonatype.com/publishing/deployments), look at the files. **Publish** makes them public, and there is no way back. **Drop** removes them.
 7. When the next version is not a patch, set it in `gradle.properties`, such as `1.1.0-SNAPSHOT`.
 
@@ -95,11 +95,17 @@ It takes a while until the files are at `https://repo1.maven.org/maven2/io/githu
 
 - An empty application with `io.github.prottay-ray:guardian-spring-boot-starter:1.0.0` and only `mavenCentral()` as its repository starts, and stops with the message that `guardian.server-url` is missing.
 - The signature is good. Download a jar and its `.asc`, and run `gpg --verify <file>.asc <file>`.
+- This workflow built the file. The signature only says that your key signed it:
+
+  ```bash
+  gh attestation verify <file>.jar --repo Prottay-Ray/guardian-java-sdk
+  ```
+
 - The page of each of the three modules shows the licence, the link to this repository, and the right libraries.
 
 ## Trying a candidate
 
-A tag such as `v1.0.0-rc.1` runs all checks and creates the bundle, but uses no secret and uploads nothing to Maven Central. The changelog can still say `[Unreleased]`. When the run has finished, get its bundle, which is there for 30 days:
+A tag such as `v1.0.0-rc.1` runs all checks and creates the bundle, but uses no secret and uploads nothing to Maven Central. Its files get [the same proof](#checking-the-result) as those of a release, which is public and stays. The changelog can still say `[Unreleased]`. When the run has finished, get its bundle, which is there for 30 days:
 
 ```bash
 gh run download --repo Prottay-Ray/guardian-java-sdk --name bundle <number of the run>
