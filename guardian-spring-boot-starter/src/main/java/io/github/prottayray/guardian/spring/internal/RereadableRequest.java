@@ -8,7 +8,6 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -21,6 +20,7 @@ class RereadableRequest extends HttpServletRequestWrapper {
 
     private final int bodyLimit;
     private @Nullable KeptBody body;
+    private @Nullable KeptBody form;
     private @Nullable Map<String, String[]> parameters;
     private @Nullable IllegalStateException parameterFailure;
     private @Nullable ServletInputStream stream;
@@ -65,28 +65,19 @@ class RereadableRequest extends HttpServletRequestWrapper {
      * body would find nothing.
      */
     final Map<String, String[]> readParameters(boolean isForm) {
-        long length = getContentLengthLong();
-        if (isForm
-                && parameters == null
-                && HttpMethod.POST.name().equals(getMethod())
-                && length > 0
-                && length <= bodyLimit) {
+        if (isForm && form == null && HttpMethod.POST.name().equals(getMethod()) && hasSmallBody()) {
             KeptBody kept = keepBody();
             // Nothing is left when a filter has asked for a parameter before. Then the server knows all of them.
             if (kept.start().length > 0 && kept.failure() == null) {
-                parameters = FormFields.addTo(
-                        super.getParameterMap(),
-                        getQueryString(),
-                        new String(kept.start(), StandardCharsets.ISO_8859_1),
-                        charset());
+                form = kept;
             }
         }
         return getParameterMap();
     }
 
-    private Charset charset() {
-        String encoding = getCharacterEncoding();
-        return encoding == null ? StandardCharsets.ISO_8859_1 : Charset.forName(encoding);
+    private boolean hasSmallBody() {
+        long length = getContentLengthLong();
+        return length > 0 && length <= bodyLimit;
     }
 
     // Tomcat 11 only fails for the first one who asks, and the application has to hear of it too.
@@ -96,6 +87,12 @@ class RereadableRequest extends HttpServletRequestWrapper {
             throw parameterFailure;
         }
         if (parameters != null) {
+            return parameters;
+        }
+        if (form != null) {
+            // Here, so that the application still gets them when this failed for Guardian.
+            parameters =
+                    FormFields.addTo(super.getParameterMap(), getQueryString(), form.start(), getCharacterEncoding());
             return parameters;
         }
         try {
@@ -149,7 +146,10 @@ class RereadableRequest extends HttpServletRequestWrapper {
             return super.getReader();
         }
         if (reader == null) {
-            reader = new BufferedReader(new InputStreamReader(getInputStream(), charset()));
+            String encoding = getCharacterEncoding();
+            // Fails for an unknown encoding, as the original does.
+            reader = new BufferedReader(new InputStreamReader(
+                    getInputStream(), encoding == null ? StandardCharsets.ISO_8859_1.name() : encoding));
         }
         return reader;
     }

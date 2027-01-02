@@ -2,6 +2,9 @@ package io.github.prottayray.guardian.spring.internal;
 
 import java.net.URLDecoder;
 import java.nio.charset.Charset;
+import java.nio.charset.IllegalCharsetNameException;
+import java.nio.charset.StandardCharsets;
+import java.nio.charset.UnsupportedCharsetException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -18,8 +21,9 @@ final class FormFields {
 
     // The parameters of the address come first.
     static Map<String, String[]> addTo(
-            Map<String, String[]> parameters, @Nullable String query, String form, Charset charset) {
-        Map<String, List<String>> fields = read(form, charset);
+            Map<String, String[]> parameters, @Nullable String query, byte[] form, @Nullable String encoding) {
+        Charset charset = charsetOf(encoding);
+        Map<String, List<String>> fields = read(new String(form, StandardCharsets.ISO_8859_1), charset);
         if (hasFields(parameters, read(query == null ? "" : query, charset), fields)) {
             return parameters;
         }
@@ -30,6 +34,15 @@ final class FormFields {
             all.put(name, joined.toArray(String[]::new));
         });
         return Collections.unmodifiableMap(all);
+    }
+
+    // The client chooses the name, and a server reads a form with an unknown one like this too.
+    private static Charset charsetOf(@Nullable String encoding) {
+        try {
+            return encoding == null ? StandardCharsets.ISO_8859_1 : Charset.forName(encoding);
+        } catch (IllegalCharsetNameException | UnsupportedCharsetException exception) {
+            return StandardCharsets.ISO_8859_1;
+        }
     }
 
     // The requests of MockMvc have a body and the fields in it at the same time.
