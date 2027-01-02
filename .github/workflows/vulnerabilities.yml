@@ -30,6 +30,7 @@ jobs:
           scan-args: |-
             --config=osv-scanner.toml
             --lockfile=buildscript-gradle.lockfile
+            --lockfile=gradle.lockfile
             --lockfile=guardian-core/gradle.lockfile
             --lockfile=guardian-spring-boot-starter/gradle.lockfile
             --lockfile=guardian-spring-boot-starter-test/gradle.lockfile

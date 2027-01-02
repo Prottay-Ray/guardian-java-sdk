@@ -1,6 +1,9 @@
 import net.ltgt.gradle.errorprone.errorprone
 import org.cyclonedx.gradle.CyclonedxDirectTask
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.w3c.dom.Element
+import java.util.Locale
+import javax.xml.parsers.DocumentBuilderFactory
 
 buildscript {
     configurations.classpath {
@@ -15,6 +18,7 @@ buildscript {
 }
 
 plugins {
+    jacoco
     alias(libs.plugins.cyclonedx) apply false
     alias(libs.plugins.errorprone) apply false
     alias(libs.plugins.shadow) apply false
@@ -22,10 +26,15 @@ plugins {
 }
 
 allprojects {
+    apply(plugin = "jacoco")
+
     group = "io.github.prottay-ray"
 
     repositories {
         mavenCentral()
+    }
+    configure<JacocoPluginExtension> {
+        toolVersion = "0.8.16"
     }
     // The lock files let OSV-Scanner see every library, including those that others bring along.
     dependencyLocking {
@@ -164,6 +173,10 @@ subprojects {
             exceptionFormat = TestExceptionFormat.FULL
             showStackTraces = false
         }
+        // It changes the classes, so only the task "coverage" turns it on.
+        configure<JacocoTaskExtension> {
+            isEnabled = false
+        }
     }
 
     tasks.withType<Jar>().configureEach {
@@ -276,6 +289,90 @@ tasks.register<Zip>("centralBundle") {
     // No plugin of this build ever sees the key: .github/scripts/sign-bundle.sh signs it afterwards.
     archiveFileName = "guardian-java-sdk-${project.version}-unsigned.zip"
     destinationDirectory = layout.buildDirectory.dir("central")
+}
+
+/*
+ * Only with Spring Boot 3.5. What the tests with Spring Boot 4 add is the other class for the health. JaCoCo warns about
+ * classes that do not match: the jar of the core has them with other names for CEL, and the tests of the core count them.
+ */
+val coverage =
+    tasks.register<JacocoReport>("coverage") {
+        group = "verification"
+        description = "Runs the tests and shows how much of the code they reach."
+        subprojects.forEach { module ->
+            dependsOn(module.tasks.named("test"))
+            executionData(module.layout.buildDirectory.file("jacoco/test.exec"))
+            val sources = module.the<SourceSetContainer>()
+            sourceSets(sources["main"])
+            sources.matching { it.name == "redis" }.all { sourceSets(this) }
+        }
+        val folder = layout.buildDirectory.dir("reports/coverage")
+        reports {
+            html.outputLocation = folder
+            xml.required = true
+            xml.outputLocation = folder.map { it.file("coverage.xml") }
+        }
+        val table = folder.map { it.file("coverage.md") }
+        outputs.file(table)
+        doLast {
+            val text =
+                coverageTable(
+                    reports.xml.outputLocation
+                        .get()
+                        .asFile,
+                    javaModules,
+                )
+            table.get().asFile.writeText(text)
+            println("$text\nEvery line: ${folder.get().file("index.html").asFile}")
+        }
+    }
+
+gradle.taskGraph.whenReady {
+    if (hasTask(coverage.get())) {
+        allTasks.filterIsInstance<Test>().forEach { test ->
+            test.extensions.getByType<JacocoTaskExtension>().isEnabled = true
+        }
+    }
+}
+
+fun coverageTable(
+    report: File,
+    modules: Map<String, String>,
+): String {
+    val parser = DocumentBuilderFactory.newInstance()
+    // The report names a DTD that is not there.
+    parser.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+    val root = parser.newDocumentBuilder().parse(report).documentElement
+
+    fun children(
+        parent: Element,
+        name: String,
+    ) = (0 until parent.childNodes.length)
+        .mapNotNull { parent.childNodes.item(it) as? Element }
+        .filter { it.tagName == name }
+
+    fun reached(
+        parts: List<Element>,
+        type: String,
+    ): String {
+        val counters = parts.flatMap { children(it, "counter") }.filter { it.getAttribute("type") == type }
+        val covered = counters.sumOf { it.getAttribute("covered").toInt() }
+        val all = covered + counters.sumOf { it.getAttribute("missed").toInt() }
+        return "%.1f%% of %d".format(Locale.ROOT, 100.0 * covered / all, all)
+    }
+
+    val packages =
+        children(root, "package").groupBy { part ->
+            val name = part.getAttribute("name").replace('/', '.')
+            modules.entries
+                .filter { name.startsWith(it.value) }
+                .maxBy { it.value.length }
+                .key
+        }
+    return (listOf("All" to listOf(root)) + modules.keys.map { it to packages.getValue(it) })
+        .joinToString("\n", "| Module | Lines | Branches |\n|---|---|---|\n", "\n") { (name, parts) ->
+            "| $name | ${reached(parts, "LINE")} | ${reached(parts, "BRANCH")} |"
+        }
 }
 
 spotless {

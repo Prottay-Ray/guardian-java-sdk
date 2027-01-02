@@ -69,6 +69,9 @@ jobs:
           # Also runs the tests of the core, which know no Spring.
           - { version: "3.5", task: test }
           - { version: "4", task: boot4Test }
+    env:
+      # This one alone reaches almost everything that all four reach together.
+      MEASURES_COVERAGE: ${{ matrix.java == 17 && matrix.boot.version == '3.5' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,8 +86,22 @@ jobs:
           cache: ${{ !inputs.fresh && 'gradle' || '' }}
       - name: Run the tests
         run: >-
-          ./gradlew ${{ matrix.boot.task }} -PtestJavaVersion=${{ matrix.java }}
+          ./gradlew ${{ env.MEASURES_COVERAGE == 'true' && 'coverage' || matrix.boot.task }}
+          -PtestJavaVersion=${{ matrix.java }}
           -Porg.gradle.java.installations.fromEnv=JAVA_HOME_${{ matrix.java }}_X64
+      - name: Show the coverage
+        if: env.MEASURES_COVERAGE == 'true'
+        run: |
+          {
+            echo "### Code that the tests reach"
+            cat build/reports/coverage/coverage.md
+          } >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.MEASURES_COVERAGE == 'true'
+        with:
+          name: coverage
+          path: build/reports/coverage
+          retention-days: 7
       - name: Keep the reports of failed tests
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

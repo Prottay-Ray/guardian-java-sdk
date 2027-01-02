@@ -148,6 +148,7 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
   GUARDIAN_SOURCE="$PWD/../guardian" ./gradlew :guardian-spring-boot-starter-test:test --tests '*DocumentExamplesTest'
   ```
 
+- `./gradlew coverage` runs the tests with Spring Boot 3.5, and shows how much of the code they reach. Its report in `build/reports/coverage/index.html` shows every line. CI has the same in the summary of a run, and keeps the report for 7 days as `coverage`. There is no number to reach. Look for what nobody tested and what matters: security, and what happens after a failure.
 - The name of a test states a condition and an outcome: `whenSecretIsRejected_thenLoadFailsAtOnce`.
 - `OldCookieSearchTest` searches for an order of requests in which a stage counts twice. After a change to the rules for runs or to a script, let it search for longer: `./gradlew :guardian-core:test --tests '*OldCookieSearchTest' -PsearchFlows=20000 -PsearchSeed=1`. It takes about 6 minutes.
 - `hmac-vectors.json`, `delivery-examples.json`, `expression-examples.json`, `path-examples.json`, `flow-check-examples.json` and `flow-file-example.json` are copies of the files in guardian-server. Both sides test against them. `PatternSize` and its limit are copies too, because both sides have to refuse the same patterns.
@@ -166,7 +167,7 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 | Tag such as `v1.2.3-rc.1` | All checks, then the bundle without signatures, as a file of the run | Only a release on GitHub, for testing |
 
 - **A new job** in [ci.yml](.github/workflows/ci.yml) also goes into the `needs` of `all checks`, because the rules for `main` ask only for that one.
-- **The tests run in four jobs** at the same time, one for each combination of Java and Spring Boot, because they take most of the time. The tests of `guardian-core` are in those with Spring Boot 3.5.
+- **The tests run in four jobs** at the same time, one for each combination of Java and Spring Boot, because they take most of the time. The tests of `guardian-core` are in those with Spring Boot 3.5. The one with Java 17 and Spring Boot 3.5 also measures the coverage. The other three run the code as it is, because measuring changes the classes.
 - **Code scanning** skips itself in a private copy, because GitHub offers it for free only to public repositories. Its results are in the **Security** tab. You can also start it by hand.
 
 ## Releases
