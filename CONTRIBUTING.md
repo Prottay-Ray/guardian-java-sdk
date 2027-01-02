@@ -202,4 +202,4 @@ When you change a script in `.github/scripts`, run their test. It uses a new key
 
 - The README is the front page, and stays at about one screen. `docs/` here is only for people who work on the code. Other repositories link to the headings there and in `SECURITY.md`, so keep their words.
 - The banners in `docs/images/` are drawn by [a script of guardian](https://github.com/Prottay-Ray/guardian/blob/main/CONTRIBUTING.md#banners). Do not edit them here.
-- A document in this repository changes in the same commit as the code it describes. A changed decision goes to `docs/decisions.md` first. What matters to users also goes to the Unreleased section of [CHANGELOG.md](CHANGELOG.md).
+- A document in this repository changes in the same commit as the code it describes. A changed decision goes to `docs/decisions.md` first. What users notice goes to [CHANGELOG.md](CHANGELOG.md) only after the release of 1.0.0, and until then only to `docs/` in guardian.

@@ -76,5 +76,5 @@ You need Java 17 and 25, and Docker for the tests with a real Redis.
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) explains the structure, the checks and the conventions
 - [The decisions](docs/decisions.md) say why the SDK works as it does, and [Releasing](docs/releasing.md) how a version is published
-- [CHANGELOG.md](CHANGELOG.md) lists what changed, and [SECURITY.md](SECURITY.md) says how to report a vulnerability
+- [SECURITY.md](SECURITY.md) says how to report a vulnerability
 - [Apache License 2.0](LICENSE)

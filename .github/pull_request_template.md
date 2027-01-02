@@ -7,5 +7,5 @@
 
 
 - [ ] The checks in `CONTRIBUTING.md` pass
-- [ ] `CHANGELOG.md` and the documents, also those for users in `docs/` of guardian, say what is true after this change
+- [ ] The documents, also those for users in `docs/` of guardian, say what is true after this change. After the release of 1.0.0, `CHANGELOG.md` does too
 - [ ] There are no secrets, personal data or paths of a computer in it
