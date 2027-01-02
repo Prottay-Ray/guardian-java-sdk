@@ -166,7 +166,7 @@ A lasting problem is logged once, not at every refresh. Everything that a reques
 | Tag such as `v1.2.3` | All checks, then a proof that this workflow built the files. A signed bundle goes to Maven Central and waits there | The proof, and the files when the owner chooses **Publish** |
 | Tag such as `v1.2.3-rc.1` | All checks, then the bundle without signatures, as a file of the run, and the same proof | The proof, and a release on GitHub for testing |
 
-- **A new job** in [ci.yml](.github/workflows/ci.yml) also goes into the `needs` of `all checks`, because the rules for `main` ask only for that one.
+- **A new job** in [ci.yml](.github/workflows/ci.yml) also goes into the `needs` of `All CI checks`, because the rules for `main` ask only for that one.
 - **The tests run in four jobs** at the same time, one for each combination of Java and Spring Boot, because they take most of the time. The tests of `guardian-core` are in those with Spring Boot 3.5. The one with Java 17 and Spring Boot 3.5 also measures the coverage. The other three run the code as it is, because measuring changes the classes.
 - **Code scanning** skips itself in a private copy, because GitHub offers it for free only to public repositories. Its results are in the **Security** tab. You can also start it by hand.
 

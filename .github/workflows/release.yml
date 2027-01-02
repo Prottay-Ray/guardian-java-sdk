@@ -16,6 +16,7 @@ concurrency:
 # No job here uses a cache, because another workflow could have put something into it.
 jobs:
   version:
+    name: Check version and changelog
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -30,6 +31,7 @@ jobs:
 
   # Before everything that takes long, so that a forgotten secret shows at once.
   secrets:
+    name: Check signing key and token
     needs: version
     if: needs.version.outputs.candidate == 'false'
     runs-on: ubuntu-latest
@@ -50,6 +52,7 @@ jobs:
   # The conditions ask for each result, because GitHub would also skip a job when one that it needs was skipped, and a
   # candidate skips two.
   check:
+    name: CI
     needs: [version, secrets]
     if: ${{ !cancelled() && needs.version.result == 'success' && needs.secrets.result != 'failure' }}
     uses: ./.github/workflows/ci.yml
@@ -57,12 +60,14 @@ jobs:
       fresh: true
 
   vulnerabilities:
+    name: Vulnerabilities
     needs: [version, secrets]
     if: ${{ !cancelled() && needs.version.result == 'success' && needs.secrets.result != 'failure' }}
     uses: ./.github/workflows/vulnerabilities.yml
 
   # Without any secret, because plugins of other people take part in the build.
   bundle:
+    name: Build files for Maven Central
     needs: [version, secrets]
     if: ${{ !cancelled() && needs.version.result == 'success' && needs.secrets.result != 'failure' }}
     runs-on: ubuntu-latest
@@ -89,6 +94,7 @@ jobs:
   # what people download there. It is public and stays, so the checks come first. A job of its own, so that it can be
   # repeated when it fails.
   attest:
+    name: Prove origin of files
     needs: [check, vulnerabilities, bundle]
     if: >-
       !cancelled() && needs.check.result == 'success' && needs.vulnerabilities.result == 'success' &&
@@ -114,6 +120,7 @@ jobs:
             files/**/*.pom
 
   upload:
+    name: Sign and upload to Maven Central
     needs: [version, attest]
     if: ${{ !cancelled() && needs.version.outputs.candidate == 'false' && needs.attest.result == 'success' }}
     runs-on: ubuntu-latest
@@ -143,6 +150,7 @@ jobs:
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
 
   github-release:
+    name: Create release on GitHub
     needs: [version, attest, upload]
     if: >-
       !cancelled() && needs.attest.result == 'success' &&

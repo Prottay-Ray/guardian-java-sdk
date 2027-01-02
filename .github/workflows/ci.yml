@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   code:
+    name: Build and check code
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -57,7 +58,7 @@ jobs:
 
   test:
     # By far the slowest check, so one job for each combination.
-    name: test (Java ${{ matrix.java }}, Spring Boot ${{ matrix.boot.version }})
+    name: Run tests (Java ${{ matrix.java }}, Spring Boot ${{ matrix.boot.version }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -112,7 +113,7 @@ jobs:
 
   # The rules for main ask only for this one, so they stay the same when a job above gets another name.
   all-checks:
-    name: all checks
+    name: All CI checks
     if: always()
     needs: [code, test]
     runs-on: ubuntu-latest
