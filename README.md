@@ -34,8 +34,6 @@ Or with Maven:
 </dependency>
 ```
 
-**1.0.0 comes to Maven Central with its release.** Until then, [try the release candidate](docs/releasing.md#trying-a-candidate).
-
 [Protect your first service](https://github.com/Prottay-Ray/guardian/blob/main/docs/start/first-service.md) then connects your application to Guardian and builds a flow, in about ten minutes. Your code only has to know Guardian when it stores a value for a later request, or uses one. For that, Spring injects the `FlowContext`:
 
 ```java

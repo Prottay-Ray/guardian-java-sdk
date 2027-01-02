@@ -4,4 +4,6 @@ This file lists what changes for the people who use the SDK, beginning with the 
 
 ## [Unreleased]
 
+## [1.0.0] - 2027-01-03
+
 The first release of the SDK. [The documentation](https://github.com/Prottay-Ray/guardian/tree/main/docs) says what it does.

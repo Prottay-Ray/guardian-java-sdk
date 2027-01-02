@@ -54,7 +54,7 @@ Versions follow [Semantic Versioning](https://semver.org). [Decision 37](decisio
 ## Every release
 
 1. Make sure that CI and the workflow "Vulnerabilities" are green for the newest commit on `main`.
-2. In `CHANGELOG.md`, rename `[Unreleased]` to the version and the date, such as `## [1.0.0] - 2027-01-31`, and add an empty `[Unreleased]` above. Set the version in the examples of `README.md` here, and of `docs/start/first-service.md` and `docs/java-sdk/testing.md` in guardian. The release of 1.0.0 also removes the line below these examples in `README.md` that says that it is not at Maven Central yet. Commit and push it, and wait for CI.
+2. In `CHANGELOG.md`, rename `[Unreleased]` to the version and the date, such as `## [1.0.0] - 2027-01-31`, and add an empty `[Unreleased]` above. Set the version in the examples of `README.md`. Commit and push it, and wait for CI.
 3. See whether the release would accept it. This prints its text, or says what is missing:
 
    ```bash
@@ -69,7 +69,8 @@ Versions follow [Semantic Versioning](https://semver.org). [Decision 37](decisio
 
 5. The workflow "Release" checks the tag and the secrets first, and says within a minute when one is missing. Then it runs all checks, creates the bundle, and publishes [a proof](#checking-the-result) that it built these files. In the end it signs and uploads the bundle, waits until Maven Central has checked it, and creates the release on GitHub.
 6. At [Deployments](https://central.sonatype.com/publishing/deployments), look at the files. **Publish** makes them public, and there is no way back. **Drop** removes them.
-7. When the next version is not a patch, set it in `gradle.properties`, such as `1.1.0-SNAPSHOT`.
+7. When the version [is at Maven Central](#checking-the-result), set it in `docs/start/first-service.md` and `docs/java-sdk/testing.md` in guardian. Not earlier, because readers copy it from there.
+8. When the next version is not a patch, set it in `gradle.properties`, such as `1.1.0-SNAPSHOT`.
 
 ### When a release fails
 
